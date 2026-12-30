@@ -1,0 +1,312 @@
+# Operators and decisions {#sec-decisions}
+
+::: {.lead}
+Breeding is a chain of decisions: keep or cull, mate or wait, trust this record or not. This module teaches a program to decide.
+:::
+
+**In this module you will** compare values, combine conditions with `and`, `or` and `not`, and write `if` / `elif` / `else` rules that cover every case.
+
+## Questions with yes-or-no answers
+
+A comparison is a question. Python answers `True` or `False`.
+
+@run
+weight = 218
+print(weight > 200, weight == 218, weight != 218, weight <= 100)
+print("Angus" == "angus")          # capitals matter
+print(200 <= weight < 250)         # a range, just as in maths
+print("GAT" in "ACGATT")           # is this text inside that text?
+@end
+
+`==` asks "are these equal?"; a single `=` ties a name to a value. Mixing them up is the most common slip in this module.
+
+## Combining questions
+
+| Operator | True when | Barn example |
+|---|---|---|
+| `a and b` | **both** are true | healthy **and** heavy enough |
+| `a or b` | **at least one** is true | lame **or** coughing |
+| `not a` | a is false | **not** sold |
+
+@run
+weight, healthy, sold = 218, True, False
+print(weight > 200 and healthy and not sold)
+print(True or False and False)       # and goes before or
+print((True or False) and False)     # brackets change the meaning
+@end
+
+Python is lazy here, on purpose. In `a and b`, if `a` is false the answer is already known, so `b` is **never looked at**. This is called **short-circuiting**, and it protects you:
+
+@run
+animals = 0
+total = 500
+print(animals > 0 and total / animals > 20)   # no ZeroDivisionError
+@end
+
+@ex q03-01 | easy | Ready for mating?
+A heifer (a young cow without a calf) can be mated if she is at least 14 months old **and** weighs at least 60% of the adult weight, **and** she is not already pregnant. Set `ready` to `True` or `False` with one expression.
+@code
+age_months = 15
+weight = 372
+adult_weight = 620
+pregnant = False
+ready = None
+@test
+assert ready is True
+_g = {}
+exec(source.replace("= 372", "= 371"), _g); assert _g["ready"] is False, "371 kg is just too light"
+_g = {}
+exec(source.replace("pregnant = False", "pregnant = True"), _g); assert _g["ready"] is False, "A pregnant heifer is not ready"
+_g = {}
+exec(source.replace("= 15", "= 14"), _g); assert _g["ready"] is True, "Exactly 14 months is old enough"
+@hint
+"At least" means `>=`, not `>`.
+@hint
+60% of the adult weight is `0.6 * adult_weight`.
+@sol
+age_months = 15
+weight = 372
+adult_weight = 620
+pregnant = False
+ready = age_months >= 14 and weight >= 0.6 * adult_weight and not pregnant
+@why
+A comparison already *is* a True/False value, so no `if` is needed. The checker tries the borders (exactly 14 months, exactly 60%), because borders are where rules go wrong. Always ask "what happens exactly **at** the limit?"
+@end
+
+## `if`: do something only when it is true
+
+@run
+gc = 63
+if gc > 60:
+    print("High GC: use a special PCR buffer")
+    print("and a higher temperature")
+print("This line always runs")
+@end
+
+Two details matter: the **colon** at the end of the `if` line, and the **indentation**, four spaces that show which lines belong to the `if`. In many languages indentation is decoration. In Python it is grammar.
+
+## `else` and `elif`: covering every case
+
+@run
+genotype = "AG"
+if genotype[0] == genotype[1]:
+    print("homozygous: two equal copies")
+else:
+    print("heterozygous: two different copies")
+@end
+
+With more than two outcomes, add `elif` ("else, if"). Python tests from top to bottom and runs **only the first** block that is true.
+
+@run
+bcs = 3.2     # body condition score, 1 = very thin, 5 = very fat
+if bcs < 2:
+    print("too thin: check feed and health")
+elif bcs < 4:
+    print("good condition")
+else:
+    print("too fat: calving may be difficult")
+@end
+
+The second test does not need `bcs >= 2 and bcs < 4`. If Python got that far, `bcs < 2` was already false.
+
+::: {.callout-warning title="Order matters"}
+If you write `if weight > 100: ... elif weight > 300: ...`, the second block can never run, because every animal above 300 is already caught by the first test. Put the strictest rule first.
+:::
+
+From here on we often write the solution inside a **function**. Think of it as a machine with a name: the values in the brackets go in, and `return` hands the answer back. Module 6 explains functions fully. For now, write your code where the comment is, indented by four spaces.
+
+@ex q03-02 | easy | Name the genotype
+`zygosity(genotype)` gets two letters such as `"AA"` or `"AG"`. Return `"homozygous"` or `"heterozygous"`. A missing genotype is written `"00"` (as in PLINK files): return `"missing"`.
+@code
+def zygosity(genotype):
+    # your rules here, each ending in: return "..."
+    pass
+@test
+assert zygosity("AA") == "homozygous"
+assert zygosity("AG") == "heterozygous"
+assert zygosity("00") == "missing"
+assert zygosity("TT") == "homozygous"
+@hint
+`"00"` also has two equal letters. Which test must come first?
+@sol
+def zygosity(genotype):
+    if genotype == "00":
+        return "missing"
+    elif genotype[0] == genotype[1]:
+        return "homozygous"
+    else:
+        return "heterozygous"
+@why
+Handle the special case first, then the normal rule. If the order is wrong, every missing genotype is counted as homozygous, and your herd looks far more inbred than it is. This mistake has happened in real studies.
+@end
+
+@ex q03-03 | medium | Classify a birth weight
+Return `"low"` below 30 kg, `"normal"` from 30 up to and including 45, `"high"` above 45, and `"error"` for anything impossible: zero, negative, or above 90 kg.
+@code
+def classify_birth(kg):
+    pass
+@test
+assert classify_birth(25) == "low"
+assert classify_birth(30) == "normal"
+assert classify_birth(45) == "normal"
+assert classify_birth(45.1) == "high"
+assert classify_birth(0) == "error"
+assert classify_birth(-9) == "error"
+assert classify_birth(420) == "error"
+@hint
+Test for impossible values first: `if kg <= 0 or kg > 90:`.
+@sol
+def classify_birth(kg):
+    if kg <= 0 or kg > 90:
+        return "error"
+    if kg < 30:
+        return "low"
+    if kg <= 45:
+        return "normal"
+    return "high"
+@why
+`return` leaves the function at once, so `elif` is not needed. Many files use `-9` for "missing" and a lost decimal point turns 42.0 into 420, so a range check catches both.
+@end
+
+## Decisions inside decisions
+
+An `if` can sit inside another. Coat colour in many cattle depends on the **MC1R** gene: allele `D` gives black, and is **dominant**, meaning that one copy is enough. `r` is **recessive**: red shows only with two copies.
+
+@run
+genotype = "Dr"
+if "D" in genotype:
+    if genotype == "DD":
+        print("black, passes black to every calf")
+    else:
+        print("black, but carries red")
+else:
+    print("red")
+@end
+
+Deep nesting is hard to read. Two levels are fine; at three, look for a simpler plan.
+
+### A decision on one line
+
+@run
+milk = 31
+label = "high" if milk > 30 else "normal"
+print(label)
+@end
+
+### `match`: comparing one value with many patterns
+
+Python 3.10 added `match`. It reads well when one value has several named cases.
+
+@run
+def ploidy(chromosome, sex):
+    match (chromosome, sex):
+        case ("X", "M") | ("Y", "M"):
+            return 1               # a bull has one X and one Y
+        case ("Y", "F"):
+            return 0
+        case _:                     # _ means "anything else"
+            return 2
+print(ploidy("X", "M"), ploidy("X", "F"), ploidy("14", "M"))
+@end
+
+@ex q03-04 | medium | Can this pair have a red calf?
+Return `True` if two parents with MC1R genotypes such as `"DD"`, `"Dr"`, `"rr"` can produce a red (`rr`) calf.
+@code
+def red_possible(sire, dam):
+    pass
+@test
+assert red_possible("Dr", "Dr") is True
+assert red_possible("DD", "rr") is False
+assert red_possible("rr", "Dr") is True
+assert red_possible("DD", "DD") is False
+@hint
+Each parent gives **one** allele. What must both parents be able to give?
+@sol
+def red_possible(sire, dam):
+    return "r" in sire and "r" in dam
+@why
+Think about the biology and the code becomes one line. There is no need to list all nine parent combinations. When you catch yourself writing a long table of cases, look for the rule behind it.
+@end
+
+## Field study in welfare recording
+
+Zero minutes of resting is a measured value. An unplugged collar has no measurement. Python uses `None` for an absent value. Test for it before comparing numbers.
+
+@ex field03 | easy | Route a reading
+Given `rest = 0`, set `status` to `"missing"` for None, `"review"` for exactly zero or `"recorded"` otherwise.
+@setup
+rest = 0
+@code
+# Use is None first. A simple truth test merges two different cases.
+
+@test
+assert status == "review"
+for rest in [None,3]:
+    exec(source)
+    assert status == ("missing" if rest is None else "recorded")
+@hint
+Use is None first. A simple truth test merges two different cases.
+@sol
+if rest is None:
+    status = "missing"
+elif rest == 0:
+    status = "review"
+else:
+    status = "recorded"
+@why
+Checking the sensor record is appropriate. A single zero cannot tell us why the animal did not rest.
+@end
+
+## The maths behind it: logic is algebra
+
+`and`, `or` and `not` follow laws, first written down by George Boole; `bool` is named after him. Two of them, **De Morgan's laws**, save many bugs:
+
+- `not (a and b)` is the same as `not a or not b`
+- `not (a or b)` is the same as `not a and not b`
+
+"Not (healthy and heavy)" means "not healthy **or** not heavy". We can prove it by trying all four combinations:
+
+@run
+for a in (True, False):
+    for b in (True, False):
+        print(a, b, (not (a and b)) == (not a or not b))
+@end
+
+`True` also counts as 1 and `False` as 0, so adding up truths counts them. That trick returns in NumPy and pandas:
+
+@run
+print(True + True + False)
+print((250 > 200) + (180 > 200) + (230 > 200), "animals above 200 kg")
+@end
+
+@ex q03-05 | hard | Parentage conflict
+A calf must get one allele from each parent. If the calf is `AA` and a parent is `GG`, that parent is impossible: they share no allele. This is an **opposite homozygote** conflict, the test used to find wrong pedigrees. Return `True` when parent and calf share no allele. If either genotype is `"00"` (missing) there is no evidence, so return `False`.
+@code
+def conflict(parent, calf):
+    pass
+@test
+assert conflict("GG", "AA") is True
+assert conflict("AG", "AA") is False
+assert conflict("GG", "AG") is False
+assert conflict("00", "AA") is False
+assert conflict("CC", "00") is False
+@hint
+Deal with missing data first.
+@hint
+"Share no allele" means that the parent's first letter is not in the calf **and** the parent's second letter is not in the calf.
+@sol
+def conflict(parent, calf):
+    if parent == "00" or calf == "00":
+        return False
+    return parent[0] not in calf and parent[1] not in calf
+@why
+By De Morgan, "no letter shared" is `not (first shared or second shared)`. One conflict may be a lab error; many conflicts across the genome warrant checking pedigree and sample identity. You will build that full test in the projects.
+@end
+
+## Check yourself
+
+- I use `==` to ask and `=` to assign.
+- I test the value exactly at the limit.
+- I put special and impossible cases first.
+
+**Read more:** [if statements and match](https://docs.python.org/3/tutorial/controlflow.html), [Boolean operations](https://docs.python.org/3/library/stdtypes.html#boolean-operations-and-or-not).

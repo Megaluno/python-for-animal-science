@@ -1,0 +1,67 @@
+# Course map {.unnumbered}
+
+Start with one question from your field. Follow the numbered lessons for a first reading, then return to the projects for independent practice. Each project checks the code. Review your interpretation with a peer.
+
+## Core Python
+
+- [1 · Getting started: how to think like a programmer](01-start.qmd)
+- [2 · Variables, numbers and text](02-variables.qmd) · [Practice](02-practice.qmd)
+- [3 · Operators and decisions](03-decisions.qmd) · [Practice](03-practice.qmd)
+- [4 · Loops](04-loops.qmd) · [Practice](04-practice.qmd)
+- [5 · Collections: lists, tuples, sets and dictionaries](05-collections.qmd) · [Practice](05-practice.qmd)
+- [6 · Functions](06-functions.qmd) · [Practice](06-practice.qmd)
+- [7 · Functional Python: comprehensions, generators and decorators](07-functional.qmd)
+- [8 · Built-ins, modules, errors and debugging](08-errors.qmd) · [Practice](08-practice.qmd)
+- [9 · Files, tables and dates](09-files.qmd) · [Practice](09-practice.qmd)
+- [10 · Regular expressions: searching for patterns](10-regex.qmd)
+- [11 · Objects and classes](11-oop.qmd)
+- [12 · Data structures and algorithms](12-algorithms.qmd)
+- [13 · NumPy: fast arrays of numbers](13-numpy.qmd) · [Practice](13-practice.qmd)
+- [14 · pandas: tables, cleaning and exploring data](14-pandas.qmd) · [Practice](14-practice.qmd)
+- [15 · Data visualisation and dashboards](15-visualisation.qmd) · [Practice](15-practice.qmd)
+- [16 · Biopython](16-biopython.qmd) · [Practice](16-practice.qmd)
+- [17 · Databases, the command line and web data](17-sql-cli-web.qmd) · [Practice](17-practice.qmd)
+
+## Mathematics and statistics
+
+- [18 · Linear algebra: the language of data](18-linear-algebra.qmd)
+- [19 · Calculus: how things change](19-calculus.qmd)
+- [20 · Optimization: finding the best answer](20-optimization.qmd)
+- [21 · Probability](21-probability.qmd)
+- [22 · Statistical inference: from a sample to the truth](22-inference.qmd)
+- [23 · Designing experiments](23-experiments.qmd)
+- [24 · Regression](24-regression.qmd)
+- [25 · Bayesian learning](25-bayes.qmd)
+- [26 · Mixed models, BLUP and heritability](26-mixed-models.qmd)
+- [27 · Time series and forecasting](27-time-series.qmd)
+- [28 · Spatial data and maps](28-spatial.qmd)
+- [29 · Networks](29-networks.qmd)
+- [30 · Programs with a face: SVG, games and tkinter](30-graphics.qmd)
+
+## Models and validation
+
+- [31 · Learning from farm records](31-workflow.qmd)
+- [32 · Scores, margins and linear predictors](32-linear.qmd)
+- [33 · Neighbours, kernels and support vectors](33-neighbors.qmd)
+- [34 · Trees, forests and boosting](34-trees.qmd)
+
+## Structure and uncertainty
+
+- [35 · Clustering, mixtures and density](35-clusters.qmd)
+- [36 · Dimension reduction and animal variation](36-reduction.qmd)
+- [37 · When can learning generalise?](37-theory.qmd)
+- [38 · Hidden states and sequential decisions](38-sequence.qmd)
+
+## Deep learning and deployment
+
+- [39 · Neural networks and backpropagation](39-neural.qmd)
+- [40 · Images and convolutional networks](40-vision.qmd)
+- [41 · Text analytics and sequence models](41-language.qmd)
+- [42 · Autoencoders and generative models](42-generative.qmd)
+- [43 · Recommendations and ranking](43-ranking.qmd)
+- [44 · Large sensor tables and PySpark](44-spark.qmd)
+- [45 · Testing, monitoring and responsible deployment](45-operations.qmd)
+
+## Field project · Book tomorrow’s milk collection
+
+Use three years of simulated records to audit missing dates, build features without looking ahead, choose a penalty on a validation year and compare two forecasts on untouched dates. Start with the [student notebook](downloads/milk-forecast.ipynb). The [worked notebook](downloads/milk-forecast-worked.ipynb) explains each decision. Both include the data and five checks.

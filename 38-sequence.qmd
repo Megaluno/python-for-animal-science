@@ -1,0 +1,328 @@
+# Hidden states and sequential decisions {#sec-sequence}
+
+::: {.lead}
+A collar reports movement. What is the animal doing? First infer a hidden behaviour. Then study a different decision, when to recharge the device.
+:::
+
+## Transitions
+
+A Markov model assumes the next state depends on history only through the present state. Each row of its transition matrix contains probabilities of destinations from one state and sums to one. Starting half at rest and half grazing, a 0.2 chance of leaving rest and a 0.6 chance of continuing grazing give grazing probability 0.5×0.2 + 0.5×0.6 = 0.4.
+
+
+```{.python .run}
+import numpy as np
+P=np.array([[.8,.2],[.4,.6]])
+print(np.array([.5,.5])@P)
+```
+
+
+
+:::: {#q38-1 .exercise level="easy" title="Advance one interval"}
+
+Return next grazing probability from current probability p, entry probability a and persistence b.
+
+```{.python .starter}
+def advance(p,a,b):
+    # Advance one interval
+    pass
+```
+
+```{.python .tests}
+assert advance(.5,.2,.6)==.4
+assert advance(1,.3,.9)==.9
+```
+
+::: {.hint}
+Weight each route by its starting probability.
+:::
+
+::: {.solution}
+```python
+def advance(p,a,b):
+    return (1-p)*a+p*b
+```
+
+Both states can lead to grazing.
+:::
+
+::::
+
+
+## Evidence from a sensor
+
+In a hidden Markov model each state emits an observation with a known likelihood. Predict, multiply by observation likelihoods and divide by their sum. Filtering uses the past and present. Smoothing also uses future readings, so it cannot produce a live estimate. Observations are assumed conditionally independent given the states.
+
+
+:::: {#q38-2 .exercise level="medium" title="Update a belief"}
+
+Given grazing probability p and likelihoods g for grazing and r for rest, return posterior grazing probability or None for impossible evidence.
+
+```{.python .starter}
+def observe(p,g,r):
+    # Update a belief
+    pass
+```
+
+```{.python .tests}
+assert observe(.5,.8,.2)==.8
+assert observe(.2,0,0) is None
+```
+
+::: {.hint}
+Find total evidence first.
+:::
+
+::: {.solution}
+```python
+def observe(p,g,r):
+    z=p*g+(1-p)*r
+    return p*g/z if z else None
+```
+
+Impossible evidence means both weighted routes vanish.
+:::
+
+::::
+
+
+## Choose actions
+
+A Markov decision process adds actions and rewards. A policy maps states to actions. Value is expected discounted future reward. Bellman’s equation takes the best immediate reward plus discounted expected next value. With bounded rewards, finite states and actions and discount γ between zero and one exclusive, the largest error contracts by at least the fraction 1−γ each iteration. Reinforcement learning can estimate values from experience when transitions are unknown. Use simulation for exploration.
+
+
+:::: {#q38-3 .exercise level="hard" title="Value a recharge"}
+
+Return immediate reward plus discounted expected value given aligned probability and value lists.
+
+```{.python .starter}
+def backup(reward,gamma,p,v):
+    # Value a recharge
+    pass
+```
+
+```{.python .tests}
+assert backup(-1,.5,[.5,.5],[2,6])==1
+assert backup(2,0,[1],[99])==2
+```
+
+::: {.hint}
+Discount only the future.
+:::
+
+::: {.solution}
+```python
+def backup(reward,gamma,p,v):
+    return reward+gamma*sum(a*b for a,b in zip(p,v))
+```
+
+A zero discount leaves immediate reward alone.
+:::
+
+::::
+
+
+## Independent practice
+
+
+:::: {#q38-4 .exercise level="medium" title="Predict · Advance one interval"}
+
+If grazing is certain now and persists with probability 0.7, what is the next grazing probability? Store your result in `answer`.
+
+```{.python .starter}
+# Work from the inputs in the question.
+answer = None
+```
+
+```{.python .tests}
+assert answer == 0.7
+```
+
+::: {.hint}
+Weight each route by its starting probability.
+:::
+
+::: {.solution}
+```python
+answer = 0.7
+```
+
+The entry route has zero starting mass.
+:::
+
+::::
+
+
+
+:::: {#q38-5 .exercise level="medium" title="Predict · Update a belief"}
+
+A sensor is equally likely to flash in either state. What does a prior of 0.35 become after a flash? Store your result in `answer`.
+
+```{.python .starter}
+# Work from the inputs in the question.
+answer = None
+```
+
+```{.python .tests}
+assert answer == 0.35
+```
+
+::: {.hint}
+Find total evidence first.
+:::
+
+::: {.solution}
+```python
+answer = 0.35
+```
+
+Identical nonzero likelihoods cancel out.
+:::
+
+::::
+
+
+
+:::: {#q38-6 .exercise level="medium" title="Predict · Value a recharge"}
+
+Recharge costs 2 now and guarantees future value 10. What is its value with discount 0.5? Store your result in `answer`.
+
+```{.python .starter}
+# Work from the inputs in the question.
+answer = None
+```
+
+```{.python .tests}
+assert answer == 3
+```
+
+::: {.hint}
+Discount only the future.
+:::
+
+::: {.solution}
+```python
+answer = 3
+```
+
+Subtract two from half of ten.
+:::
+
+::::
+
+
+## Projects
+
+
+:::: {#j38-1 .exercise level="project" title="Beginner project · Simulate a watch"}
+
+For n transitions return the full grazing probability trajectory including the initial p, with fixed entry a and persistence b. Compare two starting beliefs.
+
+```{.python .starter}
+def watch(p,a,b,n):
+    # Simulate a watch
+    pass
+```
+
+```{.python .tests}
+assert watch(0,.5,1,2)==[0,.5,.75]
+assert watch(1,0,0,0)==[1]
+```
+
+::: {.hint}
+Save the starting probability before looping.
+:::
+
+::: {.solution}
+```python
+def watch(p,a,b,n):
+    out=[p]
+    for _ in range(n):
+        p=(1-p)*a+p*b
+        out.append(p)
+    return out
+```
+
+The trajectory reveals whether state memory persists over time.
+:::
+
+::::
+
+
+
+:::: {#j38-2 .exercise level="project" title="Intermediate project · Filter a collar stream"}
+
+Start with p. At each pair (g,r), first predict using a,b then update using the two likelihoods. Return posterior history without the initial state. Raise ValueError on impossible evidence.
+
+```{.python .starter}
+def track(p,a,b,pairs):
+    # Filter a collar stream
+    pass
+```
+
+```{.python .tests}
+assert track(.5,0,1,[(3,1),(1,3)])==[.75,.5]
+assert track(0,.5,1,[(1,1)])==[.5]
+assert raises(ValueError,track,.5,0,1,[(0,0)])
+```
+
+::: {.hint}
+Normalise at each step.
+:::
+
+::: {.solution}
+```python
+def track(p,a,b,pairs):
+    history=[]
+    for g,r in pairs:
+        p=(1-p)*a+p*b
+        z=p*g+(1-p)*r
+        if not z:
+            raise ValueError()
+        p=p*g/z
+        history.append(p)
+    return history
+```
+
+An ambiguous reading still permits a transition. Swapping the order changes the observation time.
+:::
+
+::::
+
+
+
+:::: {#j38-3 .exercise level="project" title="Advanced project · Optimise a battery simulator"}
+
+Each state lists actions as (reward, destination probability list). Start values at zero and return values after n synchronous Bellman maximisation sweeps with discount g. Compare one sweep with ten.
+
+```{.python .starter}
+def values(states,g,n):
+    # Optimise a battery simulator
+    pass
+```
+
+```{.python .tests}
+assert values([[(1,[1,0]),(0,[0,1])],[(4,[0,1])]],.5,2)==[2,6]
+assert values([[(1,[1])]],.5,3)==[1.75]
+assert values([[(-2,[1])]],.9,1)==[-2]
+```
+
+::: {.hint}
+Build a whole new list from the old values.
+:::
+
+::: {.solution}
+```python
+def values(states,g,n):
+    v=[0]*len(states)
+    for _ in range(n):
+        v=[max(r+g*sum(p*x for p,x in zip(probs,v)) for r,probs in actions) for actions in states]
+    return v
+```
+
+Early overwrites let later states see an extra step. Reaching the rewarding state becomes preferable on sweep two.
+:::
+
+::::
+
+
+**Further reading** · [Gymnasium](https://gymnasium.farama.org/introduction/basic_usage/) · [Reinforcement Learning, Sutton and Barto](http://incompleteideas.net/book/the-book-2nd.html)

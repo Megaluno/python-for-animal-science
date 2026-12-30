@@ -1,0 +1,413 @@
+# Regular expressions: searching for patterns {#sec-regex}
+
+::: {.lead}
+`find` looks for one fixed text. A regular expression looks for a *shape*: "two letters, a dash, four digits". Restriction sites, protein motifs and messy field notes are all shapes.
+:::
+
+**In this module you will** read and write patterns, pull data out of free text, clean up IDs, and find motifs in DNA and proteins.
+
+## The first pattern
+
+@run
+import re
+note = "2024-03-04 BT017 calved, calf BT081, 38.5 kg"
+print(re.findall(r"BT\d\d\d", note))            # every match, as a list
+m = re.search(r"\d+\.\d+", note)                # the first match, as an object
+print(m.group(), "found at position", m.start())
+print(re.search(r"twins", note))                # nothing found gives None
+@end
+
+Read `BT\d\d\d` as: the letters B and T, then three digits. The `r` before the quotes makes a **raw string**, in which a backslash stays a backslash. Always use it for patterns.
+
+## The alphabet of patterns
+
+| Pattern | Matches |
+|---|---|
+| `\d` `\w` `\s` | a digit; a letter, digit or underscore; a space, tab or line end |
+| `.` | any one character |
+| `[ACGT]` | one of these |
+| `[^ACGT]` | one character that is **not** one of these |
+| `x*` `x+` `x?` | zero or more; one or more; zero or one |
+| `x{3}` `x{2,5}` | exactly three; two to five |
+| `^` `$` | the start; the end |
+| `a\|b` | a or b |
+| `(…)` | a group: catch this part |
+| `\.` | a real dot (the backslash takes away its special meaning) |
+
+@run
+for tag in ["NG-2023-0457", "NG-23-0457", "XNG-2023-04571"]:
+    print(tag, bool(re.fullmatch(r"[A-Z]{2}-\d{4}-\d{4}", tag)))
+@end
+
+`search` looks anywhere in the text; `fullmatch` demands that the **whole** text fits. For checking input, use `fullmatch`.
+
+@ex q10-01 | easy | Check a sample code
+A valid code is `S`, then 3 to 5 digits, then one capital letter from A to D. Example: `S0042B`.
+@code
+import re
+
+def valid_code(code):
+    pass
+@test
+assert valid_code("S0042B") is True
+assert valid_code("S42B") is False
+assert valid_code("S0042E") is False
+assert valid_code("xS0042B") is False
+assert valid_code("S0042B ") is False
+@hint
+Three pieces: `S`, `\d{3,5}` and `[A-D]`.
+@sol
+import re
+
+def valid_code(code):
+    return re.fullmatch(r"S\d{3,5}[A-D]", code) is not None
+@why
+`fullmatch` returns a match object or `None`; comparing with `None` makes a clean True or False. With `search`, `"xS0042B"` would have been accepted.
+@end
+
+## Groups: catch the parts you need
+
+@run
+line = "2024-03-04 BT017 calved, calf BT081, 38.5 kg"
+m = re.search(r"(\d{4}-\d{2}-\d{2}) (BT\d+) calved, calf (BT\d+), ([\d.]+) kg", line)
+print(m.groups())
+m = re.search(r"(?P<cow>BT\d+) calved, calf (?P<calf>BT\d+)", line)     # groups with names
+print(m["cow"], "is the mother of", m["calf"])
+@end
+
+@ex q10-02 | medium | Mine the field notes
+Read the text of the notes and return a list of `(cow, calf, weight)` for every calving, with the weight as a float. Lines about other events must be ignored.
+@code
+import re
+
+def calvings(text):
+    pass
+@test
+_t = open("data/field_notes.txt").read()
+assert calvings(_t) == [("BT017", "BT081", 38.5), ("BT019", "BT085", 41.0), ("BT021", "BT090", 36.2)]
+assert calvings("BT022 lame") == []
+@hint
+With groups in the pattern, `re.findall` returns a list of tuples.
+@hint
+The weight arrives as text. Convert it while building the list.
+@sol
+import re
+
+def calvings(text):
+    found = re.findall(r"(BT\d+) calved, calf (BT\d+), (\d+\.\d+) kg", text)
+    return [(cow, calf, float(kg)) for cow, calf, kg in found]
+@why
+Years of handwritten-style notes became a table with one line. Always compare the number of matches with a hand count on a small part of the file, because a pattern fails silently: a line written "Calved" would just be missing.
+@end
+
+## Greedy and lazy
+
+@run
+text = "<b>BT001</b> and <b>BT002</b>"
+print(re.findall(r"<b>.*</b>", text))      # greedy: takes as much as possible
+print(re.findall(r"<b>.*?</b>", text))     # lazy: as little as possible
+@end
+
+`*` and `+` are **greedy**. A `?` after them makes them lazy. This matters when you search for genes: `ATG.*?TAA` stops at the first TAA.
+
+## Replacing and splitting
+
+@run
+print(re.sub(r"\s+", " ", "BT001    Angus \t F"))          # any run of spaces becomes one
+print(re.sub(r"(\d{2})/(\d{2})/(\d{4})", r"\3-\2-\1", "04/03/2024"))   # \1 is group 1
+print(re.split(r"[;,\s]+", "BT001; BT002,BT003 BT004"))
+@end
+
+@ex q10-03 | medium | One style for all IDs
+People wrote the same animal as `bt-17`, `BT 017`, `Bt17` and `BT017`. Return the standard form: `BT` and the number with at least 3 digits. If the text does not look like an ID, return `None`.
+@code
+import re
+
+def standard_id(text):
+    pass
+@test
+assert standard_id("bt-17") == "BT017"
+assert standard_id("BT 017") == "BT017"
+assert standard_id(" Bt17 ") == "BT017"
+assert standard_id("BT1234") == "BT1234"
+assert standard_id("cow 17") is None
+@hint
+Between the letters and the number there may be a space or a dash: `[\s-]?`.
+@hint
+`re.fullmatch(pattern, text.strip(), re.IGNORECASE)` ignores capitals. Format the number with `:03`.
+@sol
+import re
+
+def standard_id(text):
+    m = re.fullmatch(r"BT[\s-]?(\d+)", text.strip(), re.IGNORECASE)
+    if m is None:
+        return None
+    return f"BT{int(m[1]):03}"
+@why
+Catch only the number and rebuild the rest yourself. `int` drops old zeros and `:03` puts back the right number of them.
+@end
+
+## Motifs in DNA and protein
+
+A **restriction enzyme** cuts DNA at a certain word. Some accept alternatives: `HincII` cuts at `GTYRAC`, where Y means C or T and R means A or G. In a pattern: `GT[CT][AG]AC`.
+
+@run
+dna = "AAGTCGACTTGTTAACGG"
+for m in re.finditer(r"GT[CT][AG]AC", dna):      # one match object at a time
+    print(m.group(), m.start(), m.end())
+@end
+
+### Matches that overlap
+
+@run
+print(re.findall(r"ATA", "ATATATA"))            # finds 2
+print([m.start() for m in re.finditer(r"(?=ATA)", "ATATATA")])   # all 3
+@end
+
+After a match, the search normally continues **behind** it. `(?=…)` is a **lookahead**: it checks what follows without using it up, so overlapping matches are found.
+
+@ex q10-04 | hard | N-glycosylation sites
+Sugars are attached to proteins at the motif N-{P}-[ST]-{P}: an N, then **anything except P**, then S or T, then anything except P. Return the start positions (starting at 1), with overlapping sites included.
+@code
+import re
+
+def glyco_sites(protein):
+    pass
+@test
+assert glyco_sites("AANGSAA") == [3]
+assert glyco_sites("NNTSA") == [1, 2]
+assert glyco_sites("NPSA") == []
+assert glyco_sites("NGSP") == []
+@hint
+"Anything except P" is `[^P]`.
+@hint
+Put the whole motif inside a lookahead and add 1 to each start.
+@sol
+import re
+
+def glyco_sites(protein):
+    return [m.start() + 1 for m in re.finditer(r"(?=N[^P][ST][^P])", protein)]
+@why
+This is Rosalind problem MPRT. Biologists count from 1 and Python from 0, so say in the docstring which one you use. A large share of bioinformatics bugs are exactly this "off by one".
+@end
+
+## Field study in traceability
+
+When a tag is a key, a partial match can link records to the wrong animal.
+
+@ex field10 | medium | Read an entire ear tag
+Accept exactly two ASCII capitals, a hyphen and four ASCII digits. Return a Boolean.
+@code
+def tag_ok(text):
+    # Use re.fullmatch to cover the entire input.
+    pass
+@test
+assert tag_ok("NG-0021") is True
+assert not any(map(tag_ok,["ng-0021","NG-12345"," NG-1234","NG-0001!"]))
+@hint
+Use re.fullmatch to cover the entire input.
+@sol
+def tag_ok(text):
+    import re
+    return re.fullmatch(r"[A-Z]{2}-[0-9]{4}", text) is not None
+@why
+The digit string is an identifier. Keeping its zeros preserves the printed form.
+@end
+
+## The maths behind it: how often does a motif appear by chance?
+
+If all four bases are equally common, the chance that a given position starts the word `GAATTC` is $(1/4)^6$. In a genome of length $L$ we expect about
+
+$$E = (L - 6 + 1) \times \left(\tfrac14\right)^6$$
+
+@run
+print(1 / (1 / 4) ** 6)                     # one site every 4096 bases on average
+print(round(2.7e9 / 4 ** 6))                # expected in a cattle genome
+print((1/4)**4 * (1/2)**2)                  # HincII: four fixed bases, two with a choice
+@end
+
+Finding a motif is only interesting if it appears more often than this. The same question returns in GWAS: when you test 50,000 SNPs, some look good by luck.
+
+## Practice
+
+@ex q10-05 | easy | Count the homopolymers
+Return every run of the same base that is **4 or longer**, in order. Example: `"GGAAAAATCCCC"` → `["AAAAA", "CCCC"]`.
+@code
+import re
+
+def homopolymers(dna):
+    pass
+@test
+assert homopolymers("GGAAAAATCCCC") == ["AAAAA", "CCCC"]
+assert homopolymers("ATGC") == []
+assert homopolymers("TTTT") == ["TTTT"]
+@hint
+`A{4,}` means four or more A's. Join four of these with `|`.
+@sol
+import re
+
+def homopolymers(dna):
+    return re.findall(r"A{4,}|C{4,}|G{4,}|T{4,}", dna)
+@why
+Long runs confuse some sequencing machines, so they are checked during quality control. A shorter pattern, `([ACGT])\1{3,}`, says "a base, then three or more of the same"; with it use `finditer` and `m.group()`.
+@end
+
+@ex q10-06 | medium | Read a genomic region
+Turn text such as `"chr14:25,015,640-25,016,000"` into `(chromosome, start, end)` = `("14", 25015640, 25016000)`. `chr` is optional, and so are the commas. Raise `ValueError` for anything else, or if end < start.
+@code
+import re
+
+def parse_region(text):
+    pass
+@test
+assert parse_region("chr14:25,015,640-25,016,000") == ("14", 25015640, 25016000)
+assert parse_region("X:5-10") == ("X", 5, 10)
+assert raises(ValueError, parse_region, "14-5-10")
+assert raises(ValueError, parse_region, "14:10-5")
+@hint
+Pattern: `(?:chr)?(\w+):([\d,]+)-([\d,]+)`. `(?:…)` groups without catching.
+@hint
+Remove the commas before `int`.
+@sol
+import re
+
+def parse_region(text):
+    m = re.fullmatch(r"(?:chr)?(\w+):([\d,]+)-([\d,]+)", text)
+    if m is None:
+        raise ValueError(f"not a region: {text!r}")
+    start, end = (int(m[i].replace(",", "")) for i in (2, 3))
+    if end < start:
+        raise ValueError("the end lies before the start")
+    return m[1], start, end
+@why
+A pattern can check the **shape**, but not the **meaning** (end after start). Use normal code for the second part.
+@end
+
+@ex q10-07 | hard | Digest with trypsin
+Trypsin cuts a protein **after** K or R, but **not** when the next letter is P. Return the pieces. Example: `"AKPRGK"` → `["AKPR", "GK"]`.
+@code
+import re
+
+def trypsin(protein):
+    pass
+@test
+assert trypsin("AKPRGK") == ["AKPR", "GK"]
+assert trypsin("AKARA") == ["AK", "AR", "A"]
+assert trypsin("PEPTIDE") == ["PEPTIDE"]
+assert trypsin("KK") == ["K", "K"]
+@hint
+Cut at a position that has K or R just before it (`(?<=[KR])`) and no P just after it (`(?!P)`).
+@hint
+`re.split` with these two, then remove empty pieces.
+@sol
+import re
+
+def trypsin(protein):
+    return [p for p in re.split(r"(?<=[KR])(?!P)", protein) if p]
+@why
+Both parts look around without using any letters, so nothing is lost at the cut. Mass spectrometry identifies proteins from exactly these pieces.
+@end
+
+## Projects
+
+@ex j10-1 | project | Beginner project: tidy a sample sheet
+`tidy(lines)` gets lines like `" bt-7 ; angus ;  230,5 KG "`. Return a list of tuples `(id, breed, kg)`: the ID in standard form (`BT007`), the breed with a capital, the weight as a float (a comma may be the decimal sign). Skip lines that do not fit.
+@code
+import re
+
+def tidy(lines):
+    pass
+@test
+assert tidy([" bt-7 ; angus ;  230,5 KG ", "BT 12;HOLSTEIN;250.0kg"]) == [("BT007", "Angus", 230.5), ("BT012", "Holstein", 250.0)]
+assert tidy(["header; breed; weight", ""]) == []
+@hint
+Build the pattern piece by piece: `\s*bt[\s-]?(\d+)\s*;\s*(\w+)\s*;\s*(\d+(?:[.,]\d+)?)\s*kg\s*`.
+@sol
+import re
+
+PATTERN = re.compile(r"\s*bt[\s-]?(\d+)\s*;\s*(\w+)\s*;\s*(\d+(?:[.,]\d+)?)\s*kg\s*", re.IGNORECASE)
+
+def tidy(lines):
+    clean = []
+    for line in lines:
+        m = PATTERN.fullmatch(line)
+        if m:
+            clean.append((f"BT{int(m[1]):03}", m[2].capitalize(), float(m[3].replace(",", "."))))
+    return clean
+@why
+`re.compile` stores a pattern under a name, which keeps the loop readable. In real work, also collect the lines that did **not** fit and look at them.
+@end
+
+@ex j10-2 | project | Intermediate project: a virtual restriction digest
+Write two functions:
+
+- `to_regex(site)` turns a site with IUPAC letters into a pattern: `R`=A/G, `Y`=C/T, `W`=A/T, `S`=C/G, `M`=A/C, `K`=G/T, `N`=any base;
+- `digest(dna, site, cut)` returns the lengths of the fragments. The enzyme cuts `cut` letters after the start of each site (overlapping sites count).
+@code
+import re
+
+def to_regex(site):
+    pass
+
+def digest(dna, site, cut):
+    pass
+@test
+assert re.fullmatch(to_regex("GTYRAC"), "GTCGAC")
+assert not re.fullmatch(to_regex("GTYRAC"), "GTGGAC")
+assert digest("AAGAATTCAAAGAATTCA", "GAATTC", 1) == [3, 9, 6]
+assert digest("AAAA", "GAATTC", 1) == [4]
+assert sum(digest("GTCGACTTGTTAACGG", "GTYRAC", 3)) == 16
+@hint
+A dictionary from letter to `[AG]`, `[CT]` …, joined over the letters of the site.
+@hint
+Cut positions: `[0] + [start + cut for each match] + [len(dna)]`. The fragments are the differences between neighbours.
+@sol
+import re
+
+IUPAC = {"R": "[AG]", "Y": "[CT]", "W": "[AT]", "S": "[CG]", "M": "[AC]", "K": "[GT]", "N": "[ACGT]"}
+
+def to_regex(site):
+    return "".join(IUPAC.get(letter, letter) for letter in site)
+
+def digest(dna, site, cut):
+    starts = [m.start() for m in re.finditer(f"(?={to_regex(site)})", dna)]
+    points = [0] + [s + cut for s in starts] + [len(dna)]
+    return [b - a for a, b in zip(points, points[1:])]
+@why
+`zip(points, points[1:])` pairs each point with the next one, a neat way to get neighbouring differences. The fragments must add up to the length of the DNA, and the last test uses that fact.
+@end
+
+@ex j10-3 | project | Advanced project: write a pattern matcher
+How does `re` work inside? Write `matches(pattern, text)`, which says whether the **whole** text fits a small pattern language: normal letters, `.` for any one letter, and `*` after a letter or dot for "zero or more of it". Do not use `re`. Use recursion.
+@code
+def matches(pattern, text):
+    pass
+@test
+assert matches("ATG", "ATG") is True
+assert matches("A.G", "ACG") is True
+assert matches("ATG", "ATGA") is False
+assert matches("A*TG", "AAAATG") is True
+assert matches("A*TG", "TG") is True
+assert matches("ATG.*TAA", "ATGCCCTAA") is True
+assert matches("ATG.*TAA", "ATGCCCTAG") is False
+assert matches("", "") is True
+assert "import re" not in source, "Without the re module"
+@hint
+Base case: an empty pattern fits only an empty text.
+@hint
+Let `first` be "there is a text letter and it fits the first pattern letter".
+@hint
+If the second pattern character is `*`: either skip the starred part (`matches(pattern[2:], text)`), or, if `first`, use up one letter and keep the pattern.
+@sol
+def matches(pattern, text):
+    if not pattern:
+        return not text
+    first = bool(text) and pattern[0] in (text[0], ".")
+    if len(pattern) > 1 and pattern[1] == "*":
+        return matches(pattern[2:], text) or (first and matches(pattern, text[1:]))
+    return first and matches(pattern[1:], text[1:])
+@why
+Three rules cover the whole language, because every call leaves a **shorter** problem. For long texts this can become slow, since the same pairs are tried many times. Which decorator from module 7 would repair that?
+@end
+
+**Read more:** [Regular expression HOWTO](https://docs.python.org/3/howto/regex.html), [re](https://docs.python.org/3/library/re.html). Practise patterns live at <https://regex101.com> (choose the Python flavour).

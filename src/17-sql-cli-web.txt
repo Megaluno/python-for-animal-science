@@ -1,0 +1,324 @@
+# Databases, the command line and web data {#sec-sql}
+
+::: {.lead}
+Real projects do not live in one script. The data sit in a database, the tools run in a terminal, and new information comes from the web. This module connects Python to all three.
+:::
+
+**In this module you will** ask questions in SQL, build a small database, write command-line programs with `argparse`, run other programs from Python, and read HTML, XML and web services.
+
+## Databases: tables that know each other
+
+A **relational database** stores data in tables that point to each other through **keys**. SQL ("sequel") is the language for asking questions. Python includes a complete small database, **SQLite**.
+
+@run
+import sqlite3
+db = sqlite3.connect(":memory:")            # lives in memory; give a file name to keep it
+db.executescript("""
+CREATE TABLE animal (id TEXT PRIMARY KEY, breed TEXT, sex TEXT, sire TEXT);
+CREATE TABLE weighing (animal_id TEXT REFERENCES animal(id), day INTEGER, kg REAL);
+INSERT INTO animal VALUES ('S1','Angus','M',NULL), ('C1','Angus','F','S1'), ('C2','Angus','M','S1'), ('C3','NDama','F',NULL);
+INSERT INTO weighing VALUES ('C1',0,36), ('C1',205,230), ('C2',0,38), ('C2',205,252), ('C3',205,118);
+""")
+for row in db.execute("SELECT id, breed FROM animal WHERE sex = 'F' ORDER BY id"):
+    print(row)
+@end
+
+A **primary key** names each row uniquely, like an ear tag. Weighings are kept in their own table, so an animal can have any number of them, and its breed is written only once. This avoids contradictions and is called **normalization**.
+
+A query is almost a sentence:
+
+| Part | Question |
+|---|---|
+| `SELECT` | which columns? |
+| `FROM` | which table? |
+| `WHERE` | which rows? |
+| `GROUP BY` | in which groups? |
+| `HAVING` | which groups? |
+| `ORDER BY` | in which order? |
+
+@run
+query = """
+SELECT a.breed, COUNT(*) AS n, ROUND(AVG(w.kg), 1) AS mean_kg
+FROM animal AS a
+JOIN weighing AS w ON w.animal_id = a.id
+WHERE w.day = 205
+GROUP BY a.breed
+ORDER BY mean_kg DESC
+"""
+for row in db.execute(query):
+    print(row)
+@end
+
+`JOIN … ON` puts matching rows side by side, like pandas `merge`. A plain `JOIN` drops animals without weighings; `LEFT JOIN` keeps them.
+
+@ex q17-01 | easy | Your first query
+Write a SQL query (as text) that returns the `id` and `sire` of all **males with a known sire**, sorted by `id`. In SQL, missing is tested with `IS NULL` or `IS NOT NULL`.
+@setup
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("""CREATE TABLE animal (id TEXT PRIMARY KEY, sex TEXT, sire TEXT);
+INSERT INTO animal VALUES ('Z','M','S1'), ('S1','M',NULL), ('B','F','S1'), ('A','M','S2');""")
+@code
+query = """
+SELECT ...
+"""
+@test
+assert db.execute(query).fetchall() == [("A", "S2"), ("Z", "S1")]
+@hint
+Join two rules with `AND`: `sex = 'M' AND sire IS NOT NULL`.
+@sol
+query = """
+SELECT id, sire
+FROM animal
+WHERE sex = 'M' AND sire IS NOT NULL
+ORDER BY id
+"""
+@why
+`sire = NULL` is never true, not even when the sire is missing: "unknown" is not equal to anything. You met the same rule with `nan` in NumPy.
+@end
+
+@ex q17-02 | medium | Which sires have proven calves?
+Write a query that returns `(sire, number of calves, mean kg rounded to 1)` for sires with **at least 2** calves, highest mean first.
+@setup
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("""CREATE TABLE calf (id TEXT, sire TEXT, kg REAL);
+INSERT INTO calf VALUES ('a','S1',200), ('b','S1',211), ('c','S2',260), ('d','S3',230), ('e','S3',220), ('f','S3',228);""")
+@code
+query = """
+"""
+@test
+assert db.execute(query).fetchall() == [("S3", 3, 226.0), ("S1", 2, 205.5)]
+@hint
+`WHERE` filters rows **before** grouping, `HAVING` filters groups **after**.
+@sol
+query = """
+SELECT sire, COUNT(*), ROUND(AVG(kg), 1)
+FROM calf
+GROUP BY sire
+HAVING COUNT(*) >= 2
+ORDER BY AVG(kg) DESC
+"""
+@why
+S2 has the best single calf but only one, so `HAVING` removes him. This is the pandas `groupby` from module 14 in another language: split, apply, combine.
+@end
+
+### Never glue text into SQL
+
+@run
+wanted = "C1"
+print(db.execute("SELECT kg FROM weighing WHERE animal_id = ? AND day = ?", (wanted, 205)).fetchone())
+import pandas as pd
+print(pd.read_sql_query("SELECT * FROM weighing WHERE kg > ?", db, params=(100,)))
+@end
+
+Use `?` and hand over the values separately. If you build the query with an f-string, somebody can type `x'; DROP TABLE animal; --` as an ID and delete your data. This attack is called **SQL injection**.
+
+@ex q17-03 | hard | Load a table and ask
+`load(records)` creates an in-memory database with a table `animal(id, sire, dam, kg)`, fills it from a list of 4-tuples, and returns the connection. `heavier_than_dam(db)` returns the sorted list of IDs that weigh more than their own dam.
+@code
+import sqlite3
+
+def load(records):
+    pass
+
+def heavier_than_dam(db):
+    pass
+@test
+_db = load([("D1", None, None, 200.0), ("C1", "S", "D1", 210.0), ("C2", "S", "D1", 190.0), ("C0", "S", "D1", 205.0), ("X", None, "?", 500.0)])
+assert _db.execute("SELECT COUNT(*) FROM animal").fetchone() == (5,)
+assert heavier_than_dam(_db) == ["C0", "C1"]
+@hint
+`db.executemany("INSERT INTO animal VALUES (?, ?, ?, ?)", records)` inserts them all.
+@hint
+Join the table with **itself**: `FROM animal AS c JOIN animal AS d ON c.dam = d.id`.
+@sol
+import sqlite3
+
+def load(records):
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE animal (id TEXT PRIMARY KEY, sire TEXT, dam TEXT, kg REAL)")
+    db.executemany("INSERT INTO animal VALUES (?, ?, ?, ?)", records)
+    db.commit()
+    return db
+
+def heavier_than_dam(db):
+    rows = db.execute("""SELECT c.id FROM animal AS c JOIN animal AS d ON c.dam = d.id
+                         WHERE c.kg > d.kg ORDER BY c.id""")
+    return [r[0] for r in rows]
+@why
+A **self-join** uses one table in two roles, calf and dam. The short names `c` and `d` keep them apart. X has a dam without a record, so the join drops it.
+@end
+
+## The command line
+
+A terminal lets you run programs by typing. Bioinformatics tools such as PLINK, BLAST and samtools work this way, because commands can be saved, repeated and sent to a big server.
+
+| Command | Meaning |
+|---|---|
+| `pwd`, `ls`, `cd folder` | where am I; what is here; go there |
+| `head -5 file`, `wc -l file` | first five lines; count the lines |
+| `grep "BT017" herd.csv` | show lines with this text |
+| `cut -d, -f2 herd.csv \| sort \| uniq -c` | take column 2, then sort, then count: a **pipe** |
+| `python gc.py genes.fasta > out.txt` | run your program and save its output |
+
+### Your own command-line tool with `argparse`
+
+@run
+import argparse
+def build_parser():
+    p = argparse.ArgumentParser(prog="gc.py", description="GC content of a FASTA file")
+    p.add_argument("fasta", help="input file")                       # must be given
+    p.add_argument("--min-length", type=int, default=0, help="skip shorter sequences")
+    p.add_argument("--percent", action="store_true", help="print percent instead of a fraction")
+    return p
+args = build_parser().parse_args(["genes.fasta", "--min-length", "100"])   # as typed in a terminal
+print(args.fasta, args.min_length, args.percent)
+build_parser().print_help()
+@end
+
+In a real file you call `parse_args()` with empty brackets, and it reads what the user typed after `python gc.py`. You get the help text, type checks and error messages for free.
+
+@ex q17-04 | medium | A command-line k-mer counter
+Write `main(argv)`: it takes a sequence, `-k` (whole number, default 3) and `--top` (default 1), and **returns** the list of the `top` most common k-mers as `(kmer, count)`, highest count first, ties in alphabetical order.
+@code
+import argparse
+from collections import Counter
+
+def main(argv):
+    pass
+@test
+assert main(["ATATATG", "-k", "2"]) == [("AT", 3)]
+assert main(["ATATATG", "-k", "2", "--top", "2"]) == [("AT", 3), ("TA", 2)]
+assert main(["AAAA"]) == [("AAA", 2)]
+assert main(["CAAC", "-k", "1", "--top", "5"]) == [("A", 2), ("C", 2)]
+@hint
+`parser.parse_args(argv)` reads the list instead of the real terminal.
+@hint
+Sort with the key `(-count, kmer)`.
+@sol
+import argparse
+from collections import Counter
+
+def main(argv):
+    p = argparse.ArgumentParser(description="most common k-mers")
+    p.add_argument("sequence")
+    p.add_argument("-k", type=int, default=3)
+    p.add_argument("--top", type=int, default=1)
+    a = p.parse_args(argv)
+    counts = Counter(a.sequence[i:i + a.k] for i in range(len(a.sequence) - a.k + 1))
+    return sorted(counts.items(), key=lambda x: (-x[1], x[0]))[:a.top]
+@why
+Giving `main` its arguments as a list makes a terminal program testable. In the file itself you would add `if __name__ == "__main__": print(main(sys.argv[1:]))`.
+@end
+
+### Running other programs from Python
+
+This does not work inside a web page. Use Colab or your computer:
+
+```python
+import subprocess
+result = subprocess.run(
+    ["plink", "--bfile", "cattle", "--cow", "--freq", "--out", "freq"],   # a list, not one long text
+    capture_output=True, text=True)
+if result.returncode != 0:                      # 0 means success
+    raise RuntimeError(result.stderr)
+import pandas as pd
+print(pd.read_csv("freq.frq", sep=r"\s+").head())
+```
+
+This is how Python becomes the glue between PLINK and your own analysis. Eight practice problems for this part come as notebooks: [questions](downloads/command_line_questions.ipynb) and [solutions](downloads/command_line_solutions.ipynb).
+
+## The web: URLs, HTML, XML and services
+
+When you open a page, your **client** (the browser) sends a **request** to a **server**, and it sends back a **response**: a status code (200 = fine, 404 = not found) and the content. Programs on both sides talk through **sockets**, the endpoints of a connection.
+
+@run
+from urllib.parse import urlparse, urlencode, parse_qs
+url = "https://rest.example.org/lookup/BRCA2?" + urlencode({"species": "bos_taurus", "expand": 1})
+print(url)
+parts = urlparse(url)
+print(parts.netloc, parts.path, parse_qs(parts.query))
+@end
+
+### Taking data out of HTML and XML
+
+HTML and XML are text with **tags** that open and close: `<td>250</td>`.
+
+@run
+from html.parser import HTMLParser
+page = "<table><tr><td>BT001</td><td>250.2</td></tr><tr><td>BT002</td><td>244.7</td></tr></table>"
+class Cells(HTMLParser):
+    def __init__(self):
+        super().__init__(); self.rows, self.inside = [], False
+    def handle_starttag(self, tag, attrs):
+        if tag == "tr": self.rows.append([])
+        self.inside = tag == "td"
+    def handle_data(self, data):
+        if self.inside: self.rows[-1].append(data)
+    def handle_endtag(self, tag):
+        self.inside = False
+reader = Cells(); reader.feed(page); print(reader.rows)
+
+import xml.etree.ElementTree as ET
+root = ET.fromstring('<herd farm="North"><animal id="BT001"><kg>250.2</kg></animal><animal id="BT002"/></herd>')
+for a in root.findall("animal"):
+    print(root.get("farm"), a.get("id"), a.findtext("kg", default="no weight"))
+@end
+
+On your computer the library *Beautiful Soup* makes HTML easier, and `requests.get(url).json()` fetches data from a web service. **Scrape politely:** read the site's rules and `robots.txt`, prefer an official service (an **API**) if there is one, and send few requests. Older servers ran one program for each request, a method called **CGI**; today small frameworks such as Flask do this job.
+
+@ex q17-05 | medium | Read an XML herd file
+Return a dictionary: animal id → list of all its weights as floats. An animal without weights gets an empty list.
+@code
+import xml.etree.ElementTree as ET
+
+def read_herd(xml_text):
+    pass
+@test
+assert read_herd('<herd><animal id="A"><kg day="0">40</kg><kg day="205">245.5</kg></animal><animal id="B"/></herd>') == {"A": [40.0, 245.5], "B": []}
+assert read_herd("<herd/>") == {}
+@hint
+`animal.findall("kg")` gives the list of tags, and `.text` the text inside one.
+@sol
+import xml.etree.ElementTree as ET
+
+def read_herd(xml_text):
+    root = ET.fromstring(xml_text)
+    return {a.get("id"): [float(k.text) for k in a.findall("kg")] for a in root.findall("animal")}
+@why
+Never use regular expressions for HTML or XML, because tags can be nested to any depth. A parser understands the structure; a pattern only sees letters.
+@end
+
+## Field study in animal health records
+
+A clinic wants a count of visits per animal, including those with no visits. A left join keeps every animal. Count a visit column because COUNT(*) counts the placeholder row as well.
+
+@ex field17 | medium | Keep the zero group
+Given a SQLite connection with `animals(id)` and `visits(tag)`, return (id, count) tuples sorted by id.
+@setup
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("CREATE TABLE animals(id TEXT PRIMARY KEY); CREATE TABLE visits(tag TEXT); INSERT INTO animals VALUES ('B'),('A'); INSERT INTO visits VALUES ('A'),('A');")
+@code
+def visits_by_id(db):
+    # Start with animals on the left of the join.
+    pass
+@test
+assert visits_by_id(db) == [("A",2),("B",0)]
+db.execute("INSERT INTO visits VALUES ('B')")
+assert visits_by_id(db) == [("A",2),("B",1)]
+@hint
+Start with animals on the left of the join.
+@sol
+def visits_by_id(db):
+    return db.execute("SELECT a.id, COUNT(v.tag) FROM animals a LEFT JOIN visits v ON a.id=v.tag GROUP BY a.id ORDER BY a.id").fetchall()
+@why
+The register defines the population. Starting from visits would leave unvisited animals invisible.
+@end
+
+## The maths behind it: relational algebra
+
+A table is a **set** of rows, and SQL is set mathematics. `WHERE` chooses a subset (selection), `SELECT` drops columns (projection), and `JOIN` takes all pairs of rows from two tables and keeps those where the keys agree. If the tables have $m$ and $n$ rows, there are $m \times n$ possible pairs. A database avoids checking them all with an **index**, a sorted structure that is searched by halving, in about $\log_2 n$ steps, as in module 12.
+
+**Read more:** [sqlite3](https://docs.python.org/3/library/sqlite3.html), [argparse tutorial](https://docs.python.org/3/howto/argparse.html), [subprocess](https://docs.python.org/3/library/subprocess.html), [xml.etree](https://docs.python.org/3/library/xml.etree.elementtree.html).

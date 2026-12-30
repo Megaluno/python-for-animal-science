@@ -1,0 +1,1043 @@
+# Practice: NumPy {#sec-practice-13 .unnumbered}
+
+::: {.lead}
+You learn to program by programming. Everything on this page is checked in your browser.
+:::
+
+The **warm-up set** checks the basics. The **problem set** is harder and mixes in Rosalind-style questions and games. The three **projects** at the end grow from beginner to advanced. Solve an example by hand before you type, and open the hints one at a time.
+
+## Warm-up set
+
+
+:::: {#p13-01 .exercise level="easy" title="Allele frequencies"}
+
+`allele_freq(G)` returns a 1-D array with the **alternative allele frequency** of each SNP: sum of the column / (2 × number of animals).
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=6)
+a = np.array([1, 2, 3, 4])
+G = np.array([[0, 1, 2, 1],     # animal 1
+              [1, 1, 2, 0],     # animal 2
+              [2, 0, 2, 1]])
+G = np.array([[0, 1, 2, 0, 0],
+              [1, 1, 2, 0, 1],
+              [2, 0, 2, 0, 0],
+              [1, 2, 1, 0, 0]])
+```
+
+```{.python .starter}
+def allele_freq(G):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert np.allclose(allele_freq(G), [0.5, 0.5, 0.875, 0.0, 0.125])
+```
+
+::: {.hint}
+Per SNP = per column = `axis=0`. Number of animals = `G.shape[0]`.
+:::
+
+::: {.solution}
+```python
+def allele_freq(G):
+    return G.sum(axis=0) / (2 * G.shape[0])
+```
+
+Each diploid animal carries 2 alleles, hence the 2. The whole computation is one vectorised line.
+:::
+
+::::
+
+
+
+
+:::: {#p13-02 .exercise level="medium" title="MAF filter"}
+
+`maf_filter(G, threshold)` keeps only SNP **columns** whose minor allele frequency `min(p, 1-p)` is ≥ threshold. Return the filtered matrix. Reuse `allele_freq`.
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=6)
+G = np.array([[0, 1, 2, 1],     # animal 1
+              [1, 1, 2, 0],     # animal 2
+              [2, 0, 2, 1]])
+G = np.array([[0, 1, 2, 0, 0],
+              [1, 1, 2, 0, 1],
+              [2, 0, 2, 0, 0],
+              [1, 2, 1, 0, 0]])
+def allele_freq(G):
+    return G.sum(axis=0) / (2 * G.shape[0])
+```
+
+```{.python .starter}
+def maf_filter(G, threshold):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+F = maf_filter(G, 0.2)
+assert F.shape == (4, 2)
+assert (F == G[:, [0, 1]]).all()
+assert maf_filter(G, 0.1).shape == (4, 4)
+```
+
+::: {.hint}
+`np.minimum(p, 1 - p)` gives MAF per SNP. A boolean mask can select columns: `G[:, mask]`.
+:::
+
+::: {.solution}
+```python
+def maf_filter(G, threshold):
+    p = allele_freq(G)
+    maf = np.minimum(p, 1 - p)       # element-wise min of two arrays
+    keep = maf >= threshold          # boolean mask over columns
+    return G[:, keep]                # all rows, only kept columns
+```
+
+This is quality control step #1 in every GWAS / genomic-selection pipeline (PLINK `--maf`). Note `max(...)` would not work element-wise — use `np.minimum`.
+:::
+
+::::
+
+
+
+
+:::: {#p13-03 .exercise level="easy" title="Call rate with missing genotypes"}
+
+`call_rate(G)` takes a float genotype matrix where missing calls are `np.nan` and returns, per SNP, the fraction of animals with a call, rounded to 2 decimals.
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=6)
+a = np.array([1, 2, 3, 4])
+G = np.array([[0, 1, 2, 1],     # animal 1
+              [1, 1, 2, 0],     # animal 2
+              [2, 0, 2, 1]])
+G = np.array([[0, 1, 2, 0, 0],
+              [1, 1, 2, 0, 1],
+              [2, 0, 2, 0, 0],
+              [1, 2, 1, 0, 0]])
+```
+
+```{.python .starter}
+def call_rate(G):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+Gm = np.array([[0, np.nan, 2], [1, 1, np.nan], [np.nan, np.nan, 2], [1, 2, 1]])
+assert np.allclose(call_rate(Gm), [0.75, 0.5, 0.75])
+```
+
+::: {.hint}
+`~np.isnan(G)` is True where called. The mean of booleans down each column is the fraction.
+:::
+
+::: {.solution}
+```python
+def call_rate(G):
+    return np.round((~np.isnan(G)).mean(axis=0), 2)
+```
+
+**mean of a boolean array = fraction of True.** One of the most useful NumPy tricks.
+:::
+
+::::
+
+
+
+
+:::: {#p13-04 .exercise level="medium" title="Impute missing genotypes with the column mean"}
+
+`impute_mean(G)` returns a **new** array where each NaN is replaced by the mean of its column (ignoring NaNs). Don't modify the input. No Python loops.
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=6)
+a = np.array([1, 2, 3, 4])
+G = np.array([[0, 1, 2, 1],     # animal 1
+              [1, 1, 2, 0],     # animal 2
+              [2, 0, 2, 1]])
+col_means = G.mean(axis=0)
+G = np.array([[0, 1, 2, 0, 0],
+              [1, 1, 2, 0, 1],
+              [2, 0, 2, 0, 0],
+              [1, 2, 1, 0, 0]])
+```
+
+```{.python .starter}
+def impute_mean(G):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+Gm = np.array([[0, np.nan, 2], [1, 1, np.nan], [np.nan, 2, 2]])
+out = impute_mean(Gm)
+assert np.allclose(out, [[0, 1.5, 2], [1, 1, 2], [0.5, 2, 2]])
+assert np.isnan(Gm).sum() == 3      # input untouched
+```
+
+::: {.hint}
+`np.nanmean(G, axis=0)` + `np.where(condition, value_if_true, value_if_false)` — broadcasting handles the shapes.
+:::
+
+::: {.solution}
+```python
+def impute_mean(G):
+    col_means = np.nanmean(G, axis=0)
+    return np.where(np.isnan(G), col_means, G)
+```
+
+`np.where` builds a new array, so the input is safe. A loop over the columns gives the same result in many more lines.
+:::
+
+::::
+
+
+
+
+:::: {#p13-05 .exercise level="easy" title="Standardise columns (z-scores)"}
+
+`zscore(X)` returns `(X - column mean) / column standard deviation` (population std, NumPy's default).
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=6)
+```
+
+```{.python .starter}
+def zscore(X):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+X = np.array([[1., 10.], [2., 20.], [3., 30.]])
+Z = zscore(X)
+assert np.allclose(Z.mean(axis=0), 0)
+assert np.allclose(Z.std(axis=0), 1)
+assert np.allclose(Z[:, 0], [-1.22474487, 0, 1.22474487])
+```
+
+::: {.hint}
+Both `mean` and `std` with `axis=0`; broadcasting does the rest.
+:::
+
+::: {.solution}
+```python
+def zscore(X):
+    return (X - X.mean(axis=0)) / X.std(axis=0)
+```
+
+Subtracting the column mean centres each SNP or trait on 0; dividing by the standard deviation puts them all on the same scale. NumPy stretches the row of means over every animal, which is called broadcasting.
+:::
+
+::::
+
+
+
+
+:::: {#p13-06 .exercise level="hard" title="Pairwise genetic distance matrix"}
+
+`distance_matrix(G)` returns an `n × n` matrix (n = animals) where cell `[i, j]` is the **sum of absolute genotype differences** between animal i and j. Use broadcasting (`G[:, None, :] - G[None, :, :]`).
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=6)
+G = np.array([[0, 1, 2, 1],     # animal 1
+              [1, 1, 2, 0],     # animal 2
+              [2, 0, 2, 1]])
+G = np.array([[0, 1, 2, 0, 0],
+              [1, 1, 2, 0, 1],
+              [2, 0, 2, 0, 0],
+              [1, 2, 1, 0, 0]])
+```
+
+```{.python .starter}
+def distance_matrix(G):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+D = distance_matrix(G)
+assert D.shape == (4, 4)
+assert (np.diag(D) == 0).all() and (D == D.T).all()
+assert D[0, 1] == 2 and D[0, 2] == 3 and D[2, 3] == 4
+```
+
+::: {.hint}
+`None` adds an axis of length 1. `(n,1,m) - (1,n,m)` broadcasts to `(n,n,m)`: every animal minus every animal. Then sum over the last axis.
+:::
+
+::: {.solution}
+```python
+def distance_matrix(G):
+    diff = G[:, None, :] - G[None, :, :]   # shape (n, 1, m) - (1, n, m) -> (n, n, m)
+    return np.abs(diff).sum(axis=2)        # sum over SNPs
+```
+
+Advanced, but this is the core of genomic relationship / distance computations. If the 3-D idea is confusing, first write it with two `for` loops and compare.
+:::
+
+::::
+
+
+
+
+:::: {#p13-07 .exercise level="medium" title="Shannon entropy"}
+
+`entropy(counts)` takes a 1-D array of counts, converts them to probabilities, and returns `-Σ p·log2(p)` (zeros ignored), rounded to 2 decimals.
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=6)
+a = np.array([1, 2, 3, 4])
+```
+
+```{.python .starter}
+def entropy(counts):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert entropy(np.array([1, 1])) == 1.0
+assert entropy(np.array([5, 0, 0])) == 0.0
+assert entropy(np.array([1, 1, 1, 1])) == 2.0
+assert entropy(np.array([10, 20, 30, 40])) == 1.85
+```
+
+::: {.hint}
+Probabilities = counts / total. Drop zeros with a mask. `np.log2`.
+:::
+
+::: {.solution}
+```python
+def entropy(counts):
+    p = counts / counts.sum()
+    p = p[p > 0]                         # log2(0) is -inf -> drop zeros
+    return round(float(-(p * np.log2(p)).sum()), 2) + 0.0   # + 0.0 turns -0.0 into 0.0
+```
+
+Exactly your final-exam function. The `+ 0.0` is a tiny detail: `-0.0 == 0.0` is True in Python, so the assert passes either way, but printing `-0.0` looks odd.
+:::
+
+::::
+
+
+
+## Problem set
+
+
+:::: {#s13-01 .exercise level="medium" title="Profile matrix in one shot"}
+
+*Source: [Rosalind CONS](https://rosalind.info/problems/cons/) — NumPy edition*
+
+`profile(seqs)` returns `(P, consensus)` where `P` is a 4 × L integer array of A, C, G, T counts per column and `consensus` the string of most frequent bases (ties → first in ACGT order). No Python loops over positions: turn the sequences into a 2-D character array and compare it with each base.
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=3)
+```
+
+```{.python .starter}
+def profile(seqs):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+seqs = ["ATCCAGCT", "GGGCAACT", "ATGGATCT", "AAGCAACC", "TTGGAACT", "ATGCCATT", "ATGGCACT"]
+P_, cons = profile(seqs)
+assert P_.tolist() == [[5, 1, 0, 0, 5, 5, 0, 0], [0, 0, 1, 4, 2, 0, 6, 1], [1, 1, 6, 3, 0, 1, 0, 0], [1, 5, 0, 0, 0, 1, 1, 6]]
+assert cons == "ATGCAACT"
+```
+
+::: {.hint}
+`np.array([list(s) for s in seqs])` gives an n × L array of letters. `arr == "A"` is a boolean n × L array; summing down axis 0 counts A's per column.
+:::
+
+::: {.hint}
+Broadcast: shape (4,1,1) letters against (1,n,L) sequences → (4,n,L) booleans → `.sum(axis=1)`.
+:::
+
+::: {.hint}
+`P.argmax(axis=0)` gives the row index of the max per column.
+:::
+
+::: {.solution}
+```python
+def profile(seqs):
+    arr = np.array([list(s) for s in seqs])            # shape (n_seqs, L), dtype '<U1'
+    bases = np.array(list("ACGT"))
+    P = (arr[None, :, :] == bases[:, None, None]).sum(axis=1)   # (4,1,1) vs (1,n,L) -> (4,n,L) -> sum over seqs
+    consensus = "".join(bases[P.argmax(axis=0)])        # argmax returns the FIRST max -> tie rule
+    return P, consensus
+```
+
+Compare the whole letter table with each base at once. `True` counts as 1, so summing over the sequences gives the counts. `argmax` returns the first largest row, which settles ties in ACGT order.
+:::
+
+::::
+
+
+
+
+:::: {#s13-02 .exercise level="medium" title="Minimum GC skew"}
+
+*Source: Rosalind BA1F-style (origin of replication)*
+
+Skew_i = (#G − #C) in the first i nucleotides (Skew₀ = 0). `min_skew(genome)` returns the list of positions i (0..len) where the skew is minimal — candidates for the replication origin. Use `cumsum`.
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=3)
+```
+
+```{.python .starter}
+def min_skew(genome):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert min_skew("TAAAGACTGCCGAGAGGCCAACACGAGTGCTAGAACGAGGGGCGTAAACGCGGGTCCGAT") == [11, 24]
+assert min_skew("CATGGGCATCGGCCATACGCC") == [21]
+assert min_skew("GGG") == [0]
+```
+
+::: {.hint}
+Each base contributes +1 (G), −1 (C) or 0. The skew curve is the running sum: `np.cumsum`. Don't forget Skew₀ = 0.
+:::
+
+::: {.solution}
+```python
+def min_skew(genome):
+    g = np.array(list(genome))
+    step = (g == "G").astype(int) - (g == "C").astype(int)   # +1 for G, -1 for C, 0 otherwise
+    skew = np.concatenate([[0], np.cumsum(step)])           # Skew_0 = 0 at the front
+    return np.flatnonzero(skew == skew.min()).tolist()
+```
+
+The skew decreases along the lagging strand and increases along the leading strand — its minimum points to *ori*. A biology insight turned into one `cumsum`.
+:::
+
+::::
+
+
+
+
+:::: {#s13-03 .exercise level="hard" title="Sudoku checker"}
+
+*Source: Game (Sudoku)*
+
+`valid_sudoku(grid)` takes a 9 × 9 array and returns `True` if every row, every column and every 3 × 3 box contains 1–9 exactly once. Use `reshape`/`transpose` to get the boxes — no loops over boxes.
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=3)
+```
+
+```{.python .starter}
+def valid_sudoku(grid):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+good = np.array([[5,3,4,6,7,8,9,1,2],[6,7,2,1,9,5,3,4,8],[1,9,8,3,4,2,5,6,7],
+                 [8,5,9,7,6,1,4,2,3],[4,2,6,8,5,3,7,9,1],[7,1,3,9,2,4,8,5,6],
+                 [9,6,1,5,3,7,2,8,4],[2,8,7,4,1,9,6,3,5],[3,4,5,2,8,6,1,7,9]])
+assert valid_sudoku(good) == True
+bad = good.copy(); bad[0, 0], bad[0, 1] = bad[0, 1], bad[0, 0]     # rows still fine, columns broken
+assert valid_sudoku(bad) == False
+shifted = np.array([np.roll(np.arange(1, 10), -i) for i in range(9)])  # rows & cols OK, boxes not
+assert valid_sudoku(shifted) == False
+```
+
+::: {.hint}
+If each row, sorted, equals 1..9, rows are fine. Columns are the rows of `grid.T`.
+:::
+
+::: {.hint}
+`grid.reshape(3, 3, 3, 3)` indexes (box-row, row-in-box, box-col, col-in-box). Swap the middle two axes with `transpose(0, 2, 1, 3)` and reshape back to 9 × 9: now each row is a box.
+:::
+
+::: {.solution}
+```python
+def valid_sudoku(grid):
+    target = np.arange(1, 10)
+    boxes = grid.reshape(3, 3, 3, 3).transpose(0, 2, 1, 3).reshape(9, 9)   # each row = one 3x3 box
+    for block in (grid, grid.T, boxes):
+        if not (np.sort(block, axis=1) == target).all():
+            return False
+    return True
+```
+
+Re-viewing the same data through `reshape`/`transpose` instead of copying is the essence of NumPy — the same trick reshapes plates (8 × 12 wells) or image tiles.
+:::
+
+::::
+
+
+
+
+:::: {#s13-04 .exercise level="hard" title="Genomic relationship matrix (VanRaden)"}
+
+*Source: Quantitative genetics*
+
+VanRaden's method 1: p = allele frequency per SNP (column mean / 2), Z = M − 2p, and
+**G = Z Zᵀ / (2 Σ pⱼ(1 − pⱼ))**. `grm(M)` returns G (n × n). Fully vectorised.
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=3)
+M = np.array([[0, 1, 2, 1],
+              [1, 1, 0, 2],
+              [2, 0, 1, 1],
+              [1, 2, 1, 0],
+              [0, 1, 2, 2]])
+```
+
+```{.python .starter}
+def grm(M):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+G = grm(M)
+assert G.shape == (5, 5) and np.allclose(G, G.T)
+p = M.mean(axis=0) / 2
+Gloop = np.zeros((5, 5))                                    # slow reference implementation
+for i in range(5):
+    for j in range(5):
+        Gloop[i, j] = sum((M[i, k] - 2 * p[k]) * (M[j, k] - 2 * p[k]) for k in range(4)) / (2 * (p * (1 - p)).sum())
+assert np.allclose(G, Gloop)
+assert round(G[0, 0], 3) == 0.68 and round(G[0, 2], 3) == -0.557
+```
+
+::: {.hint}
+Column means → p; broadcasting centres the matrix; `@` is matrix multiplication.
+:::
+
+::: {.solution}
+```python
+def grm(M):
+    p = M.mean(axis=0) / 2            # allele frequency per SNP (column)
+    Z = M - 2 * p                     # centre each column (broadcasting)
+    return Z @ Z.T / (2 * np.sum(p * (1 - p)))
+```
+
+This 3-line function is the heart of GBLUP / genomic selection (and of FROH's sister measure F_GRM = diagonal − 1). Real data: 50 000 SNPs × thousands of animals — loops would take hours, `@` takes seconds.
+:::
+
+::::
+
+
+
+
+:::: {#s13-05 .exercise level="hard" title="Linkage disequilibrium r² matrix"}
+
+*Source: Population genetics*
+
+`ld_r2(M)` returns the SNP × SNP matrix of squared Pearson correlations between genotype columns, computed **from scratch** (centre, normalise, matrix-multiply — no `np.corrcoef`). Monomorphic SNPs (zero variance) must give `nan` in their row/column (and on their diagonal); silence the divide warnings.
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=3)
+M = np.array([[0, 1, 2, 1],
+              [1, 1, 0, 2],
+              [2, 0, 1, 1],
+              [1, 2, 1, 0],
+              [0, 1, 2, 2]])
+```
+
+```{.python .starter}
+def ld_r2(M):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+R = ld_r2(M)
+assert R.shape == (4, 4) and np.allclose(np.diag(R), 1)
+assert np.allclose(R, np.corrcoef(M, rowvar=False) ** 2)
+M2 = np.column_stack([M, np.ones(5, dtype=int)])          # add a monomorphic SNP
+R2 = ld_r2(M2)
+assert np.isnan(R2[4]).all() and np.isnan(R2[:, 4]).all() and np.allclose(R2[:4, :4], R)
+```
+
+::: {.hint}
+Pearson r between columns i, j = dot product of the centred columns divided by the product of their lengths.
+:::
+
+::: {.hint}
+Normalise each centred column to length 1, then `Xn.T @ Xn` gives every pairwise correlation.
+:::
+
+::: {.hint}
+Wrap the division in `with np.errstate(divide="ignore", invalid="ignore"):`.
+:::
+
+::: {.solution}
+```python
+def ld_r2(M):
+    X = M - M.mean(axis=0)                     # centre columns
+    ss = np.sqrt((X ** 2).sum(axis=0))         # length of each centred column
+    with np.errstate(divide="ignore", invalid="ignore"):
+        Xn = X / ss                            # zero-variance column -> 0/0 = nan
+        r = Xn.T @ Xn                          # correlation = dot product of unit vectors
+    return r ** 2
+```
+
+LD decay curves, haplotype blocks and SNP pruning (`plink --indep-pairwise`) all start from this matrix.
+:::
+
+::::
+
+
+
+
+:::: {#s13-06 .exercise level="hard" title="Conway's Game of Life"}
+
+*Source: Game (cellular automaton)*
+
+`life_step(board)` returns the next generation of a 0/1 board with **fixed dead borders**: a live cell survives with 2 or 3 live neighbours; a dead cell becomes alive with exactly 3. Count neighbours with array slicing on a zero-padded copy — no loops over cells.
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=3)
+```
+
+```{.python .starter}
+def life_step(board):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+blinker = np.zeros((5, 5), dtype=int); blinker[2, 1:4] = 1
+assert (life_step(blinker) == blinker.T).all() and (life_step(life_step(blinker)) == blinker).all()
+glider = np.zeros((8, 8), dtype=int); glider[0, 1] = glider[1, 2] = glider[2, 0] = glider[2, 1] = glider[2, 2] = 1
+g = glider
+for _ in range(4):
+    g = life_step(g)
+assert (g == np.roll(np.roll(glider, 1, axis=0), 1, axis=1)).all()   # after 4 steps: same shape, moved 1 down-right
+block = np.zeros((4, 4), dtype=int); block[1:3, 1:3] = 1
+assert (life_step(block) == block).all()
+```
+
+::: {.hint}
+For every cell you need the number of live neighbours. Compute the whole neighbour-count array at once.
+:::
+
+::: {.hint}
+Pad the board with zeros (`np.pad(board, 1)`). The 8 shifted views `padded[1+dr : 1+dr+n, 1+dc : 1+dc+m]` each line up one neighbour direction with the original cells. Add them up.
+:::
+
+::: {.hint}
+Two boolean masks: survivors and births; combine with `|`.
+:::
+
+::: {.solution}
+```python
+def life_step(board):
+    padded = np.pad(board, 1)                                 # border of zeros
+    n_rows, n_cols = board.shape
+    neighbours = sum(padded[1 + dr: 1 + dr + n_rows, 1 + dc: 1 + dc + n_cols]
+                     for dr in (-1, 0, 1) for dc in (-1, 0, 1) if (dr, dc) != (0, 0))
+    survive = (board == 1) & ((neighbours == 2) | (neighbours == 3))
+    born = (board == 0) & (neighbours == 3)
+    return (survive | born).astype(int)
+```
+
+Shifted views + boolean masks = vectorised local rules. The same pattern computes image filters, spatial epidemic models and neighbourhood statistics on plate layouts.
+:::
+
+::::
+
+
+
+
+:::: {#s13-07 .exercise level="hard" title="Edit distance between proteins"}
+
+*Source: [Rosalind EDIT](https://rosalind.info/problems/edit/)*
+
+`edit_distance(s, t)` returns the minimum number of substitutions, insertions and deletions turning `s` into `t`. Fill a (len(s)+1) × (len(t)+1) NumPy DP table (loops over cells are allowed here).
+
+`"PLEASANTLY", "MEANLY"` → `5`
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=3)
+```
+
+```{.python .starter}
+def edit_distance(s, t):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert edit_distance("PLEASANTLY", "MEANLY") == 5
+assert edit_distance("", "ABC") == 3 and edit_distance("SAME", "SAME") == 0
+assert edit_distance("kitten", "sitting") == 3
+```
+
+::: {.hint}
+D[i, j] = edit distance between the first i letters of s and the first j letters of t.
+:::
+
+::: {.hint}
+The last step was a deletion, an insertion or a (mis)match: take the minimum of the three neighbours (up, left, diagonal) plus its cost.
+:::
+
+::: {.hint}
+First column 0..len(s), first row 0..len(t).
+:::
+
+::: {.solution}
+```python
+def edit_distance(s, t):
+    D = np.zeros((len(s) + 1, len(t) + 1), dtype=int)
+    D[:, 0] = np.arange(len(s) + 1)            # turning s[:i] into "" = i deletions
+    D[0, :] = np.arange(len(t) + 1)            # "" into t[:j] = j insertions
+    for i in range(1, len(s) + 1):
+        for j in range(1, len(t) + 1):
+            D[i, j] = min(D[i - 1, j] + 1,                            # delete s[i-1]
+                          D[i, j - 1] + 1,                            # insert t[j-1]
+                          D[i - 1, j - 1] + (s[i - 1] != t[j - 1]))   # match (0) / substitute (1)
+    return int(D[-1, -1])
+```
+
+Each cell answers a smaller question: how many edits turn the first i letters into the first j letters? The last step was a deletion, an insertion or a match/substitution, so take the cheapest of three neighbours.
+:::
+
+::::
+
+
+
+
+:::: {#s13-08 .exercise level="extreme" title="Global alignment with traceback"}
+
+*Source: [Rosalind GLOB](https://rosalind.info/problems/glob/)-style (Needleman–Wunsch)*
+
+`align(s, t, match=1, mismatch=-1, gap=-2)` returns `(score, aligned_s, aligned_t)` for an optimal **global** alignment, with `-` for gaps. On ties during traceback prefer **diagonal**, then **up** (gap in t), then **left** (gap in s).
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=3)
+```
+
+```{.python .starter}
+def align(s, t, match=1, mismatch=-1, gap=-2):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert align("GATTACA", "GCATGCU")[0] == -1
+sc, a, b = align("GATTACA", "GCATGCU")
+assert len(a) == len(b) and a.replace("-", "") == "GATTACA" and b.replace("-", "") == "GCATGCU"
+assert sc == sum(-2 if "-" in (x, y) else (1 if x == y else -1) for x, y in zip(a, b))   # score matches the alignment
+assert align("ACGT", "ACGT") == (4, "ACGT", "ACGT")
+assert align("AAA", "") == (-6, "AAA", "---")
+assert align("PLEASANTLY", "MEANLY", 1, -1, -1)[0] == 0
+```
+
+::: {.hint}
+Same table as EDIT, but maximising a score: F[i,j] = max(diag + match/mismatch, up + gap, left + gap).
+:::
+
+::: {.hint}
+Start at F[n, m]. Check which neighbour produced the value (recompute the three candidates); step there, emitting the aligned pair. Collect backwards, reverse at the end.
+:::
+
+::: {.hint}
+When i == 0 you can only go left; when j == 0 only up.
+:::
+
+::: {.solution}
+```python
+def align(s, t, match=1, mismatch=-1, gap=-2):
+    n, m = len(s), len(t)
+    F = np.zeros((n + 1, m + 1), dtype=int)
+    F[:, 0] = gap * np.arange(n + 1)
+    F[0, :] = gap * np.arange(m + 1)
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            diag = F[i - 1, j - 1] + (match if s[i - 1] == t[j - 1] else mismatch)
+            F[i, j] = max(diag, F[i - 1, j] + gap, F[i, j - 1] + gap)
+    a, b, i, j = [], [], n, m                     # traceback from the bottom-right corner
+    while i > 0 or j > 0:
+        if i > 0 and j > 0 and F[i, j] == F[i - 1, j - 1] + (match if s[i - 1] == t[j - 1] else mismatch):
+            a.append(s[i - 1]); b.append(t[j - 1]); i, j = i - 1, j - 1
+        elif i > 0 and F[i, j] == F[i - 1, j] + gap:
+            a.append(s[i - 1]); b.append("-"); i -= 1
+        else:
+            a.append("-"); b.append(t[j - 1]); j -= 1
+    return int(F[n, m]), "".join(reversed(a)), "".join(reversed(b))
+```
+
+Needleman–Wunsch (1970) underlies every global aligner. Forward pass = **fill**, backward pass = **traceback** — the same two-phase design as the maze (set 06) and Viterbi decoding.
+:::
+
+::::
+
+
+
+
+:::: {#s13-09 .exercise level="extreme" title="Stationary base composition"}
+
+*Source: Molecular evolution (Markov chains)*
+
+A substitution model is a 4 × 4 matrix `Q` of per-generation probabilities (rows A, C, G, T sum to 1).
+1. `evolve(pi0, Q, t)` returns the base composition after `t` generations: `pi0 @ Qᵗ` (use `np.linalg.matrix_power`).
+2. `stationary(Q)` returns the equilibrium composition π with π Q = π, Σπ = 1, using `np.linalg.eig` on Qᵀ (eigenvalue 1). Round both to 4.
+
+```{.python .setup}
+import numpy as np
+np.set_printoptions(suppress=True, precision=3)
+```
+
+```{.python .starter}
+def evolve(pi0, Q, t):
+    # YOUR CODE HERE
+    pass
+
+def stationary(Q):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+a = 0.01
+JC = np.full((4, 4), a / 3) + np.eye(4) * (1 - a - a / 3)          # Jukes-Cantor: all changes equally likely
+assert np.allclose(JC.sum(axis=1), 1)
+assert np.allclose(stationary(JC), [0.25] * 4)
+assert np.allclose(evolve(np.array([1.0, 0, 0, 0]), JC, 1), [0.99, 0.0033, 0.0033, 0.0033])
+assert np.allclose(evolve(np.array([1.0, 0, 0, 0]), JC, 5000), [0.25] * 4)
+GCbias = np.array([[0.97, 0.01, 0.01, 0.01], [0.002, 0.99, 0.006, 0.002],
+                   [0.002, 0.006, 0.99, 0.002], [0.01, 0.01, 0.01, 0.97]])
+pi = stationary(GCbias)
+assert np.allclose(pi @ GCbias, pi, atol=1e-4) and abs(pi.sum() - 1) < 1e-3 and pi[1] > pi[0]
+```
+
+::: {.hint}
+`evolve` is one line with `matrix_power`. For `stationary`: π Q = π means π is a **left** eigenvector of Q with eigenvalue 1, i.e. an ordinary eigenvector of Qᵀ.
+:::
+
+::: {.hint}
+Eigenvectors are defined up to a constant: divide by its sum. Take `np.real(...)` because `eig` may return complex numbers with zero imaginary part.
+:::
+
+::: {.solution}
+```python
+def evolve(pi0, Q, t):
+    return np.round(pi0 @ np.linalg.matrix_power(Q, t), 4)
+
+def stationary(Q):
+    vals, vecs = np.linalg.eig(Q.T)              # left eigenvectors of Q = right eigenvectors of Q.T
+    k = np.argmin(np.abs(vals - 1))              # the eigenvalue closest to 1
+    v = np.real(vecs[:, k])
+    return np.round(v / v.sum(), 4)              # scale so the probabilities sum to 1
+```
+
+Any long-run behaviour of a Markov chain (base composition, genotype frequencies under mutation, PageRank) is an eigenvector problem. The GC-biased model drifts to a GC-rich equilibrium no matter where it starts.
+:::
+
+::::
+
+
+
+## Projects
+
+
+:::: {#j13-1 .exercise level="project" title="Beginner project: a herd in numbers"}
+
+Each row of `W` is an animal, each column a weighing (day 0, 100, 205); `nan` is missing. Return a dictionary with `"mean_per_day"` (array, ignoring nan), `"gain"` (last minus first weighing per animal, may be nan), `"best"` (row number of the highest gain, ignoring nan) and `"complete"` (number of animals without a missing value).
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Beginner project: a herd in numbers
+def herd_numbers(W):
+    pass
+```
+
+```{.python .tests}
+_W = np.array([[40, 130, 240.0], [42, np.nan, 250.0], [38, 128, np.nan], [36, 125, 230.0]])
+_r = herd_numbers(_W)
+assert np.allclose(_r["mean_per_day"], [39, 383 / 3, 240])
+assert np.allclose(_r["gain"], [200, 208, np.nan, 194], equal_nan=True)
+assert int(_r["best"]) == 1
+assert int(_r["complete"]) == 2
+```
+
+::: {.hint}
+`np.nanmean`, `np.nanargmax`, and slices such as `W[:, -1]`.
+:::
+
+::: {.hint}
+Complete rows: `~np.isnan(W).any(axis=1)`.
+:::
+
+::: {.solution}
+```python
+def herd_numbers(W):
+    gain = W[:, -1] - W[:, 0]
+    return {"mean_per_day": np.nanmean(W, axis=0),
+            "gain": gain,
+            "best": np.nanargmax(gain),
+            "complete": (~np.isnan(W).any(axis=1)).sum()}
+```
+
+A plain `argmax` would return the row with `nan`, because `nan` spoils every comparison. Each number here handles missing data on purpose and not by accident.
+:::
+
+::::
+
+
+
+:::: {#j13-2 .exercise level="project" title="Intermediate project: Hardy-Weinberg for every SNP at once"}
+
+`hwe(G)` gets genotypes 0/1/2 (animals × SNPs, no missing) and returns an array of **chi-square** values, one per SNP: $\chi^2 = \sum \frac{(\text{observed} - \text{expected})^2}{\text{expected}}$ over the three genotypes. A SNP without variation gets 0. No Python loop over the SNPs.
+
+`suspicious(G)` returns the SNP numbers with χ² above 3.84, the 5% limit for 1 degree of freedom.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Intermediate project: Hardy-Weinberg for every SNP at once
+def hwe(G):
+    pass
+
+def suspicious(G):
+    pass
+```
+
+```{.python .tests}
+_g = lambda a, b, c: np.array([0] * a + [1] * b + [2] * c)
+_G = np.column_stack([_g(25, 50, 25), _g(50, 0, 50), _g(100, 0, 0), _g(30, 40, 30)])
+assert np.allclose(hwe(_G), [0, 100, 0, 4])
+assert suspicious(_G).tolist() == [1, 3]
+assert "for " not in source.split("def suspicious")[0].replace("for the", ""), "No loop in hwe"
+```
+
+::: {.hint}
+Observed counts: `np.stack([(G == k).sum(axis=0) for k in ...])` uses a loop over 3 genotypes. To avoid even that, write three separate lines.
+:::
+
+::: {.hint}
+Expected: n·q², n·2pq, n·p² with p = `G.mean(axis=0) / 2`.
+:::
+
+::: {.hint}
+To avoid dividing by zero: `np.divide(a, b, out=np.zeros_like(a), where=b > 0)`.
+:::
+
+::: {.solution}
+```python
+def hwe(G):
+    n = len(G)
+    p = G.mean(axis=0) / 2
+    q = 1 - p
+    observed = np.stack([(G == 0).sum(axis=0), (G == 1).sum(axis=0), (G == 2).sum(axis=0)]).astype(float)
+    expected = n * np.stack([q ** 2, 2 * p * q, p ** 2])
+    parts = np.divide((observed - expected) ** 2, expected, out=np.zeros_like(expected), where=expected > 0)
+    return parts.sum(axis=0)
+
+def suspicious(G):
+    return np.flatnonzero(hwe(G) > 3.84)
+```
+
+The second SNP has no heterozygotes at all, a typical sign of a genotyping fault or of two mixed breeds. When you test 50,000 SNPs, 5% (2,500) exceed 3.84 by luck, so real studies use a far stricter limit such as p < 10⁻⁶.
+:::
+
+::::
+
+
+
+:::: {#j13-3 .exercise level="project" title="Advanced project: your own genomic evaluation"}
+
+Predict genetic values from SNPs with **ridge regression**, also known as SNP-BLUP. Every SNP gets a small effect, and a penalty λ (lambda) keeps the effects from becoming wild:
+
+$$\hat{\boldsymbol\beta} = (\mathbf Z^\top \mathbf Z + \lambda \mathbf I)^{-1}\mathbf Z^\top (\mathbf y - \bar y)$$
+
+- `fit(G, y, lam)` returns `(mean_y, column_means, beta)`; Z is G with its column means removed.
+- `predict(model, G_new)` uses the **training** column means.
+- `accuracy(G, y, lam, n_train)` trains on the first `n_train` animals and returns the correlation of prediction and `y` in the rest.
+
+Use `np.linalg.solve`, not the inverse.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Advanced project: your own genomic evaluation
+def fit(G, y, lam):
+    pass
+
+def predict(model, G_new):
+    pass
+
+def accuracy(G, y, lam, n_train):
+    pass
+```
+
+```{.python .tests}
+_r = np.random.default_rng(3)
+_G = _r.binomial(2, 0.4, size=(400, 100)).astype(float)
+_b = _r.normal(size=100); _u = _G @ _b
+_y = 50 + _u + _r.normal(scale=_u.std(), size=400)
+_m = fit(_G[:300], _y[:300], 1e-9)
+assert np.allclose(predict(fit(_G, 50 + _u, 1e-9), _G), 50 + _u), "Without noise and penalty the fit is perfect"
+assert abs(predict(fit(_G, _y, 1e12), _G) - _y.mean()).max() < 1e-3, "A huge penalty predicts the mean for everybody"
+assert accuracy(_G, _y, 100, 300) > 0.45, "It works on new animals"
+assert np.isclose(np.corrcoef(predict(_m, _G[300:]), _y[300:])[0, 1], accuracy(_G, _y, 1e-9, 300))
+assert "inv(" not in source, "solve is faster and more exact than inv"
+```
+
+::: {.hint}
+`A = Z.T @ Z + lam * np.eye(Z.shape[1])` and `beta = np.linalg.solve(A, Z.T @ (y - y.mean()))`.
+:::
+
+::: {.hint}
+Correlation: `np.corrcoef(a, b)[0, 1]`.
+:::
+
+::: {.solution}
+```python
+def fit(G, y, lam):
+    means = G.mean(axis=0)
+    Z = G - means
+    A = Z.T @ Z + lam * np.eye(Z.shape[1])
+    return y.mean(), means, np.linalg.solve(A, Z.T @ (y - y.mean()))
+
+def predict(model, G_new):
+    mean_y, means, beta = model
+    return mean_y + (G_new - means) @ beta
+
+def accuracy(G, y, lam, n_train):
+    model = fit(G[:n_train], y[:n_train], lam)
+    return np.corrcoef(predict(model, G[n_train:]), y[n_train:])[0, 1]
+```
+
+This is genomic selection, which has changed dairy cattle breeding since about 2009: a calf gets a breeding value from a DNA sample on the day it is born. Always measure the accuracy on animals that were **not** used for training. On its own training data even nonsense looks good. How to choose λ is a topic of Part II.
+:::
+
+::::
+

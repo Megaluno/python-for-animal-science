@@ -1,0 +1,374 @@
+# Built-ins, modules, errors and debugging {#sec-errors}
+
+::: {.lead}
+Real farm data are messy. This module teaches you to use the tools Python already has, to fail politely, and to find a bug by method instead of by luck.
+:::
+
+**In this module you will** use the built-in functions, import modules, catch and raise errors, write assertions, and follow a debugging routine.
+
+## Built-in functions worth knowing
+
+
+```{.python .run}
+kg = [250.2, 199.0, 225.9]
+print(len(kg), sum(kg), min(kg), max(kg), round(3.14159, 2), abs(-4))
+print(any(w < 200 for w in kg), all(w > 100 for w in kg))    # is one? / are all?
+print(sorted("GATTACA"), list(reversed([1, 2, 3])))
+print(ord("A"), chr(65), bin(6), int("110", 2))
+print(isinstance(3.5, float), callable(len))
+```
+
+
+`any` and `all` read like English, and they stop as soon as the answer is certain.
+
+## Modules: toolboxes
+
+A **module** is a file of ready-made functions. `import` opens the toolbox.
+
+
+```{.python .run}
+import math
+import random
+from statistics import mean, stdev          # take out two tools only
+print(math.sqrt(16), math.log10(0.001), math.comb(5, 2))
+print(mean([4, 5, 9]), round(stdev([4, 5, 9]), 3))
+random.seed(1)                              # makes "random" repeatable
+print(random.choice(["sire", "dam"]), random.randint(1, 6), random.sample(range(100), 3))
+```
+
+
+**Always set a seed in science.** A computer's random numbers come from a formula, and the same seed gives the same series. Then others can repeat your result exactly.
+
+Your own file can be a module too. Save functions in `genetics.py` and write `from genetics import maf` in another file. Code below `if __name__ == "__main__":` runs only when the file is started directly, not when it is imported.
+
+
+:::: {#q08-01 .exercise level="easy" title="A fair coin for alleles"}
+
+A heterozygous bull `"AG"` passes A or G with equal chance. `gametes(genotype, n, seed)` returns a list of `n` random alleles, made with `random.Random(seed)` and its `.choice` method, so that the result can be repeated.
+
+```{.python .starter}
+# A fair coin for alleles
+import random
+
+def gametes(genotype, n, seed):
+    rng = random.Random(seed)       # a private random generator
+```
+
+```{.python .tests}
+_a = gametes("AG", 1000, 1)
+assert len(_a) == 1000
+assert set(_a) == {"A", "G"}
+assert 430 < _a.count("A") < 570, "About half are A"
+assert gametes("AG", 20, 7) == gametes("AG", 20, 7), "The same seed gives the same result"
+assert set(gametes("AA", 10, 3)) == {"A"}
+```
+
+::: {.hint}
+`rng.choice("AG")` picks one letter. Do it n times in a comprehension.
+:::
+
+::: {.solution}
+```python
+import random
+
+def gametes(genotype, n, seed):
+    rng = random.Random(seed)
+    return [rng.choice(genotype) for _ in range(n)]
+```
+
+This is Mendel's first law in one line. A private generator is better than `random.seed` because no other code can disturb it.
+:::
+
+::::
+
+
+## Errors as objects: `try` and `except`
+
+When something goes wrong, Python **raises** an exception. If nobody catches it, the program stops. You can catch it:
+
+
+```{.python .run}
+def to_float(text):
+    try:
+        return float(text)
+    except ValueError:            # only this kind of problem
+        return None
+print(to_float("41.5"), to_float("NA"))
+```
+
+
+
+```{.python .run}
+def read_weight(text):
+    try:
+        value = float(text)
+    except ValueError:
+        print("not a number:", text)
+    else:
+        print("fine:", value)       # runs only if nothing went wrong
+    finally:
+        print("checked", text)      # always runs
+read_weight("38.5")
+read_weight("lost")
+```
+
+
+::: {.callout-warning title="Never write a bare `except:`"}
+`except:` hides *every* mistake, even your own typing errors, and the program carries on with nonsense. Name the error you expect.
+:::
+
+
+:::: {#q08-02 .exercise level="easy" title="Mean of messy data"}
+
+Return the mean of all entries that can be read as numbers, rounded to 2 decimals. Ignore the rest. Return `None` if nothing is usable. `-9` is the code for missing.
+
+```{.python .starter}
+# Mean of messy data
+def safe_mean(column):
+    good = []
+    return good
+```
+
+```{.python .tests}
+assert safe_mean(["40", "NA", 42, "", "-9"]) == 41.0
+assert safe_mean(["x"]) is None
+assert safe_mean([None, "3"]) == 3.0
+assert safe_mean([1, 2, 2]) == 1.67
+```
+
+::: {.hint}
+`float(None)` raises `TypeError`, `float("x")` raises `ValueError`. You can catch both: `except (ValueError, TypeError):`.
+:::
+
+::: {.solution}
+```python
+def safe_mean(column):
+    good = []
+    for item in column:
+        try:
+            value = float(item)
+        except (ValueError, TypeError):
+            continue
+        if value != -9:
+            good.append(value)
+    if not good:
+        return None
+    return round(sum(good) / len(good), 2)
+```
+
+Keep the `try` block as small as possible: one line that may fail. "It is easier to ask forgiveness than permission" is a Python saying: try it, and handle the failure.
+:::
+
+::::
+
+
+## Raising your own errors
+
+If a function gets impossible input, it should complain loudly **at once**. A wrong number that travels silently through ten steps is far more expensive.
+
+
+```{.python .run}
+def frequency(copies, animals):
+    if not 0 <= copies <= 2 * animals:
+        raise ValueError(f"{copies} copies is impossible for {animals} animals")
+    return copies / (2 * animals)
+print(frequency(3, 4))
+print(frequency(30, 4))
+```
+
+
+
+:::: {#q08-03 .exercise level="medium" title="Strict genotype reader"}
+
+`parse_genotype(text)` turns `"A/G"` into the tuple `("A", "G")`, with the letters in alphabetical order. Raise `ValueError` if there are not exactly two alleles or if a letter is not A, C, G or T.
+
+```{.python .starter}
+# Strict genotype reader
+def parse_genotype(text):
+    pass
+```
+
+```{.python .tests}
+assert parse_genotype("A/G") == ("A", "G")
+assert parse_genotype("T/C") == ("C", "T")
+assert raises(ValueError, parse_genotype, "AG")
+assert raises(ValueError, parse_genotype, "A/N")
+assert raises(ValueError, parse_genotype, "A/G/T")
+assert raises(ValueError, parse_genotype, "")
+```
+
+::: {.hint}
+`parts = text.split("/")`, then check `len(parts) != 2`.
+:::
+
+::: {.hint}
+Check the letters with `any(p not in ("A", "C", "G", "T") for p in parts)`.
+:::
+
+::: {.solution}
+```python
+def parse_genotype(text):
+    parts = text.split("/")
+    if len(parts) != 2:
+        raise ValueError(f"need two alleles, got {text!r}")
+    if any(p not in ("A", "C", "G", "T") for p in parts):
+        raise ValueError(f"unknown allele in {text!r}")
+    return tuple(sorted(parts))
+```
+
+Sorting means that `A/G` and `G/A` become the same genotype, which they are. `!r` in the f-string shows the quotes, so an empty text is visible as `''` in the message. Why not `p not in "ACGT"`? Because `""` and `"AC"` are both "in" that string.
+:::
+
+::::
+
+
+## Assertions: checks for the programmer
+
+
+```{.python .run}
+def mean_weight(weights):
+    assert len(weights) > 0, "need at least one weight"
+    return sum(weights) / len(weights)
+print(mean_weight([4, 6]))
+print(mean_weight([]))
+```
+
+
+Use `raise` for bad **input** from users and files. Use `assert` for things that must be true if your **code** is right. Every checker in this book is a list of assertions.
+
+## Debugging by method
+
+1. **Read** the last line of the error, then the line number.
+2. **Repeat** the bug with the smallest input that still fails.
+3. **Look**: print the value *and its type* just before the failing line. `print(f"{x=}")` prints name and value together.
+4. **Guess** one cause, and test that one guess.
+5. **Halve**: is the data still right in the middle of the program? Then the bug is in the second half.
+6. When it is fixed, add a test so that it never returns.
+
+
+```{.python .run}
+def average_gain(gains):
+    total = 0
+    for g in gains:
+        total += g
+        print(f"{g=} {total=}")      # a window into the loop
+    return total / len(gains)
+average_gain([1.0, 1.2])
+```
+
+
+On your own computer, `breakpoint()` stops the program at that line and lets you look around (type `n` for next line, `p x` to print x, `q` to quit).
+
+
+:::: {#q08-04 .exercise level="medium" title="Find three bugs"}
+
+`best_family` should return the sire whose calves have the highest **mean** weight. The input maps each sire to a list of weights; a sire without calves is skipped. The code has three bugs.
+
+```{.python .starter}
+# Find three bugs
+def best_family(families):
+    best_sire = None
+    best_mean = 0
+    for sire, weights in families:
+        mean = sum(weights) / len(weights)
+        if mean > best_mean:
+            best_sire = sire
+    return best_sire
+```
+
+```{.python .tests}
+assert best_family({"S1": [200, 210], "S2": [230], "S3": [190, 195]}) == "S2"
+assert best_family({"S1": [], "S2": [5]}) == "S2"
+assert best_family({}) is None
+assert best_family({"S1": [230], "S2": [200]}) == "S1"
+```
+
+::: {.hint}
+Run it and read the first error: looping over a dictionary gives only its keys.
+:::
+
+::: {.hint}
+What happens when a list is empty? And what must be updated together with `best_sire`?
+:::
+
+::: {.solution}
+```python
+def best_family(families):
+    best_sire = None
+    best_mean = 0
+    for sire, weights in families.items():      # bug 1: .items() was missing
+        if not weights:                         # bug 2: an empty list divides by zero
+            continue
+        mean = sum(weights) / len(weights)
+        if mean > best_mean:
+            best_sire = sire
+            best_mean = mean                    # bug 3: the best mean was never updated
+    return best_sire
+```
+
+Bugs 1 and 2 crash, so you find them quickly. Bug 3 only gives a wrong answer when a good family is followed by a weaker one. That is why the last test puts the best sire first: **test different orders**.
+:::
+
+::::
+
+
+## Field study in milk quality
+
+A device exports a text field. An unreadable field and an impossible negative quantity both need attention, for different reasons.
+
+
+:::: {#field08 .exercise level="medium" title="Protect a volume import"}
+
+Return a float for a finite nonnegative volume. Raise ValueError for invalid strings, negatives, infinity or NaN.
+
+```{.python .starter}
+def volume(text):
+    # float parses the text. math.isfinite catches special numeric values.
+    pass
+```
+
+```{.python .tests}
+assert volume(" 3.2 ") == 3.2
+assert volume("0") == 0
+assert all(raises(ValueError, volume, x) for x in ["", "-1","nan","inf"])
+```
+
+::: {.hint}
+float parses the text. math.isfinite catches special numeric values.
+:::
+
+::: {.solution}
+```python
+def volume(text):
+    import math
+    v = float(text)
+    if not math.isfinite(v) or v < 0:
+        raise ValueError("Check volume")
+    return v
+```
+
+A comparison with NaN is false even when the comparison is less than zero. An explicit finite check closes that gap.
+:::
+
+::::
+
+
+## The maths behind it: how wrong can random be?
+
+If you toss a fair coin 1000 times, you rarely get exactly 500 heads. The usual distance from the expected value is the **standard deviation**
+
+$$\sqrt{n\,p\,(1-p)} = \sqrt{1000 \times 0.5 \times 0.5} \approx 15.8$$
+
+About 95% of the time the count lies within two of these, between 468 and 532. That is why the gamete checker accepts a range and not one number.
+
+
+```{.python .run}
+import random
+rng = random.Random(4)
+trials = [sum(rng.random() < 0.5 for _ in range(1000)) for _ in range(200)]
+print(min(trials), max(trials))
+print(sum(468 <= t <= 532 for t in trials) / 200, "of the trials lie between 468 and 532")
+```
+
+
+**Read more:** [Errors and exceptions](https://docs.python.org/3/tutorial/errors.html), [built-in functions](https://docs.python.org/3/library/functions.html), [pdb, the debugger](https://docs.python.org/3/library/pdb.html).

@@ -1,0 +1,513 @@
+# Probability {#sec-probability}
+
+::: {.lead}
+Which allele does the bull pass on? Will the cow become pregnant? Biology rolls dice all day long. Probability is the mathematics of what we cannot know in advance but can still describe exactly.
+:::
+
+**In this module you will** calculate with probabilities, turn them around with Bayes' rule, meet the distributions that rule genetics, see why averages become bell-shaped, and solve hard problems by simulation.
+
+## The three rules
+
+A **probability** is a number from 0 (impossible) to 1 (certain). Think of the long run: if you repeated the mating 10,000 times, in which share of cases would it happen?
+
+1. **Not:** $P(\text{not } A) = 1 - P(A)$
+2. **Or:** $P(A \text{ or } B) = P(A) + P(B) - P(A \text{ and } B)$
+3. **And:** $P(A \text{ and } B) = P(A) \cdot P(B \mid A)$
+
+$P(B \mid A)$ reads "the probability of B **given** A". If A tells you nothing about B, they are **independent**, and rule 3 becomes a simple product.
+
+"At least one" is nearly always solved with rule 1. The chance that at least one of 4 calves from carrier × carrier parents is affected (¼ each) is 1 minus the chance that none is:
+
+@run
+print(1 - (3 / 4) ** 4)
+import random
+rng = random.Random(1)
+hits = sum(any(rng.random() < 1 / 4 for _ in range(4)) for _ in range(100_000))
+print(hits / 100_000, "by simulation")
+@end
+
+**Checking a formula with a simulation** is the best habit this module can give you.
+
+@ex q21-01 | easy | How many matings to be sure?
+A bull may carry a recessive disease. He is mated to `n` cows that are known carriers. If he **is** a carrier, each calf is affected with chance ¼. Return the smallest number of healthy calves needed so that the chance of missing a carrier is at most `risk`.
+@setup
+import math
+@code
+def test_matings(risk):
+    pass
+@test
+assert test_matings(0.05) == 11
+assert test_matings(0.01) == 17
+assert test_matings(0.75) == 1
+assert test_matings(1) == 0
+@hint
+The chance that a carrier has n healthy calves in a row is (3/4)ⁿ.
+@hint
+A `while` loop is the simplest. With logs: n ≥ ln(risk) / ln(3/4).
+@sol
+def test_matings(risk):
+    n = 0
+    while 0.75 ** n > risk:
+        n += 1
+    return n
+@why
+Before DNA tests, bulls were really tested like this, for years. Eleven healthy calves do not *prove* that he is free. They only make it hard to believe that he is a carrier.
+@end
+
+## Bayes' rule: turning a probability around
+
+A test finds 95% of infected cows (**sensitivity**) and is negative in 98% of healthy ones (**specificity**). In the herd 1% is infected. A cow tests positive. How likely is she infected? Most people say 95%. Count 10,000 cows:
+
+| | Test positive | Test negative | Total |
+|---|---|---|---|
+| Infected | 95 | 5 | 100 |
+| Healthy | 198 | 9,702 | 9,900 |
+
+Of the 293 positives only 95 are infected: **32%**. The healthy cows are so many that even their few false alarms outnumber the real cases.
+
+$$P(\text{infected} \mid +) = \frac{P(+ \mid \text{infected})\,P(\text{infected})}{P(+)}$$
+
+What we believed before the test, $P(\text{infected})$ = 1%, is the **prior**. What we believe afterwards is the **posterior**.
+
+@ex q21-02 | medium | Two tests in a row
+`posterior(prior, sens, spec, results)` returns the probability of infection after a series of independent test results, given as a list of `"+"` and `"-"`. After each result, the posterior becomes the new prior. Round to 4 decimals at the end.
+@code
+def posterior(prior, sens, spec, results):
+    pass
+@test
+assert posterior(0.01, 0.95, 0.98, ["+"]) == 0.3242
+assert posterior(0.01, 0.95, 0.98, ["+", "+"]) == 0.958
+assert posterior(0.01, 0.95, 0.98, ["-"]) == 0.0005
+assert posterior(0.3, 0.9, 0.9, []) == 0.3
+assert posterior(0.3, 0.9, 0.8, ["+", "-"]) == posterior(0.3, 0.9, 0.8, ["-", "+"])
+@hint
+For `"+"`: infected gives this result with chance `sens`, healthy with `1 - spec`. For `"-"`: `1 - sens` and `spec`.
+@hint
+New p = p·a / (p·a + (1 − p)·b).
+@sol
+def posterior(prior, sens, spec, results):
+    p = prior
+    for r in results:
+        a, b = (sens, 1 - spec) if r == "+" else (1 - sens, spec)
+        p = p * a / (p * a + (1 - p) * b)
+    return round(p, 4)
+@why
+One positive test: 32%. A second one: 96%. That is why a positive result is always repeated. Two warnings: the order does not matter, but independence does. If something in this cow's blood fools the test once, it will probably fool it again.
+@end
+
+@ex q21-03 | hard | Is she a carrier?
+A healthy cow comes from two carrier parents (Aa × Aa). So she is AA or Aa; aa is excluded because she is healthy. She has `n` healthy calves by an affected bull (aa). Return the probability that she is a carrier, rounded to 4 decimals.
+@code
+def carrier_probability(n):
+    pass
+@test
+assert carrier_probability(0) == 0.6667
+assert carrier_probability(1) == 0.5
+assert carrier_probability(5) == 0.0588
+@hint
+Prior: among the healthy calves of Aa × Aa, AA : Aa is 1 : 2.
+@hint
+If she is a carrier, each calf by an aa bull is healthy with chance ½. If she is AA, all calves are healthy.
+@sol
+def carrier_probability(n):
+    prior = 2 / 3
+    healthy_if_carrier = 0.5 ** n
+    return round(prior * healthy_if_carrier / (prior * healthy_if_carrier + (1 - prior)), 4)
+@why
+The prior is ⅔ and not ½ or ¼, because "she is healthy" is information, too. Forgetting it is the classic exam mistake. Mating to an affected bull is much more informative than mating to a carrier, where each healthy calf has only a factor ¾.
+@end
+
+## Random variables and distributions
+
+A **random variable** is a number that chance decides. Its **distribution** lists the possible values and their probabilities. The **expected value** (mean) is the balance point, and the **variance** the average squared distance from it:
+
+$$E(X) = \sum x\,P(x) \qquad \mathrm{Var}(X) = E\big[(X - E(X))^2\big]$$
+
+Useful rules: $E(aX + b) = aE(X) + b$; $\mathrm{Var}(aX + b) = a^2\,\mathrm{Var}(X)$; variances of **independent** variables add up.
+
+| Distribution | Question it answers | Mean | Variance |
+|---|---|---|---|
+| Bernoulli(p) | one yes/no event | p | p(1−p) |
+| **Binomial**(n, p) | how many successes in n tries? | np | np(1−p) |
+| **Poisson**(λ) | how many rare events in a period? | λ | λ |
+| Geometric(p) | how many tries until the first success? | 1/p | (1−p)/p² |
+| **Normal**(μ, σ²) | the sum of many small effects | μ | σ² |
+| Exponential(λ) | how long until the next event? | 1/λ | 1/λ² |
+
+@run
+from scipy import stats
+import numpy as np
+print("exactly 2 of 4 calves female:", stats.binom.pmf(2, 4, 0.5))
+print("at most 1 of 10 pregnant (p = 0.6):", stats.binom.cdf(1, 10, 0.6).round(5))
+print("no lame cow this week (2 on average):", stats.poisson.pmf(0, 2).round(3))
+print("services until pregnant (p = 0.4): mean", stats.geom.mean(0.4))
+genotypes = np.random.default_rng(1).binomial(2, 0.3, 100_000)      # a SNP is Binomial(2, p)
+print("genotype mean", genotypes.mean(), " variance", genotypes.var().round(3), " 2pq =", 2 * .3 * .7)
+@end
+
+`pmf` is the chance of one exact value, `cdf` of this value **or less**, and `ppf` is the way back, from a probability to a value.
+
+### Continuous variables
+
+A weight can be 250.0001 kg. The chance of any *exact* value is zero, so we use a **density** and ask for areas: how likely is a weight between 240 and 260?
+
+@run
+herd = stats.norm(250, 15)
+print("240 to 260 kg:", (herd.cdf(260) - herd.cdf(240)).round(3))
+print("above 280 kg:", herd.sf(280).round(4))
+print("the best 10% start at", herd.ppf(0.9).round(1), "kg")
+for k in (1, 2, 3):
+    print(f"within {k} standard deviations: {herd.cdf(250 + 15 * k) - herd.cdf(250 - 15 * k):.4f}")
+@end
+
+@ex q21-04 | medium | Selection intensity
+If you keep the best share `p` of a normal population, how many standard deviations above the mean are the selected animals **on average**? This is the **selection intensity** $i = \varphi(z)/p$, where z is the cut-off point and φ the normal density. Return i rounded to 3. Then `response(p, h2, sd)` gives the gain per generation $R = i\,h^2\,\sigma_P$, rounded to 2.
+@setup
+from scipy import stats
+@code
+def intensity(p):
+    pass
+
+def response(p, h2, sd):
+    pass
+@test
+assert intensity(0.1) == 1.755
+assert intensity(0.01) == 2.665
+assert intensity(1) == 0
+assert response(0.1, 0.3, 15) == 7.9
+@hint
+z = `stats.norm.isf(p)`, the value with share p above it. φ(z) = `stats.norm.pdf(z)`.
+@sol
+def intensity(p):
+    return round(float(stats.norm.pdf(stats.norm.isf(p)) / p), 3)
+
+def response(p, h2, sd):
+    return round(float(stats.norm.pdf(stats.norm.isf(p)) / p * h2 * sd), 2)
+@why
+These are the numbers of the table at the back of every breeding textbook. Choosing the best 1% in place of 10% needs ten times more candidates, but raises the intensity only from 1.76 to 2.67. In `response` we use the unrounded i: round only at the end.
+@end
+
+## Why so many things are bell-shaped
+
+@run
+import matplotlib.pyplot as plt
+rng = np.random.default_rng(3)
+fig, axes = plt.subplots(1, 3, figsize=(10, 2.8))
+for ax, loci in zip(axes, (1, 5, 100)):
+    value = rng.binomial(2, 0.4, size=(20_000, loci)).sum(axis=1)
+    ax.hist(value, bins=np.arange(value.min() - .5, value.max() + 1.5), density=True, color="#0b5d8c")
+    ax.set_title(f"{loci} gene{'s' if loci > 1 else ''}")
+fig.tight_layout(); plt.show()
+@end
+
+One gene gives three classes. A hundred genes with small effects give a smooth bell. The **central limit theorem** says that the sum (or mean) of many independent variables is close to normal, *whatever* the single ones look like. This settled a famous quarrel around 1918: R. A. Fisher showed that Mendel's separate genes can produce the smooth variation of height and weight.
+
+Two laws to keep apart:
+
+- **Law of large numbers:** the mean of a sample gets closer and closer to the true mean.
+- **Central limit theorem:** it says *how* the mean varies around the truth: normally, with standard deviation $\sigma/\sqrt n$.
+
+## Monte Carlo: when the formula is too hard
+
+Simulate many times and count. The error of the answer is about $s/\sqrt{N}$, so for **one more correct digit you need 100 times more runs**.
+
+@run
+rng = np.random.default_rng(5)
+N = 200_000
+born = rng.integers(0, 365, size=(N, 23)); born.sort(axis=1)
+same = (np.diff(born, axis=1) == 0).any(axis=1)
+p = same.mean()
+print(f"23 calves, two share a birthday: {p:.4f} ± {1.96 * np.sqrt(p * (1 - p) / N):.4f}")
+@end
+
+More than half! The exact answer is 0.5073. Our intuition compares *one* animal with the others, but there are 253 pairs.
+
+@ex q21-05 | hard | Probability that a line survives
+A bull has a random number of sons who themselves become breeding bulls: Poisson with mean `m`. Each son does the same, and so on. `extinct(m, generations, runs, seed)` estimates the probability that his male line has died out after so many generations. Use `np.random.default_rng(seed)`. Hint for speed: the sum of k independent Poisson(m) variables is one Poisson(k·m).
+@setup
+import numpy as np
+@code
+def extinct(m, generations, runs, seed):
+    pass
+@test
+assert abs(extinct(1.0, 1, 40000, 1) - np.exp(-1)) < 0.015
+assert abs(extinct(1.5, 40, 20000, 2) - 0.4172) < 0.02
+assert extinct(0.5, 40, 2000, 3) > 0.99
+assert abs(extinct(1.0, 10, 40000, 4) - 0.8418) < 0.015
+@hint
+Keep an array `alive` with one number per run, starting with 1. In each generation: `alive = rng.poisson(m * alive)`.
+@sol
+def extinct(m, generations, runs, seed):
+    rng = np.random.default_rng(seed)
+    alive = np.ones(runs)
+    for _ in range(generations):
+        alive = rng.poisson(m * alive)
+    return float((alive == 0).mean())
+@why
+Even when every bull leaves one son on average, 84% of the lines are gone after ten generations. This is why nearly all bulls of a modern breed can go back to a handful of founders. The exact answer solves $q = e^{m(q-1)}$, and simulation agrees. Galton and Watson invented this model in the 1870s to study the extinction of family names.
+@end
+
+## Two variables together
+
+The **covariance** says whether two variables move together: $\mathrm{Cov}(X,Y) = E[(X - \mu_X)(Y - \mu_Y)]$. Dividing by both standard deviations gives the correlation. For a sum:
+
+$$\mathrm{Var}(X + Y) = \mathrm{Var}(X) + \mathrm{Var}(Y) + 2\,\mathrm{Cov}(X, Y)$$
+
+::: {.callout-warning title="Correlation 0 does not mean independent"}
+If X is symmetric around 0 and Y = X², the correlation is 0, although Y is completely determined by X. The correlation sees only **straight** lines. Always plot.
+:::
+
+## Field study in hatchery outcomes
+
+**Complement law and independence.** The probability of at least one hatch is one minus the probability of none. Multiplying failure probabilities assumes independent outcomes. A shared incubator fault can make simultaneous failures more likely.
+
+@ex field21 | hard | At least one hatch
+Return this probability for a list of independent hatch probabilities. Reject values outside [0,1].
+@code
+def any_hatch(ps):
+    # Begin the product of failures at one.
+    pass
+@test
+assert any_hatch([0.5,0.5]) == 0.75
+assert any_hatch([]) == 0
+assert any_hatch([0,1]) == 1
+assert raises(ValueError,any_hatch,[1.1])
+@hint
+Begin the product of failures at one.
+@sol
+def any_hatch(ps):
+    fail = 1
+    for p in ps:
+        if not 0 <= p <= 1:
+            raise ValueError()
+        fail *= 1-p
+    return 1-fail
+@why
+With two fair trials, one of four equally likely pairs has no hatch. Adding the success probabilities double counts the pair with two successes.
+@end
+
+## The maths behind it: where heritability comes from
+
+A phenotype is genes plus environment, $P = G + E$. If both are independent, $\mathrm{Var}(P) = \mathrm{Var}(G) + \mathrm{Var}(E)$, and
+
+$$h^2 = \frac{\mathrm{Var}(A)}{\mathrm{Var}(P)}$$
+
+where A is the additive part of G. A parent passes half of its alleles to a calf, so $\mathrm{Cov}(\text{parent}, \text{calf}) = \frac12\mathrm{Var}(A)$. Half sibs share a quarter: $\frac14\mathrm{Var}(A)$. **Heritability is estimated by measuring how alike relatives are.** One SNP with allele frequency p and effect α contributes $2p(1-p)\alpha^2$ to Var(A), so a rare allele adds little even if its effect is large.
+
+## Practice
+
+@ex q21-06 | easy | Litter of piglets
+A sow has `n` piglets. Return the probability of **at least** `k` females, rounded to 4 decimals, if each is female with chance ½. Use `math.comb`, not SciPy.
+@setup
+import math
+@code
+def at_least(n, k):
+    pass
+@test
+assert at_least(4, 4) == 0.0625
+assert at_least(12, 6) == 0.6128
+assert at_least(5, 0) == 1
+@hint
+$P(X = i) = \binom{n}{i} / 2^n$. Add up from k to n.
+@sol
+def at_least(n, k):
+    return round(sum(math.comb(n, i) for i in range(k, n + 1)) / 2 ** n, 4)
+@why
+$\binom{n}{i}$ counts in how many orders i females and n − i males can be born. All 2ⁿ orders are equally likely, so probability is just counting.
+@end
+
+@ex q21-07 | medium | Match probability of a DNA profile
+Two **unrelated** animals have the same genotype at a SNP with allele frequency p with probability $(p^2)^2 + (2pq)^2 + (q^2)^2$. `match(freqs)` returns the probability of being identical at **all** independent SNPs. `snps_needed(p, limit)` returns how many SNPs with frequency p bring it below `limit`.
+@setup
+import math
+@code
+def match(freqs):
+    pass
+
+def snps_needed(p, limit):
+    pass
+@test
+assert match([0.5]) == 0.375
+assert abs(match([0.5, 0.1]) - 0.375 * (0.01 ** 2 + 0.18 ** 2 + 0.81 ** 2)) < 1e-12
+assert snps_needed(0.5, 1e-9) == 22
+assert snps_needed(0.1, 1e-9) > 50
+@hint
+`math.prod` multiplies a series of numbers.
+@sol
+def match(freqs):
+    return math.prod(p ** 4 + (2 * p * (1 - p)) ** 2 + (1 - p) ** 4 for p in freqs)
+
+def snps_needed(p, limit):
+    n = 1
+    while match([p] * n) >= limit:
+        n += 1
+    return n
+@why
+Common SNPs (p = 0.5) tell animals apart best, and rare ones hardly help. Small panels of around 100 SNPs are enough to identify every animal in the world, but note the word *unrelated*: full sibs match far more often.
+@end
+
+@ex q21-08 | hard | Draw from any distribution
+Without NumPy's ready-made distributions: `draw(values, probs, n, seed)` returns n random values with the given probabilities, using only `rng.random(n)` (uniform numbers). This is the **inverse transform**: add up the probabilities and look where each uniform number falls.
+@setup
+import numpy as np
+@code
+def draw(values, probs, n, seed):
+    rng = np.random.default_rng(seed)
+@test
+_v = draw(["AA", "Aa", "aa"], [.25, .5, .25], 40000, 1)
+assert len(_v) == 40000
+assert abs((_v == "Aa").mean() - .5) < .01 and abs((_v == "aa").mean() - .25) < .01
+assert set(draw([1, 2, 3], [0, 1, 0], 50, 2)) == {2}
+assert ".choice" not in source
+@hint
+`np.cumsum(probs)` gives the borders; `np.searchsorted(borders, u, side="right")` finds the interval of each number.
+@sol
+def draw(values, probs, n, seed):
+    rng = np.random.default_rng(seed)
+    borders = np.cumsum(probs)
+    borders[-1] = 1.0                                   # guard against 0.9999999
+    return np.array(values)[np.searchsorted(borders, rng.random(n), side="right")]
+@why
+Imagine a stick of length 1 cut into pieces as long as the probabilities; throw a dart and see which piece it hits. All random generators for special distributions start from uniform numbers like this.
+@end
+
+## Projects
+
+@ex j21-1 | project | Beginner project: Punnett squares for any cross
+Genotypes are strings such as `"AaBb"` (two letters per gene). Write `gametes(genotype)` (dictionary gamete → probability) and `cross(mother, father)` (dictionary genotype → probability). In a genotype write the capital letter first within each gene (`"Aa"`, never `"aA"`). Genes are independent. Then `phenotype_probability(mother, father, test)`, where `test` is a function genotype → True/False.
+@setup
+from itertools import product
+@code
+def gametes(genotype):
+    pass
+
+def cross(mother, father):
+    pass
+
+def phenotype_probability(mother, father, test):
+    pass
+@test
+assert gametes("Aa") == {"A": .5, "a": .5}
+assert gametes("AABb") == {"AB": .5, "Ab": .5}
+assert cross("Aa", "Aa") == {"AA": .25, "Aa": .5, "aa": .25}
+_c = cross("AaBb", "AaBb")
+assert len(_c) == 9 and _c["AaBb"] == .25 and sum(_c.values()) == 1
+assert phenotype_probability("AaBb", "AaBb", lambda g: "A" in g and "B" in g) == 9 / 16
+assert phenotype_probability("AaBbCc", "aabbcc", lambda g: g == "aabbcc") == 1 / 8
+@hint
+Cut the genotype into pairs: `[genotype[i:i+2] for i in range(0, len(genotype), 2)]`. `product(*pairs)` lists all gametes.
+@hint
+`"".join(sorted(a + b))` puts the capital first, because capitals come before small letters.
+@sol
+def gametes(genotype):
+    pairs = [genotype[i:i + 2] for i in range(0, len(genotype), 2)]
+    result = {}
+    for letters in product(*pairs):
+        g = "".join(letters)
+        result[g] = result.get(g, 0) + 1 / 2 ** len(pairs)
+    return result
+
+def cross(mother, father):
+    result = {}
+    for (g1, p1), (g2, p2) in product(gametes(mother).items(), gametes(father).items()):
+        calf = "".join("".join(sorted(a + b)) for a, b in zip(g1, g2))
+        result[calf] = result.get(calf, 0) + p1 * p2
+    return result
+
+def phenotype_probability(mother, father, test):
+    return sum(p for g, p in cross(mother, father).items() if test(g))
+@why
+The famous 9/16 appears by itself. Passing the phenotype as a **function** keeps genetics (how alleles are inherited) apart from biology (how they show), so epistasis or codominance need no change in the code.
+@end
+
+@ex j21-2 | project | Intermediate project: the carrier detective
+Use Bayes' rule on a whole family. A recessive disease has allele frequency `q`. `carrier(q, affected_sibs, healthy_calves, mate_carrier)` returns the probability that a **healthy** cow is a carrier (Aa), rounded to 4:
+
+- `affected_sibs`: `True` if she has an affected full sib (then both parents are carriers or worse; assume Aa × Aa), otherwise her prior comes from Hardy-Weinberg, given that she is healthy;
+- `healthy_calves`: the number of her healthy calves;
+- `mate_carrier`: the probability that the bull is Aa (otherwise he is AA). All calves have the **same** bull.
+
+Take care: with one and the same bull, his genotype is shared by all calves.
+@code
+def carrier(q, affected_sibs, healthy_calves, mate_carrier):
+    pass
+@test
+assert carrier(0.01, False, 0, 0.02) == round(2 * .01 * .99 / (1 - .0001), 4)
+assert carrier(0.01, True, 0, 1) == 0.6667
+assert carrier(0.01, True, 4, 1) == round((2/3 * .75 ** 4) / (2/3 * .75 ** 4 + 1/3), 4)
+assert carrier(0.01, True, 10, 0) == 0.6667, "A free bull tells us nothing"
+assert carrier(0.01, True, 40, 0.5) == 0.5, "The bull may simply be free of the allele"
+@hint
+The chance of n healthy calves if she is a carrier: `mate_carrier * 0.75**n + (1 - mate_carrier) * 1`.
+@hint
+If she is AA, all calves are healthy for sure.
+@sol
+def carrier(q, affected_sibs, healthy_calves, mate_carrier):
+    if affected_sibs:
+        prior = 2 / 3
+    else:
+        prior = 2 * q * (1 - q) / (1 - q ** 2)
+    data_if_carrier = mate_carrier * 0.75 ** healthy_calves + (1 - mate_carrier)
+    return round(prior * data_if_carrier / (prior * data_if_carrier + (1 - prior)), 4)
+@why
+Forty healthy calves sound like strong proof, yet the probability stops at 0.5, because the bull may not carry the allele at all. Many calves by the **same** bull are not independent evidence. Using several bulls would be. Asking "what do my observations have in common?" is one of the most important questions in statistics.
+@end
+
+@ex j21-3 | project | Advanced project: the coalescent
+Look backwards in time: any two gene copies in a population have a common ancestor. With N diploid animals, k copies need on average $4N / (k(k-1))$ generations until two of them meet.
+
+- `tree_height(k, N, rng)`: simulate the time until all k copies have met: add up exponential waiting times with these means for k, k−1, …, 2.
+- `summary(k, N, runs, seed)`: `(mean height, mean total branch length)` over many runs. The total length adds (number of lines) × (waiting time) at each stage.
+- `snp_count(k, N, mu, runs, seed)`: an array with one number of variable positions per run: Poisson with mean `mu × total branch length`.
+- `watterson(S, k)`: from a number of SNPs back to θ = 4Nμ: $S / \sum_{i=1}^{k-1} \frac1i$.
+@setup
+import numpy as np
+@code
+def tree_height(k, N, rng):
+    pass
+
+def summary(k, N, runs, seed):
+    pass
+
+def snp_count(k, N, mu, runs, seed):
+    pass
+
+def watterson(S, k):
+    pass
+@test
+_h, _t = summary(10, 1000, 8000, 1)
+assert abs(_h - 4000 * (1 - 1 / 10)) < 120
+assert abs(_t - 4000 * sum(1 / i for i in range(1, 10))) < 200
+assert abs(summary(2, 50, 20000, 2)[0] - 100) < 4
+assert abs(np.mean([tree_height(5, 100, np.random.default_rng(i)) for i in range(4000)]) - 320) < 15
+_s = snp_count(10, 1000, 0.002, 4000, 3)
+assert len(_s) == 4000 and abs(watterson(_s.mean(), 10) - 8) < 0.4, "We get 4Nμ = 8 back"
+assert _s.var() > 2 * _s.mean(), "More spread than Poisson, because the trees differ"
+@hint
+`means = np.array([4 * N / (j * (j - 1)) for j in range(k, 1, -1)])`; `rng.exponential(means)` draws all waiting times at once, and with `size=(runs, k - 1)` for all runs.
+@sol
+def waiting(k, N):
+    lines = np.arange(k, 1, -1)
+    return lines, 4 * N / (lines * (lines - 1))
+
+def tree_height(k, N, rng):
+    return rng.exponential(waiting(k, N)[1]).sum()
+
+def summary(k, N, runs, seed):
+    lines, means = waiting(k, N)
+    times = np.random.default_rng(seed).exponential(means, size=(runs, k - 1))
+    return times.sum(axis=1).mean(), (times @ lines).mean()
+
+def snp_count(k, N, mu, runs, seed):
+    rng = np.random.default_rng(seed)
+    lines, means = waiting(k, N)
+    total = rng.exponential(means, size=(runs, k - 1)) @ lines
+    return rng.poisson(mu * total)
+
+def watterson(S, k):
+    return S / sum(1 / i for i in range(1, k))
+@why
+Half of the height is spent waiting for the last two lines to meet. That is why adding more animals to a sample teaches you little about the distant past. Turned around, the number of SNPs tells you the **effective population size** of a breed. For many cattle breeds that is around 100, although millions of animals are alive.
+@end
+
+**Read more:** *Mathematics for Machine Learning*, chapter 6; [scipy.stats](https://docs.scipy.org/doc/scipy/tutorial/stats.html).

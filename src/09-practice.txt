@@ -1,0 +1,819 @@
+# Practice: files, tables and dates {#sec-practice-09 .unnumbered}
+
+::: {.lead}
+You learn to program by programming. Everything on this page is checked in your browser.
+:::
+
+The **warm-up set** checks the basics. The **problem set** is harder and mixes in Rosalind-style questions and games. The three **projects** at the end grow from beginner to advanced. Solve an example by hand before you type, and open the hints one at a time.
+
+## Warm-up set
+
+@ex p09-01 | easy | Read the n-th line
+`get_line(path, n)` returns line number `n` (1-based) **without** the trailing newline, or `None` if that line doesn't exist.
+@code
+def get_line(path, n):
+    # YOUR CODE HERE
+    pass
+@setup
+import os
+os.makedirs("practice_files", exist_ok=True)
+with open("practice_files/cattle.fasta", "w") as f:
+    f.write(""">BTA_001 Bunaji
+ATGGCGTACGCT
+AGCTAGGC
+>BTA_002 Holstein
+ATGCCC
+>BTA_003 NDama
+GGGCCCAAATTTGGGCCC
+ATAT
+""")
+with open("practice_files/weights.csv", "w") as f:
+    f.write("animal_id,breed,weight_kg\nA1,Bunaji,350\nA2,Holstein,680\nA3,Bunaji,370\nA4,NDama,\nA5,Holstein,700\n")
+with open("practice_files/notes.txt", "w") as f:
+    f.write("The trypanotolerant N'Dama cattle live in West Africa.\nA second line, with 2 numbers 10 and 20.\n\nLast line\n")
+with open("practice_files/out.txt", "w") as f:
+    f.write("first line\n")
+    f.write(f"GC = {65.71}%\n")
+    print("also works", file=f)
+with open("practice_files/out.txt", "a") as f:
+    f.write("appended line\n")
+@test
+assert get_line("practice_files/notes.txt", 1) == "The trypanotolerant N'Dama cattle live in West Africa."
+assert get_line("practice_files/notes.txt", 3) == ""
+assert get_line("practice_files/notes.txt", 4) == "Last line"
+assert get_line("practice_files/notes.txt", 5) is None
+assert get_line("practice_files/notes.txt", 0) is None
+@hint
+`readlines()`, guard the range, then `lines[n-1].rstrip("\n")`.
+@sol
+def get_line(path, n):
+    with open(path) as f:
+        lines = f.readlines()
+    if n < 1 or n > len(lines):        # guard BEFORE indexing
+        return None
+    return lines[n - 1].rstrip("\n")   # 1-based -> 0-based
+@why
+Line 3 is empty → returns `""`, not `None`: an empty line still *exists*.
+@end
+
+
+@ex p09-02 | medium | FASTA reader function
+`read_fasta(path)` returns a dict `{id: sequence}` where id is the first word of the header (without `>`), and multi-line sequences are joined.
+@code
+def read_fasta(path):
+    # YOUR CODE HERE
+    pass
+@setup
+import os
+os.makedirs("practice_files", exist_ok=True)
+with open("practice_files/cattle.fasta", "w") as f:
+    f.write(""">BTA_001 Bunaji
+ATGGCGTACGCT
+AGCTAGGC
+>BTA_002 Holstein
+ATGCCC
+>BTA_003 NDama
+GGGCCCAAATTTGGGCCC
+ATAT
+""")
+with open("practice_files/weights.csv", "w") as f:
+    f.write("animal_id,breed,weight_kg\nA1,Bunaji,350\nA2,Holstein,680\nA3,Bunaji,370\nA4,NDama,\nA5,Holstein,700\n")
+with open("practice_files/notes.txt", "w") as f:
+    f.write("The trypanotolerant N'Dama cattle live in West Africa.\nA second line, with 2 numbers 10 and 20.\n\nLast line\n")
+with open("practice_files/out.txt", "w") as f:
+    f.write("first line\n")
+    f.write(f"GC = {65.71}%\n")
+    print("also works", file=f)
+with open("practice_files/out.txt", "a") as f:
+    f.write("appended line\n")
+records = {}
+current = None
+@test
+r = read_fasta("practice_files/cattle.fasta")
+assert r == {"BTA_001": "ATGGCGTACGCTAGCTAGGC", "BTA_002": "ATGCCC", "BTA_003": "GGGCCCAAATTTGGGCCCATAT"}
+@hint
+Turn the demo in section 2 into a function. Return the dict.
+@sol
+def read_fasta(path):
+    records = {}
+    current = None
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith(">"):
+                current = line[1:].split()[0]
+                records[current] = ""
+            else:
+                records[current] += line
+    return records
+@why
+Wrapping the parser in a function means you write it once and reuse it in the next tasks — this is why functions came before files.
+@end
+
+
+@ex p09-03 | medium | GC table to a TSV file
+`write_gc_table(fasta_path, out_path)` writes a tab-separated file with a header `id\tlength\tgc` and one line per record (GC as % with 2 decimals, records in file order). Return the number of records written. **Reuse `read_fasta`.**
+@code
+def write_gc_table(fasta_path, out_path):
+    # YOUR CODE HERE
+    pass
+@setup
+import os
+os.makedirs("practice_files", exist_ok=True)
+with open("practice_files/cattle.fasta", "w") as f:
+    f.write(""">BTA_001 Bunaji
+ATGGCGTACGCT
+AGCTAGGC
+>BTA_002 Holstein
+ATGCCC
+>BTA_003 NDama
+GGGCCCAAATTTGGGCCC
+ATAT
+""")
+with open("practice_files/weights.csv", "w") as f:
+    f.write("animal_id,breed,weight_kg\nA1,Bunaji,350\nA2,Holstein,680\nA3,Bunaji,370\nA4,NDama,\nA5,Holstein,700\n")
+with open("practice_files/notes.txt", "w") as f:
+    f.write("The trypanotolerant N'Dama cattle live in West Africa.\nA second line, with 2 numbers 10 and 20.\n\nLast line\n")
+with open("practice_files/out.txt", "w") as f:
+    f.write("first line\n")
+    f.write(f"GC = {65.71}%\n")
+    print("also works", file=f)
+with open("practice_files/out.txt", "a") as f:
+    f.write("appended line\n")
+records = {}
+current = None
+def read_fasta(path):
+    records = {}
+    current = None
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith(">"):
+                current = line[1:].split()[0]
+                records[current] = ""
+            else:
+                records[current] += line
+    return records
+@test
+n = write_gc_table("practice_files/cattle.fasta", "practice_files/gc.tsv")
+assert n == 3
+lines = open("practice_files/gc.tsv").read().splitlines()
+assert lines[0] == "id\tlength\tgc"
+assert lines[1] == "BTA_001\t20\t60.00"
+assert lines[2] == "BTA_002\t6\t66.67"
+assert lines[3] == "BTA_003\t22\t54.55"
+@hint
+Open the output with `"w"`, write the header once, then one f-string line per record ending with `"\n"`. `\t` is a tab.
+@sol
+def write_gc_table(fasta_path, out_path):
+    records = read_fasta(fasta_path)
+    with open(out_path, "w") as out:
+        out.write("id\tlength\tgc\n")
+        for rec_id, seq in records.items():          # dicts keep insertion order
+            gc = (seq.count("G") + seq.count("C")) / len(seq) * 100
+            out.write(f"{rec_id}\t{len(seq)}\t{gc:.2f}\n")
+    return len(records)
+@why
+Every written line must end with `\n`, otherwise everything lands on one line. `:.2f` guarantees `60.00` (not `60.0`).
+@end
+
+
+@ex p09-04 | easy | Filter a FASTA file by length
+`filter_fasta(in_path, out_path, min_len)` writes only the records with sequence length ≥ `min_len` to a new FASTA file (header `>id`, sequence on **one** line). Return the list of kept IDs.
+@code
+def filter_fasta(in_path, out_path, min_len):
+    # YOUR CODE HERE
+    pass
+@setup
+import os
+os.makedirs("practice_files", exist_ok=True)
+with open("practice_files/cattle.fasta", "w") as f:
+    f.write(""">BTA_001 Bunaji
+ATGGCGTACGCT
+AGCTAGGC
+>BTA_002 Holstein
+ATGCCC
+>BTA_003 NDama
+GGGCCCAAATTTGGGCCC
+ATAT
+""")
+with open("practice_files/weights.csv", "w") as f:
+    f.write("animal_id,breed,weight_kg\nA1,Bunaji,350\nA2,Holstein,680\nA3,Bunaji,370\nA4,NDama,\nA5,Holstein,700\n")
+with open("practice_files/notes.txt", "w") as f:
+    f.write("The trypanotolerant N'Dama cattle live in West Africa.\nA second line, with 2 numbers 10 and 20.\n\nLast line\n")
+with open("practice_files/out.txt", "w") as f:
+    f.write("first line\n")
+    f.write(f"GC = {65.71}%\n")
+    print("also works", file=f)
+with open("practice_files/out.txt", "a") as f:
+    f.write("appended line\n")
+records = {}
+current = None
+def read_fasta(path):
+    records = {}
+    current = None
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith(">"):
+                current = line[1:].split()[0]
+                records[current] = ""
+            else:
+                records[current] += line
+    return records
+@test
+kept = filter_fasta("practice_files/cattle.fasta", "practice_files/long.fasta", 10)
+assert kept == ["BTA_001", "BTA_003"]
+assert read_fasta("practice_files/long.fasta") == {"BTA_001": "ATGGCGTACGCTAGCTAGGC", "BTA_003": "GGGCCCAAATTTGGGCCCATAT"}
+assert filter_fasta("practice_files/cattle.fasta", "practice_files/none.fasta", 1000) == []
+@hint
+Read with `read_fasta`, loop, write `f">{rec_id}\n{seq}\n"` for the ones you keep.
+@sol
+def filter_fasta(in_path, out_path, min_len):
+    kept = []
+    with open(out_path, "w") as out:
+        for rec_id, seq in read_fasta(in_path).items():
+            if len(seq) >= min_len:
+                out.write(f">{rec_id}\n{seq}\n")
+                kept.append(rec_id)
+    return kept
+@why
+Read → filter → write is the skeleton of countless bioinformatics scripts.
+@end
+
+
+@ex p09-05 | hard | Mean weight per breed from a CSV (no pandas)
+`mean_weight_by_breed(path)` reads `weights.csv` and returns `{breed: mean weight}` (rounded to 1 decimal), **skipping rows with a missing weight**.
+@code
+def mean_weight_by_breed(path):
+    # YOUR CODE HERE
+    pass
+@setup
+import os
+os.makedirs("practice_files", exist_ok=True)
+with open("practice_files/cattle.fasta", "w") as f:
+    f.write(""">BTA_001 Bunaji
+ATGGCGTACGCT
+AGCTAGGC
+>BTA_002 Holstein
+ATGCCC
+>BTA_003 NDama
+GGGCCCAAATTTGGGCCC
+ATAT
+""")
+with open("practice_files/weights.csv", "w") as f:
+    f.write("animal_id,breed,weight_kg\nA1,Bunaji,350\nA2,Holstein,680\nA3,Bunaji,370\nA4,NDama,\nA5,Holstein,700\n")
+with open("practice_files/notes.txt", "w") as f:
+    f.write("The trypanotolerant N'Dama cattle live in West Africa.\nA second line, with 2 numbers 10 and 20.\n\nLast line\n")
+with open("practice_files/out.txt", "w") as f:
+    f.write("first line\n")
+    f.write(f"GC = {65.71}%\n")
+    print("also works", file=f)
+with open("practice_files/out.txt", "a") as f:
+    f.write("appended line\n")
+@test
+assert mean_weight_by_breed("practice_files/weights.csv") == {"Bunaji": 360.0, "Holstein": 690.0}
+@hint
+Skip the header with `next(f)`. Split each line on `","`. Keep two dicts: total weight and count per breed.
+@sol
+def mean_weight_by_breed(path):
+    sums, counts = {}, {}
+    with open(path) as f:
+        next(f)                                  # skip the header line
+        for line in f:
+            animal_id, breed, weight = line.strip().split(",")
+            if weight == "":                     # missing value -> skip
+                continue
+            sums[breed] = sums.get(breed, 0) + float(weight)
+            counts[breed] = counts.get(breed, 0) + 1
+    return {b: round(sums[b] / counts[b], 1) for b in sums}
+@why
+This is `groupby("breed")["weight_kg"].mean()` done by hand. Doing it once manually makes pandas feel logical in the next module. Note NDama disappears because its only weight is missing.
+@end
+
+
+## Problem set
+
+@ex s09-01 | medium | Keep the even lines
+*Source: [Rosalind INI5](https://rosalind.info/problems/ini5/)*
+
+`even_lines(src, dst)` writes lines 2, 4, 6, … (1-based) of `src` to `dst` and returns how many lines it wrote.
+@code
+def even_lines(src, dst):
+    # YOUR CODE HERE
+    pass
+@setup
+import os
+os.makedirs("ps06_files", exist_ok=True)
+with open("ps06_files/poem.txt", "w") as f:
+    f.write("Cows in the shade\nBT007 eats first\nRain by noon\nTwo calves born today\nGate left open\nAll animals counted\n")
+@test
+n = even_lines("ps06_files/poem.txt", "ps06_files/even.txt")
+assert n == 3
+assert open("ps06_files/even.txt").read() == "BT007 eats first\nTwo calves born today\nAll animals counted\n"
+@hint
+`enumerate(f, start=1)` gives human line numbers. Lines read from a file keep their `\n`, so write them as-is.
+@sol
+def even_lines(src, dst):
+    n = 0
+    with open(src) as fin, open(dst, "w") as fout:      # two files in one with-statement
+        for i, line in enumerate(fin, start=1):
+            if i % 2 == 0:
+                fout.write(line)                         # line already ends with "\n"
+                n += 1
+    return n
+@why
+`enumerate(..., start=1)` gives human line numbers. The line keeps its own `\n`, so nothing is added when writing. Only one line is in memory at a time, so this works on a huge file.
+@end
+
+
+@ex s09-02 | medium | FASTQ quality filter
+*Source: Edabit-style (FASTQ, Phred scores)*
+
+In FASTQ each read has 4 lines: `@id`, sequence, `+`, quality. Each quality character encodes a Phred score `ord(ch) - 33`. `filter_fastq(src, dst, min_q)` writes reads whose **mean** Phred score is ≥ `min_q` (same 4-line format) and returns the list of kept ids.
+@code
+def filter_fastq(src, dst, min_q):
+    # YOUR CODE HERE
+    pass
+@setup
+import os
+os.makedirs("ps06_files", exist_ok=True)
+with open("ps06_files/reads.fastq", "w") as f:
+    f.write("@r1\nACGTA\n+\nIIIII\n@r2\nACGTT\n+\n#####\n@r3\nGGGCC\n+\nII###\n@r4\nTTTAA\n+\n?????\n")
+@test
+assert filter_fastq("ps06_files/reads.fastq", "ps06_files/good.fastq", 30) == ["r1", "r4"]
+assert open("ps06_files/good.fastq").read() == "@r1\nACGTA\n+\nIIIII\n@r4\nTTTAA\n+\n?????\n"
+assert filter_fastq("ps06_files/reads.fastq", "ps06_files/all.fastq", 0) == ["r1", "r2", "r3", "r4"]
+@hint
+Read all lines, then step through them 4 at a time: `lines[i:i+4]`.
+@hint
+`ord('I') - 33 = 40`, `ord('#') - 33 = 2`, `ord('?') - 33 = 30`.
+@sol
+def filter_fastq(src, dst, min_q):
+    with open(src) as f:
+        lines = [l.rstrip("\n") for l in f]
+    kept = []
+    with open(dst, "w") as out:
+        for i in range(0, len(lines), 4):                       # one record = 4 lines
+            header, seq, plus, qual = lines[i:i + 4]
+            mean_q = sum(ord(c) - 33 for c in qual) / len(qual)
+            if mean_q >= min_q:
+                out.write(f"{header}\n{seq}\n{plus}\n{qual}\n")
+                kept.append(header[1:])
+    return kept
+@why
+Read r3 has two Q40 and three Q2 bases → mean 17.2 → dropped. Real QC tools (fastp, Trimmomatic) also use per-window means, but the decoding is exactly this.
+@end
+
+
+@ex s09-03 | hard | Minor allele frequencies from PLINK files
+*Source: Edabit-style (PLINK PED/MAP)*
+
+PLINK `.ped`: 6 columns (family, id, father, mother, sex, phenotype) then **two alleles per SNP**; `0` = missing. `.map`: `chrom  snp_id  cM  position`, one line per SNP in the same order. `maf(ped, map_file)` returns `{snp_id: (minor_allele, MAF rounded to 3)}` ignoring missing alleles. On a tie, report the alphabetically **later** allele as minor.
+@code
+def maf(ped, map_file):
+    # YOUR CODE HERE
+    pass
+@setup
+import os
+os.makedirs("ps06_files", exist_ok=True)
+with open("ps06_files/herd.ped", "w") as f:
+    f.write("F1 A1 0 0 1 -9 A A G G 0 0\nF1 A2 0 0 2 -9 A G G T C C\nF1 A3 0 0 2 -9 G G T T C T\nF1 A4 0 0 1 -9 A G G G C C\n")
+with open("ps06_files/herd.map", "w") as f:
+    f.write("1 rs1 0 1000\n1 rs2 0 2000\n2 rs3 0 500\n")
+@test
+assert maf("ps06_files/herd.ped", "ps06_files/herd.map") == {"rs1": ("G", 0.5), "rs2": ("T", 0.375), "rs3": ("T", 0.167)}
+@hint
+Read SNP names from the map. For each ped line, alleles for SNP j sit at positions `6 + 2j` and `6 + 2j + 1`.
+@hint
+Skip alleles equal to `"0"` — they must not count in the denominator either.
+@hint
+Sort alleles by `(count, -ord(letter))` and take the first.
+@sol
+def maf(ped, map_file):
+    with open(map_file) as f:
+        snps = [line.split()[1] for line in f if line.strip()]
+    counts = [{} for _ in snps]                   # one allele-count dict per SNP
+    with open(ped) as f:
+        for line in f:
+            fields = line.split()
+            alleles = fields[6:]                   # skip the 6 sample columns
+            for j in range(len(snps)):
+                for a in alleles[2 * j: 2 * j + 2]:   # the 2 alleles of SNP j
+                    if a != "0":
+                        counts[j][a] = counts[j].get(a, 0) + 1
+    result = {}
+    for snp, c in zip(snps, counts):
+        total = sum(c.values())
+        minor = sorted(c, key=lambda a: (c[a], -ord(a)))[0]   # fewest; tie -> later letter
+        result[snp] = (minor, round(c[minor] / total, 3))
+    return result
+@why
+This is what `plink --freq` computes and what your thesis QC pipeline does before selection scans and FROH. The column arithmetic `6 + 2j` is the heart of the PED format.
+@end
+
+
+@ex s09-04 | hard | Extract gene sequences from BED coordinates
+*Source: Edabit-style (BED + FASTA)*
+
+BED lines: `chrom  start  end  name  strand` with **0-based, end-exclusive** coordinates. `extract(fasta, bed, out)` writes a FASTA with one record per gene (`>name`, sequence on one line; reverse complement for strand `-`) and returns `{name: seq}`.
+@code
+def extract(fasta, bed, out):
+    # YOUR CODE HERE
+    pass
+@setup
+import os
+os.makedirs("ps06_files", exist_ok=True)
+with open("ps06_files/genome.fa", "w") as f:
+    f.write(">chr1\nATGAAACCCTTTGGGCAT\nAAATAG\n>chr2\nGGGGCCCCAAAATTTT\n")
+with open("ps06_files/genes.bed", "w") as f:
+    f.write("chr1\t0\t9\tgeneA\t+\nchr1\t9\t18\tgeneB\t-\nchr2\t4\t12\tgeneC\t-\n")
+@test
+genes = extract("ps06_files/genome.fa", "ps06_files/genes.bed", "ps06_files/genes.fa")
+assert genes == {"geneA": "ATGAAACCC", "geneB": "ATGCCCAAA", "geneC": "TTTTGGGG"}
+assert open("ps06_files/genes.fa").read() == ">geneA\nATGAAACCC\n>geneB\nATGCCCAAA\n>geneC\nTTTTGGGG\n"
+@hint
+Load the genome into a dict chrom → sequence (multi-line!), then for each BED line slice and maybe reverse-complement.
+@hint
+0-based end-exclusive is exactly Python slicing: `seq[start:end]`. (GFF/VCF are 1-based — always check!)
+@sol
+def extract(fasta, bed, out):
+    genome, name = {}, None
+    with open(fasta) as f:
+        for line in f:
+            line = line.strip()
+            if line.startswith(">"):
+                name = line[1:].split()[0]
+                genome[name] = []
+            elif line:
+                genome[name].append(line)          # list + join is faster than += for big files
+    genome = {k: "".join(v) for k, v in genome.items()}
+    pair = {"A": "T", "T": "A", "G": "C", "C": "G"}
+    genes = {}
+    with open(bed) as f, open(out, "w") as fo:
+        for line in f:
+            chrom, start, end, gname, strand = line.split()
+            seq = genome[chrom][int(start):int(end)]           # BED coords = Python slice coords
+            if strand == "-":
+                seq = "".join(pair[b] for b in reversed(seq))
+            genes[gname] = seq
+            fo.write(f">{gname}\n{seq}\n")
+    return genes
+@why
+Coordinate systems cause more real-world bugs than anything else in genomics. BED was designed to match slicing, which is why `bedtools getfasta` is so simple.
+@end
+
+
+@ex s09-05 | hard | Ts/Tv ratio and a filtered VCF
+*Source: Edabit-style (VCF)*
+
+`filter_vcf(src, dst)` writes a VCF containing all header lines (`#…`) plus only `PASS` **SNVs** (single-base REF and ALT), and returns the transition/transversion ratio of those SNVs rounded to 2. Transitions: A↔G, C↔T; everything else is a transversion.
+@code
+def filter_vcf(src, dst):
+    # YOUR CODE HERE
+    pass
+@setup
+import os
+os.makedirs("ps06_files", exist_ok=True)
+with open("ps06_files/calls.vcf", "w") as f:
+    f.write("##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\n"
+               "1\t100\trs1\tA\tG\t50\tPASS\n1\t150\trs2\tC\tT\t60\tPASS\n1\t300\trs3\tA\tC\t70\tPASS\n"
+               "2\t10\trs4\tG\tT\t10\tLowQual\n2\t20\trs5\tAT\tA\t80\tPASS\n2\t40\trs6\tT\tC\t90\tPASS\n"
+               "X\t5\trs7\tG\tC\t99\tPASS\n")
+@test
+r = filter_vcf("ps06_files/calls.vcf", "ps06_files/pass_snv.vcf")
+assert r == 1.5
+lines = open("ps06_files/pass_snv.vcf").read().splitlines()
+assert lines[:2] == ["##fileformat=VCFv4.2", "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER"]
+assert [l.split("\t")[2] for l in lines[2:]] == ["rs1", "rs2", "rs3", "rs6", "rs7"]
+@hint
+Stream line by line: copy headers, skip non-PASS and indels, count Ts/Tv for the rest.
+@hint
+`{ref, alt} == {"A", "G"}` — sets ignore order, so A→G and G→A both match.
+@sol
+def filter_vcf(src, dst):
+    transitions = {frozenset("AG"), frozenset("CT")}       # order-free pairs
+    ts = tv = 0
+    with open(src) as f, open(dst, "w") as out:
+        for line in f:
+            if line.startswith("#"):
+                out.write(line)
+                continue
+            cols = line.rstrip("\n").split("\t")
+            ref, alt, flt = cols[3], cols[4], cols[6]
+            if flt != "PASS" or len(ref) != 1 or len(alt) != 1:
+                continue
+            out.write(line)
+            if frozenset(ref + alt) in transitions:
+                ts += 1
+            else:
+                tv += 1
+    return round(ts / tv, 2)
+@why
+Ts/Tv ≈ 2.0–2.1 for whole-genome human SNPs; a ratio near 0.5 means random errors. It's one of the first QC numbers anyone checks on a variant call set.
+@end
+
+
+@ex s09-06 | hard | Open reading frames from a FASTA file
+*Source: [Rosalind ORF](https://rosalind.info/problems/orf/)*
+
+`orfs(fasta)` reads a one-record FASTA file and returns the **sorted list of distinct proteins** translated from every ORF in all 6 frames (both strands). An ORF starts at `ATG` and ends at the first in-frame stop; ORFs without a stop don't count. Nested ORFs (an inner ATG) count separately.
+@code
+def orfs(fasta):
+    # YOUR CODE HERE
+    pass
+@setup
+import os
+os.makedirs("ps06_files", exist_ok=True)
+with open("ps06_files/orf.fa", "w") as f:
+    f.write(">Rosalind_99\nAGCCATGTAGCTAACTCAGGTTACATGGGGATGACCCCGCGACTTGGATTAGAGTCTCTTTTGGAATAAGCCTGAATGATCCGAGTAGCATCTCAG\n")
+@test
+assert orfs("ps06_files/orf.fa") == sorted(["MLLGSFRLIPKETLIQVAGSSPCNLS", "M", "MGMTPRLGLESLLE", "MTPRLGLESLLE"])
+@hint
+Load the sequence → make its reverse complement → on both strands, from every ATG, translate until a stop.
+@hint
+Checking every position i covers frames 0, 1, 2 automatically (i % 3). Doing it on both strands gives 6.
+@hint
+Put proteins in a set, return `sorted(...)`.
+@sol
+def orfs(fasta):
+    with open(fasta) as f:
+        dna = "".join(l.strip() for l in f if not l.startswith(">"))
+    bases, aas = "TCAG", "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+    code = {a + b + c: aas[16 * i + 4 * j + k]
+            for i, a in enumerate(bases) for j, b in enumerate(bases) for k, c in enumerate(bases)}
+    pair = {"A": "T", "T": "A", "G": "C", "C": "G"}
+    rc = "".join(pair[b] for b in reversed(dna))
+    found = set()
+    for strand in (dna, rc):
+        for i in range(len(strand) - 2):                # every start position = all 3 frames
+            if strand[i:i + 3] != "ATG":
+                continue
+            prot = ""
+            for j in range(i, len(strand) - 2, 3):
+                aa = code[strand[j:j + 3]]
+                if aa == "*":
+                    found.add(prot)                     # only ORFs that reach a stop
+                    break
+                prot += aa
+    return sorted(found)
+@why
+Break the job into parts you can test: read the sequence, build the code table, make the reverse strand, walk codons from every ATG. A set removes repeated proteins. An ORF counts only if a stop codon is reached.
+@end
+
+
+@ex s09-07 | extreme | Escape the maze
+*Source: Game (maze from a text file)*
+
+`maze.txt` is a grid: `#` wall, `.` free, `S` start, `E` exit. Moves: up/down/left/right. `solve_maze(src, dst)` returns the **length of the shortest path** (number of moves) and writes the maze to `dst` with the cells of one shortest path (excluding S and E) marked `*`. Return `-1` and write nothing if there's no path.
+@code
+def solve_maze(src, dst):
+    # YOUR CODE HERE
+    pass
+@setup
+import os
+os.makedirs("ps06_files", exist_ok=True)
+with open("ps06_files/maze.txt", "w") as f:
+    f.write("##########\n#S...#...#\n#.##.#.#.#\n#.#..#.#.#\n#.#.##.#E#\n#...#..#.#\n###...##.#\n#.......##\n##########\n")
+@test
+n = solve_maze("ps06_files/maze.txt", "ps06_files/maze_solved.txt")
+assert n == 20, n
+grid = open("ps06_files/maze_solved.txt").read().splitlines()
+assert sum(row.count("*") for row in grid) == n - 1        # path cells between S and E
+orig = open("ps06_files/maze.txt").read().splitlines()
+assert all(o == g.replace("*", ".") for o, g in zip(orig, grid))   # only '.' cells changed
+@hint
+Read the file into a list of lists (a grid). Find S and E. Then: shortest path in a grid = breadth-first search.
+@hint
+When you first reach a cell, store `prev[cell] = the cell you came from`. At the end walk back from E following `prev`.
+@hint
+Turn each row list back into a string with `"".join(row)` and add `"\n"`.
+@sol
+def solve_maze(src, dst):
+    with open(src) as f:
+        grid = [list(line.rstrip("\n")) for line in f if line.strip()]
+    for r, row in enumerate(grid):
+        for c, ch in enumerate(row):
+            if ch == "S": start = (r, c)
+            if ch == "E": end = (r, c)
+    prev = {start: None}                      # BFS: remember where each cell was reached from
+    queue, i = [start], 0
+    while i < len(queue):
+        r, c = queue[i]; i += 1
+        if (r, c) == end:
+            break
+        for dr, dc in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+            nr, nc = r + dr, c + dc
+            if grid[nr][nc] != "#" and (nr, nc) not in prev:
+                prev[(nr, nc)] = (r, c)
+                queue.append((nr, nc))
+    if end not in prev:
+        return -1
+    steps, cell = 0, prev[end]
+    while cell != start:                      # walk back from E to S along prev links
+        grid[cell[0]][cell[1]] = "*"
+        cell = prev[cell]
+        steps += 1
+    with open(dst, "w") as f:
+        f.write("\n".join("".join(row) for row in grid) + "\n")
+    return steps + 1                          # + the final move into E
+@why
+File → data structure → algorithm → file is the full cycle of a bioinformatics tool. The `prev` dict ("back-pointers") is the same idea used to recover an alignment from a DP matrix.
+@end
+
+
+@ex s09-08 | extreme | Merge two sorted SNP lists (streaming)
+*Source: Edabit-style (merge step of merge sort)*
+
+`chipA.tsv` and `chipB.tsv` contain `chrom  pos  id`, each **sorted** by (chrom as integer, pos). `merge_sorted(a, b, out)` writes a single sorted file with duplicates (identical lines) written once, and returns the number of lines written. **Read both files line by line simultaneously** — never load a whole file (imagine 50 GB files).
+@code
+def merge_sorted(a, b, out):
+    # YOUR CODE HERE
+    pass
+@setup
+import os
+os.makedirs("ps06_files", exist_ok=True)
+with open("ps06_files/chipA.tsv", "w") as f:
+    f.write("1\t100\trs1\n1\t900\trs3\n2\t50\trs7\n10\t5\trs9\n")
+with open("ps06_files/chipB.tsv", "w") as f:
+    f.write("1\t100\trs1\n1\t400\trs2\n2\t10\trs6\n2\t50\trs7\n3\t1\trs8\n")
+@test
+n = merge_sorted("ps06_files/chipA.tsv", "ps06_files/chipB.tsv", "ps06_files/merged.tsv")
+assert n == 7
+assert [l.split("\t")[2] for l in open("ps06_files/merged.tsv").read().splitlines()] == ["rs1", "rs2", "rs3", "rs6", "rs7", "rs8", "rs9"]
+@hint
+Keep one 'current line' from each file. Write the smaller one and read the next line from **that** file only.
+@hint
+`f.readline()` returns `""` when a file is finished — then always take from the other file.
+@hint
+Because the output is sorted, duplicates are adjacent: remember the last written line.
+@sol
+def merge_sorted(a, b, out):
+    def key(line):
+        chrom, pos, _ = line.rstrip("\n").split("\t")
+        return (int(chrom), int(pos))
+    n, last = 0, None
+    with open(a) as fa, open(b) as fb, open(out, "w") as fo:
+        la, lb = fa.readline(), fb.readline()        # readline() returns "" at end of file
+        while la or lb:
+            if lb == "" or (la != "" and key(la) <= key(lb)):
+                line, la = la, fa.readline()         # take from A, advance A
+            else:
+                line, lb = lb, fb.readline()         # take from B, advance B
+            if line != last:                         # identical neighbour -> skip duplicate
+                fo.write(line)
+                n += 1
+                last = line
+    return n
+@why
+This is the "merge" of merge sort and the core of `sort -m`, `bcftools merge` and external sorting: memory use stays constant no matter how big the files are.
+@end
+
+
+## Projects
+
+@ex j09-1 | project | Beginner project: the monthly herd summary
+Read `data/herd.csv` with the `csv` module and write a text report. `herd_report(source, target)` writes one line per breed, in alphabetical order: `Angus: 40 animals, 18 males, 22 females`. It returns the number of breeds. (These numbers are only an example.)
+@code
+import csv
+
+def herd_report(source_path, target):
+    pass
+@test
+with open("h.csv", "w") as _f: _f.write("animal_id,breed,sex\n1,Boran,F\n2,Angus,M\n3,Boran,M\n4,Boran,F\n")
+assert herd_report("h.csv", "r.txt") == 2
+assert open("r.txt").read() == "Angus: 1 animals, 1 males, 0 females\nBoran: 3 animals, 1 males, 2 females\n"
+assert herd_report("data/herd.csv", "r2.txt") == 3
+@hint
+Count in a dictionary of dictionaries: breed → {"M": 0, "F": 0}.
+@sol
+import csv
+
+def herd_report(source_path, target):
+    counts = {}
+    with open(source_path, newline="") as f:
+        for row in csv.DictReader(f):
+            counts.setdefault(row["breed"], {"M": 0, "F": 0})[row["sex"]] += 1
+    with open(target, "w") as f:
+        for breed in sorted(counts):
+            m, w = counts[breed]["M"], counts[breed]["F"]
+            f.write(f"{breed}: {m + w} animals, {m} males, {w} females\n")
+    return len(counts)
+@why
+Read everything, summarise in memory, then write. If you open the target too early and the reading fails, the old report is already wiped.
+@end
+
+@ex j09-2 | project | Intermediate project: from VCF to PLINK
+PLINK's text format uses two files. A `.map` line holds chromosome, SNP ID, 0 and position. A `.ped` line holds family, animal, sire, dam, sex, phenotype and then **two letters per SNP**, all separated by spaces.
+
+`vcf_to_plink(vcf, prefix)` writes `prefix.map` (separated by tabs) and `prefix.ped`. Use only `PASS` variants. Family and animal are both the sample name; the four unknown fields are `0 0 0 -9`. A missing genotype is `0 0`. Return `(animals, snps)`.
+@code
+def vcf_to_plink(vcf, prefix):
+    pass
+@test
+with open("m.vcf", "w") as _f: _f.write("##f\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tA\tB\n1\t5\trs1\tA\tG\t50\tPASS\t.\tGT\t0/0\t0/1\n1\t9\trs2\tC\tT\t9\tLowQual\t.\tGT\t1/1\t1/1\n2\t12\trs3\tC\tT\t60\tPASS\t.\tGT\t1/1\t./.\n")
+assert vcf_to_plink("m.vcf", "m") == (2, 2)
+assert open("m.map").read() == "1\trs1\t0\t5\n2\trs3\t0\t12\n"
+assert open("m.ped").read() == "A A 0 0 0 -9 A A T T\nB B 0 0 0 -9 A G 0 0\n"
+assert vcf_to_plink("data/small.vcf", "small")[0] == 6
+@hint
+A VCF has one row per **SNP**, a PED file one row per **animal**. Collect a list of alleles for each animal while reading, then write.
+@hint
+The sample names stand in the line `#CHROM`, from field 9 on.
+@hint
+A small dictionary for each SNP: `{"0": ref, "1": alt, ".": "0"}`.
+@sol
+def vcf_to_plink(vcf, prefix):
+    samples, alleles, markers = [], [], []
+    with open(vcf) as f:
+        for line in f:
+            if line.startswith("##"):
+                continue
+            fields = line.rstrip("\n").split("\t")
+            if line.startswith("#CHROM"):
+                samples = fields[9:]
+                alleles = [[] for _ in samples]
+                continue
+            chrom, pos, name, ref, alt, _, status = fields[:7]
+            if status != "PASS":
+                continue
+            markers.append(f"{chrom}\t{name}\t0\t{pos}\n")
+            letter = {"0": ref, "1": alt, ".": "0"}
+            for animal, call in zip(alleles, fields[9:]):
+                genotype = call.split(":")[0].replace("|", "/")
+                animal += [letter[a] for a in genotype.split("/")]
+    with open(prefix + ".map", "w") as f:
+        f.writelines(markers)
+    with open(prefix + ".ped", "w") as f:
+        for name, row in zip(samples, alleles):
+            f.write(" ".join([name, name, "0", "0", "0", "-9"] + row) + "\n")
+    return len(samples), len(markers)
+@why
+Turning rows into columns is called **transposing**. `[[] for _ in samples]` makes a separate list for each animal; `[[]] * n` would make one list with n name tags, the copying trap from module 5. You can open the result with PLINK: `plink --file small --cow --freq`.
+@end
+
+@ex j09-3 | project | Advanced project: sort a file that does not fit in memory
+Pretend that memory holds only `limit` lines. `big_sort(source, target, limit)` sorts a file of whole numbers (one per line):
+
+1. read up to `limit` lines, sort them, and write them to a temporary file (a **run**); repeat until the end;
+2. merge all runs, holding only **one line of each** in memory.
+
+Return the number of runs. Remove the temporary files at the end.
+@code
+import heapq
+import os
+
+def big_sort(source_path, target, limit):
+    pass
+@test
+import random as _rnd
+_n = [_rnd.Random(3).randint(-999, 999) for _ in range(1)] + _rnd.Random(4).sample(range(-5000, 5000), 1000)
+with open("big.txt", "w") as _f: _f.write("".join(f"{x}\n" for x in _n))
+_before = set(os.listdir("."))
+assert big_sort("big.txt", "sorted.txt", 100) == 11
+assert [int(x) for x in open("sorted.txt")] == sorted(_n)
+assert set(os.listdir(".")) - _before <= {"sorted.txt"}, "Temporary files are removed"
+with open("e.txt", "w") as _f: pass
+assert big_sort("e.txt", "e2.txt", 5) == 0
+@hint
+`itertools.islice(f, limit)` takes the next `limit` lines of an open file.
+@hint
+`heapq.merge(*iterators)` merges sorted streams without loading them. Give it generators that yield `int(line)`.
+@hint
+Compare numbers, not text: as text, "10" comes before "9".
+@sol
+import heapq
+import os
+from itertools import islice
+
+def big_sort(source_path, target, limit):
+    runs = []
+    with open(source_path) as f:
+        while True:
+            chunk = sorted(int(line) for line in islice(f, limit))
+            if not chunk:
+                break
+            name = f"{target}.run{len(runs)}"
+            with open(name, "w") as out:
+                out.writelines(f"{x}\n" for x in chunk)
+            runs.append(name)
+    files = [open(name) for name in runs]
+    try:
+        with open(target, "w") as out:
+            for x in heapq.merge(*(map(int, f) for f in files)):
+                out.write(f"{x}\n")
+    finally:
+        for f in files:
+            f.close()
+        for name in runs:
+            os.remove(name)
+    return len(runs)
+@why
+This **external merge sort** is how `samtools sort` handles sequencing files of hundreds of gigabytes on a normal computer. `finally` cleans up even if something goes wrong in the middle.
+@end

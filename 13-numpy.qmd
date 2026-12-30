@@ -1,0 +1,420 @@
+# NumPy: fast arrays of numbers {#sec-numpy}
+
+::: {.lead}
+A genotype table is a grid of numbers. NumPy treats the whole grid as one object, so that a calculation on a million genotypes is one short line and takes milliseconds.
+:::
+
+**In this module you will** create and slice arrays, calculate without loops, understand `axis` and broadcasting, handle missing values, and build the genomic relationship matrix used in real breeding programmes.
+
+## Why not a list?
+
+
+```{.python .run}
+import numpy as np
+weights = np.array([250.2, 244.7, 225.9, 238.0])
+print(weights * 2.2046)               # kg to pounds, all at once
+print(weights - weights.mean())       # each animal's distance from the mean
+print(weights > 240)                  # one True or False for each animal
+print([1, 2] * 2, np.array([1, 2]) * 2)   # a list repeats, an array calculates
+```
+
+
+An **array** holds values of **one type**, side by side in memory. That is why NumPy can hand the work to fast compiled code. Working on whole arrays is called **vectorization**.
+
+
+```{.python .run}
+import time
+x = list(range(1_000_000)); a = np.arange(1_000_000)
+t = time.perf_counter(); s1 = sum(v * v for v in x); t1 = time.perf_counter() - t
+t = time.perf_counter(); s2 = int((a.astype("int64") ** 2).sum()); t2 = time.perf_counter() - t
+print(s1 == s2, f"loop {t1 * 1000:.0f} ms, NumPy {t2 * 1000:.0f} ms")
+```
+
+
+::: {.callout-warning title="Whole numbers in arrays have a limit"}
+A Python `int` can grow without end; a NumPy integer has a fixed size. In this browser it uses 32 bits and holds values up to about 2.1 billion; on most computers it uses 64 bits. If a result turns out strangely negative, the number has "rolled over". Convert first: `a.astype("int64")` or `a.astype(float)`.
+:::
+
+## Shape, slices and new arrays
+
+
+```{.python .run}
+G = np.array([[0, 1, 2, 1],
+              [1, 1, 2, 0],
+              [2, 0, 2, 1]])          # 3 animals (rows) x 4 SNPs (columns)
+print(G.shape, G.ndim, G.size, G.dtype)
+print(G[0])            # animal 0
+print(G[:, 2])         # SNP 2 for every animal
+print(G[0:2, 1:3])     # rows 0 and 1, columns 1 and 2
+print(np.zeros((2, 3)), np.arange(0, 1, 0.25), np.linspace(0, 1, 5))
+print(np.arange(6).reshape(2, 3))
+print(G.T.shape)       # transposed: rows become columns
+```
+
+
+Always ask first: **what is a row and what is a column?** In this book rows are animals and columns are SNPs. Write it in a comment.
+
+::: {.callout-warning title="A slice is a window, not a copy"}
+`part = G[:, 0]` looks into the same memory. Changing `part` changes `G`. Use `G[:, 0].copy()` for an independent copy.
+:::
+
+## `axis`: which direction disappears?
+
+
+```{.python .run}
+print(G.sum())            # everything
+print(G.sum(axis=0))      # down the rows: one number for each SNP
+print(G.sum(axis=1))      # across the columns: one number for each animal
+```
+
+
+`axis=0` means that the rows (dimension 0) are **squeezed away**, and one value per column is left. The rule: *the axis you name is the one that disappears*.
+
+An animal has two copies, so the frequency of the counted allele at each SNP is the column sum divided by 2n, or simply the column mean divided by 2.
+
+
+:::: {#q13-01 .exercise level="easy" title="Heterozygosity"}
+
+Genotype 1 means heterozygous (two different alleles). Return `(per_snp, per_animal)`: the share of heterozygotes in each column and in each row.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Heterozygosity
+def heterozygosity(G):
+    pass
+```
+
+```{.python .tests}
+_G = np.array([[0, 1, 2, 1], [1, 1, 2, 0], [2, 0, 2, 1]])
+assert np.allclose(heterozygosity(_G)[0], [1/3, 2/3, 0, 2/3]), "per SNP"
+assert np.allclose(heterozygosity(_G)[1], [0.5, 0.5, 0.25]), "per animal"
+```
+
+::: {.hint}
+`(G == 1)` is a table of True and False. True counts as 1.
+:::
+
+::: {.hint}
+The mean of True and False values is the share of True. Choose the axis.
+:::
+
+::: {.solution}
+```python
+def heterozygosity(G):
+    het = G == 1
+    return het.mean(axis=0), het.mean(axis=1)
+```
+
+"What share of … is …?" is always *make a True/False array, then take its mean*. An animal with unusually low heterozygosity may be inbred; one with very high heterozygosity may be a contaminated sample.
+:::
+
+::::
+
+
+## Boolean masks: choose by a rule
+
+
+```{.python .run}
+ids = np.array(["BT001", "BT002", "BT003", "BT004"])
+print(ids[weights > 240])
+print(weights[(weights > 230) & (weights < 250)])     # & means and, | means or; brackets needed
+p = G.mean(axis=0) / 2
+print(p, G[:, np.minimum(p, 1 - p) > 0.2].shape)      # keep only variable SNPs
+print(np.where(weights > 240, "keep", "sell"))
+```
+
+
+
+:::: {#q13-02 .exercise level="medium" title="Quality control in two lines"}
+
+`qc(G, min_maf)` returns `(filtered, kept)`: the genotype table with only the SNPs whose minor allele frequency is **at least** `min_maf`, and the array of kept column numbers.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Quality control in two lines
+def qc(G, min_maf):
+    pass
+```
+
+```{.python .tests}
+_G = np.array([[0, 0, 2, 1], [0, 1, 2, 1], [0, 0, 2, 0], [0, 0, 1, 2]])
+_F, _k = qc(_G, 0.125)
+assert _F.shape == (4, 3)
+assert _k.tolist() == [1, 2, 3]
+assert qc(_G, 0.3)[1].tolist() == [3]
+assert qc(_G, 0)[0].shape == (4, 4)
+```
+
+::: {.hint}
+`p = G.mean(axis=0) / 2`, then `np.minimum(p, 1 - p)`.
+:::
+
+::: {.hint}
+`np.flatnonzero(mask)` turns a mask into positions.
+:::
+
+::: {.solution}
+```python
+def qc(G, min_maf):
+    p = G.mean(axis=0) / 2
+    mask = np.minimum(p, 1 - p) >= min_maf
+    return G[:, mask], np.flatnonzero(mask)
+```
+
+`np.minimum` compares two arrays item by item, while `np.min` finds one smallest value. This function is PLINK's `--maf` in two lines of thought.
+:::
+
+::::
+
+
+## Missing values
+
+
+```{.python .run}
+x = np.array([40.5, np.nan, 38.0])      # nan = "not a number"
+print(x.mean(), np.nanmean(x))
+print(np.isnan(x), np.nan == np.nan)    # nan is not even equal to itself
+```
+
+
+One `nan` poisons a normal mean, and that is good: it forces you to **decide**. Use `np.nanmean`, or fill the gap on purpose.
+
+## Broadcasting: arrays of different shapes
+
+
+```{.python .run}
+means = G.mean(axis=0)            # shape (4,)
+print(G - means)                  # (3, 4) minus (4,): the row of means is used for every animal
+row = np.array([[1], [2], [3]])   # shape (3, 1)
+print(row * np.array([10, 20]))   # (3, 1) times (2,) gives (3, 2)
+```
+
+
+NumPy compares shapes **from the right**. Two sizes fit together if they are equal or if one of them is 1. A size of 1 is stretched.
+
+
+:::: {#q13-03 .exercise level="medium" title="Fill the gaps"}
+
+Return a **copy** of `X` in which each `nan` is replaced by the mean of its column (`nan` ignored).
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Fill the gaps
+def impute_mean(X):
+    pass
+```
+
+```{.python .tests}
+_X = np.array([[1.0, np.nan], [3.0, 4.0], [np.nan, 8.0]])
+assert np.allclose(impute_mean(_X), [[1, 6], [3, 4], [2, 8]])
+assert bool(np.isnan(_X[0, 1])), "The input is unchanged"
+```
+
+::: {.hint}
+`np.where(condition, value_if_true, value_if_false)` with `np.isnan(X)`.
+:::
+
+::: {.solution}
+```python
+def impute_mean(X):
+    return np.where(np.isnan(X), np.nanmean(X, axis=0), X)
+```
+
+The row of column means is broadcast over all animals. Mean imputation is simple and slightly wrong, because it pulls animals towards the average. Better methods use neighbouring SNPs; you will meet them in Part III.
+:::
+
+::::
+
+
+## Matrices: many sums at once
+
+The **dot product** multiplies pairs and adds them up. A breeding value predicted from SNPs is exactly that: genotype × effect, summed over all SNPs.
+
+
+```{.python .run}
+effects = np.array([2.0, -1.0, 0.5, 0.0])      # kg per allele copy
+print(G @ effects)                             # one prediction for each animal
+print(G[0] * effects, (G[0] * effects).sum())  # the first one by hand
+```
+
+
+`A @ B` works when the **inner** sizes match: (3, 4) @ (4,) gives (3,).
+
+$$\hat{u}_i = \sum_{j} G_{ij}\,\beta_j \qquad\text{or, for all animals at once,}\qquad \hat{\mathbf u} = \mathbf G \boldsymbol\beta$$
+
+Here $\hat u_i$ ("u-hat") is the predicted genetic value of animal $i$, and $\beta_j$ ("beta") the effect of SNP $j$.
+
+
+:::: {#q13-04 .exercise level="medium" title="Rank animals by genomic value"}
+
+`rank(G, effects, ids)` returns the IDs from the highest to the lowest predicted value.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Rank animals by genomic value
+def rank(G, effects, ids):
+    pass
+```
+
+```{.python .tests}
+_G = np.array([[0, 1, 2], [2, 0, 0], [1, 1, 1]])
+assert list(rank(_G, np.array([1.0, 2.0, -1.0]), ["a", "b", "c"])) == ["b", "c", "a"]
+assert list(rank(_G, np.array([-1.0, 0.0, 1.0]), ["a", "b", "c"])) == ["a", "c", "b"]
+```
+
+::: {.hint}
+`np.argsort(values)` gives the positions that would sort the values, smallest first. Put a minus sign before the values to turn it around.
+:::
+
+::: {.solution}
+```python
+def rank(G, effects, ids):
+    values = G @ effects
+    return np.array(ids)[np.argsort(-values)]
+```
+
+`argsort` returns **positions** and not values, so you can use it to reorder any other array, such as the names. This is genomic selection at its simplest: where the effects come from is the subject of Parts II and III.
+:::
+
+::::
+
+
+## Field study in thermal imaging
+
+A camera exports one grid per pen. Missing pixels are marked NaN. Discarding an entire grid for one broken pixel wastes the other readings.
+
+
+:::: {#field13 .exercise level="medium" title="Summarise the usable pixels"}
+
+Return (finite pixel count, mean of finite pixels), using None for an empty mean. Accept a 2D NumPy array.
+
+```{.python .starter}
+def pixels(grid):
+    # Select with a Boolean mask, then examine size.
+    pass
+```
+
+```{.python .tests}
+import numpy as np
+assert pixels(np.array([[2,np.nan],[4,np.inf]])) == (2,3)
+assert pixels(np.array([[np.nan]])) == (0,None)
+```
+
+::: {.hint}
+Select with a Boolean mask, then examine size.
+:::
+
+::: {.solution}
+```python
+def pixels(grid):
+    import numpy as np
+    v = grid[np.isfinite(grid)]
+    return (v.size, v.mean() if v.size else None)
+```
+
+The count lets a reader distinguish a stable average from a single surviving pixel. Missing hot pixels could still bias the result.
+:::
+
+::::
+
+
+## The maths behind it: how related are two animals?
+
+The **genomic relationship matrix** compares all pairs of animals through their SNPs (VanRaden, 2008):
+
+$$\mathbf{G} = \frac{\mathbf{Z}\mathbf{Z}^\top}{2\sum_j p_j(1-p_j)} \qquad \mathbf{Z}_{ij} = g_{ij} - 2p_j$$
+
+Read it in steps:
+
+1. $2p_j$ is the *average* genotype at SNP $j$. Subtracting it means that rare alleles count more: sharing a rare allele says more than sharing a common one.
+2. $\mathbf{Z}\mathbf{Z}^\top$ multiplies every animal with every other and adds up. Animals that differ from the average **in the same way** get a high number.
+3. The division puts the result on the scale of pedigree relationships: about 0.5 for parent and calf.
+
+
+```{.python .run}
+import csv
+rows = list(csv.reader(open("data/genotypes.csv")))
+ids = [r[0] for r in rows[1:]]
+M = np.array([[np.nan if v == "" else float(v) for v in r[1:]] for r in rows[1:]])
+print(M.shape, "missing:", int(np.isnan(M).sum()))
+M = M[:40]                                         # the Holsteins are the first 40
+M = np.where(np.isnan(M), np.nanmean(M, axis=0), M)
+p = M.mean(axis=0) / 2
+Z = M - 2 * p
+GRM = Z @ Z.T / (2 * (p * (1 - p)).sum())
+print(np.round(GRM[:3, :3], 2))
+print("mean of the diagonal:", round(GRM.diagonal().mean(), 2))
+```
+
+
+Some animals here are calves of BT001 to BT004. With only 60 SNPs the numbers are rough; with 50,000 they become sharp.
+
+
+:::: {#q13-05 .exercise level="hard" title="Find the parents by genotype"}
+
+`best_parents(G, calf)` returns the row number of the animal that is most likely a parent of row `calf`: the one with the **fewest opposite homozygotes** (one animal 0, the other 2). Leave out the calf itself; ties go to the lowest row number.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Find the parents by genotype
+def best_parents(G, calf):
+    pass
+```
+
+```{.python .tests}
+_G = np.array([[0, 0, 2, 2, 1], [2, 2, 0, 0, 1], [0, 1, 2, 1, 1], [2, 0, 0, 2, 2]])
+assert int(best_parents(_G, 2)) == 0
+assert int(best_parents(_G, 0)) == 2
+assert int(best_parents(_G, 1)) in (2, 3)
+```
+
+::: {.hint}
+Opposite homozygotes: `np.abs(G - G[calf]) == 2`. The row `G[calf]` is broadcast over all animals.
+:::
+
+::: {.hint}
+Sum over the SNPs (`axis=1`), set the calf's own count to something huge, then use `argmin`.
+:::
+
+::: {.solution}
+```python
+def best_parents(G, calf):
+    conflicts = (np.abs(G - G[calf]) == 2).sum(axis=1)
+    conflicts[calf] = G.shape[1] + 1
+    return conflicts.argmin()
+```
+
+One subtraction compares the calf with **every** animal at every SNP. A true parent shares an allele everywhere, so it has zero conflicts apart from lab errors. `argmin` returns the first smallest, which settles ties.
+:::
+
+::::
+
+
+## Random numbers and simulation
+
+
+```{.python .run}
+rng = np.random.default_rng(2026)
+print(rng.normal(250, 15, size=4).round(1))        # mean 250, standard deviation 15
+print(rng.binomial(2, 0.3, size=(2, 6)))           # genotypes with allele frequency 0.3
+```
+
+
+A genotype is two draws, each with probability p, which is a **binomial** variable. This single line simulates Hardy-Weinberg genotypes.
+
+**Read more:** [NumPy: the absolute basics for beginners](https://numpy.org/doc/stable/user/absolute_beginners.html), [Broadcasting](https://numpy.org/doc/stable/user/basics.broadcasting.html).

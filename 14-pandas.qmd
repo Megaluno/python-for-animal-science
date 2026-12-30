@@ -1,0 +1,543 @@
+# pandas: tables, cleaning and exploring data {#sec-pandas}
+
+::: {.lead}
+pandas is a spreadsheet you control with code. Every step is written down, so you can repeat it next year on new data and show others exactly what you did.
+:::
+
+**In this module you will** load a table, select and filter, clean dirty records, group and join, work with dates, and run a full exploratory analysis of a herd.
+
+## First look: four commands, every time
+
+
+```{.python .run}
+import pandas as pd
+herd = pd.read_csv("data/herd.csv")
+print(herd.shape)              # rows, columns
+herd.head(3)
+```
+
+
+
+```{.python .run}
+herd.info()                    # types and how many values are not missing
+```
+
+
+
+```{.python .run}
+herd.describe().round(1)       # a summary of the number columns
+```
+
+
+A table is a **DataFrame**; one column is a **Series**. The labels on the left are the **index**. `sire` is empty for the founders, and `milk_yield` is empty for bulls and young cows. pandas shows empty cells as `NaN`.
+
+## Selecting
+
+
+```{.python .run}
+print(herd["breed"].value_counts())
+herd[["animal_id", "breed", "weaning_weight"]].head(3)
+```
+
+
+
+```{.python .run}
+heavy = herd[(herd["weaning_weight"] > 240) & (herd["sex"] == "F")]
+print(len(heavy), "heavy females")
+print(herd.loc[0, "breed"], herd.iloc[0, 1])     # by label; by position
+herd.loc[herd["breed"] == "N'Dama", ["animal_id", "weaning_weight"]].nlargest(3, "weaning_weight")
+```
+
+
+- `df[mask]` keeps the **rows** where the mask is True.
+- `df.loc[rows, columns]` selects by **label**, `df.iloc[...]` by **position**.
+- Combine rules with `&`, `|` and `~`, each rule in its own brackets.
+
+
+:::: {#q14-01 .exercise level="easy" title="Bulls of one breed"}
+
+`young_bulls(df, breed, after)` returns the **sorted list** of `animal_id` for males of the breed born **after** the given date (text such as `"2021-12-31"`).
+
+```{.python .setup}
+import pandas as pd
+```
+
+```{.python .starter}
+# Bulls of one breed
+def young_bulls(df, breed, after):
+    pass
+```
+
+```{.python .tests}
+_d = pd.DataFrame({"animal_id": list("dcba"), "breed": ["X", "X", "X", "Y"], "sex": ["M", "F", "M", "M"], "birth_date": ["2022-05-01", "2022-05-01", "2020-01-01", "2023-01-01"]})
+assert young_bulls(_d, "X", "2021-12-31") == ["d"]
+assert young_bulls(_d, "X", "2019-01-01") == ["b", "d"]
+assert young_bulls(_d, "Z", "2019-01-01") == []
+```
+
+::: {.hint}
+Three rules joined with `&`. ISO dates can be compared as text.
+:::
+
+::: {.hint}
+From a column to a list: `sorted(rows["animal_id"])`.
+:::
+
+::: {.solution}
+```python
+def young_bulls(df, breed, after):
+    rows = df[(df["breed"] == breed) & (df["sex"] == "M") & (df["birth_date"] > after)]
+    return sorted(rows["animal_id"])
+```
+
+`and` does not work between columns, because Python would ask whether a whole column is true. `&` compares row by row.
+:::
+
+::::
+
+
+## New columns
+
+
+```{.python .run}
+herd["gain"] = herd["weaning_weight"] - herd["birth_weight"]
+herd["birth_date"] = pd.to_datetime(herd["birth_date"])
+herd["birth_year"] = herd["birth_date"].dt.year
+herd["size"] = pd.cut(herd["weaning_weight"], bins=[0, 150, 240, 500], labels=["small", "medium", "large"])
+herd[["animal_id", "gain", "birth_year", "size"]].head(3)
+```
+
+
+`.dt` opens the date tools of a column, and `.str` the text tools (`herd["breed"].str.lower()`). Prefer whole-column maths; use `.apply(function)` only when there is no built-in way, because it is a hidden loop.
+
+## Cleaning: `herd_messy.csv`
+
+Real data arrive like this. Look first:
+
+
+```{.python .run}
+messy = pd.read_csv("data/herd_messy.csv")
+print(messy["breed"].value_counts(), "\n")
+print("duplicated rows:", messy.duplicated().sum())
+print("type of weaning_weight:", messy["weaning_weight"].dtype)
+print(messy["birth_weight"].max(), "kg at birth?!")
+```
+
+
+Four faults: several spellings of one breed, repeated rows, words in a number column (so the column is stored as text), and an impossible weight.
+
+
+```{.python .run}
+clean = messy.drop_duplicates().copy()
+clean["breed"] = (clean["breed"].str.strip().str.lower()
+                  .replace({"holstein": "Holstein", "angus": "Angus", "n'dama": "N'Dama", "ndama": "N'Dama"}))
+clean["weaning_weight"] = pd.to_numeric(clean["weaning_weight"], errors="coerce")   # words become NaN
+clean.loc[clean["weaning_weight"] <= 0, "weaning_weight"] = float("nan")            # -9 means missing
+clean.loc[clean["birth_weight"] > 90, "birth_weight"] = float("nan")
+print(clean["breed"].value_counts())
+print(clean.isna().sum())
+```
+
+
+::: {.callout-tip title="Three golden rules of cleaning"}
+1. Never change the raw file. Read it, clean it in code, and save under a **new** name.
+2. Write down every decision and count how many rows it touched.
+3. Set an impossible value to missing. Do not guess the right one, and do not delete the whole animal.
+:::
+
+
+:::: {#q14-02 .exercise level="medium" title="A cleaning function"}
+
+Write `clean_weights(df)` that returns a **new** table: exact duplicate rows removed, column `kg` as numbers, everything outside 100 to 400 kg set to missing, and the index numbered 0, 1, 2 …
+
+```{.python .setup}
+import pandas as pd
+```
+
+```{.python .starter}
+# A cleaning function
+def clean_weights(df):
+    pass
+```
+
+```{.python .tests}
+_d = pd.DataFrame({"id": ["a", "b", "b", "c", "d", "e"], "kg": ["250", "NA", "NA", "-9", "999", "180.5"]})
+_c = clean_weights(_d)
+assert _c.shape == (5, 2)
+assert _c["kg"].dropna().tolist() == [250.0, 180.5]
+assert _c.index.tolist() == [0, 1, 2, 3, 4]
+assert _d["kg"].tolist()[0] == "250", "The input is unchanged"
+```
+
+::: {.hint}
+`drop_duplicates()`, then `reset_index(drop=True)`.
+:::
+
+::: {.hint}
+`series.where(series.between(100, 400))` keeps values in the range and turns the rest into NaN.
+:::
+
+::: {.solution}
+```python
+def clean_weights(df):
+    out = df.drop_duplicates().reset_index(drop=True)
+    kg = pd.to_numeric(out["kg"], errors="coerce")
+    out["kg"] = kg.where(kg.between(100, 400))
+    return out
+```
+
+Both `-9` and `999` are "secret codes" for missing. A range check catches them without knowing the codes. `drop_duplicates` already returns a new table, so the original stays as it was.
+:::
+
+::::
+
+
+### Outliers: strange, or just special?
+
+**Tukey's rule** calls a value a possible outlier if it lies more than 1.5 × IQR outside the middle half of the data. The **IQR** (interquartile range) is the distance from the 25% point (Q1) to the 75% point (Q3). These are the dots in a box plot.
+
+
+:::: {#q14-06 .exercise level="medium" title="Tukey's outliers within a breed"}
+
+Return the sorted list of `id`s whose `kg` is below Q1 − 1.5 × IQR or above Q3 + 1.5 × IQR **of their own breed**. Use pandas' normal `quantile`.
+
+```{.python .setup}
+import pandas as pd
+```
+
+```{.python .starter}
+# Tukey's outliers within a breed
+def outliers(df):
+    pass
+```
+
+```{.python .tests}
+_d = pd.DataFrame({"id": list("abcdefghij"), "breed": ["X"] * 5 + ["Y"] * 5, "kg": [200, 205, 210, 215, 420, 100, 102, 104, 106, 60]})
+assert outliers(_d) == ["e", "j"]
+assert outliers(_d[_d["id"].isin(list("abcd"))]) == []
+```
+
+::: {.hint}
+`groups = df.groupby("breed")["kg"]`, then `groups.transform("quantile", 0.25)` gives Q1 of the right breed for every row.
+:::
+
+::: {.solution}
+```python
+def outliers(df):
+    groups = df.groupby("breed")["kg"]
+    q1 = groups.transform("quantile", 0.25)
+    q3 = groups.transform("quantile", 0.75)
+    iqr = q3 - q1
+    strange = (df["kg"] < q1 - 1.5 * iqr) | (df["kg"] > q3 + 1.5 * iqr)
+    return sorted(df.loc[strange, "id"])
+```
+
+Taken over both breeds together, a small breed would look like a group of outliers. The rule only says "look at this animal". She may be a typing error, or the best cow you ever had. Never delete outliers automatically.
+:::
+
+::::
+
+
+### Lock the door: validate
+
+After cleaning, write down what must be true. If next year's file breaks a rule, the program stops at once.
+
+
+```{.python .run}
+def validate(df):
+    assert df["animal_id"].is_unique, "an animal appears twice"
+    assert df["breed"].isin(["Holstein", "Angus", "N'Dama"]).all(), "unknown breed"
+    assert df["birth_weight"].dropna().between(10, 90).all(), "impossible birth weight"
+    return df
+validate(clean)
+print("all rules passed for", len(clean), "animals")
+```
+
+
+### Smaller types, less memory
+
+
+```{.python .run}
+big = pd.concat([herd] * 200, ignore_index=True)
+before = big["breed"].memory_usage(deep=True)
+after = big["breed"].astype("category").memory_usage(deep=True)
+print(before, "bytes as text,", after, "bytes as category")
+```
+
+
+A **category** column stores each breed name once, plus a small code number per row. Use it for columns with few different values. In the same way, genotypes 0, 1 and 2 fit in `int8`, one byte instead of eight.
+
+## Groupby: split, apply, combine
+
+
+```{.python .run}
+herd.groupby("breed")["weaning_weight"].agg(["count", "mean", "std"]).round(1)
+```
+
+
+
+```{.python .run}
+summary = herd.groupby(["breed", "sex"]).agg(
+    animals=("animal_id", "count"),
+    birth=("birth_weight", "mean"),
+    weaning=("weaning_weight", "mean")).round(1)
+summary
+```
+
+
+Picture it: **split** the table into small tables, one per breed; **apply** a calculation to each; **combine** the answers. `transform` returns a value for **every row** instead of one per group:
+
+
+```{.python .run}
+herd["breed_mean"] = herd.groupby("breed")["weaning_weight"].transform("mean")
+herd["deviation"] = herd["weaning_weight"] - herd["breed_mean"]
+herd[["animal_id", "breed", "weaning_weight", "deviation"]].nlargest(3, "deviation").round(1)
+```
+
+
+An N'Dama of 140 kg may be excellent *for her breed*. Comparing animals with their own group, called the **contemporary group**, is the first step of every fair genetic evaluation.
+
+
+:::: {#q14-03 .exercise level="medium" title="Judge the sires"}
+
+`sire_table(df, min_calves)` returns a DataFrame with the sire as index and the columns `calves` (number) and `mean_dev`: the mean over his calves of (`kg` minus the mean of the calf's own `herd`), rounded to 1. Keep only sires with at least `min_calves`, best first.
+
+```{.python .setup}
+import pandas as pd
+```
+
+```{.python .starter}
+# Judge the sires
+def sire_table(df, min_calves):
+    pass
+```
+
+```{.python .tests}
+_d = pd.DataFrame({"sire": ["S1", "S1", "S2", "S2", "S3"], "herd": ["A", "B", "A", "B", "B"], "kg": [210, 180, 190, 150, 180]})
+_t = sire_table(_d, 2)
+assert _t.index.tolist() == ["S1", "S2"]
+assert _t["calves"].tolist() == [2, 2]
+assert _t["mean_dev"].tolist() == [10.0, -15.0]
+assert len(sire_table(_d, 1)) == 3
+```
+
+::: {.hint}
+First the deviations: `df["kg"] - df.groupby("herd")["kg"].transform("mean")`.
+:::
+
+::: {.hint}
+Then group by sire with a named `agg`, filter and sort.
+:::
+
+::: {.solution}
+```python
+def sire_table(df, min_calves):
+    dev = df["kg"] - df.groupby("herd")["kg"].transform("mean")
+    table = (df.assign(dev=dev)
+               .groupby("sire")
+               .agg(calves=("kg", "count"), mean_dev=("dev", "mean"))
+               .round({"mean_dev": 1}))
+    return table[table["calves"] >= min_calves].sort_values("mean_dev", ascending=False)
+```
+
+Without the correction, a bull used only on a rich farm looks better than he is. The minimum number of calves matters because one lucky calf proves nothing. Part II replaces this rough rule with BLUP, which weighs the number of calves properly.
+:::
+
+::::
+
+
+## Joining tables
+
+Genotypes, weights and pedigrees sit in different files. `merge` joins them through a shared **key**.
+
+
+```{.python .run}
+geno = pd.read_csv("data/genotypes.csv")
+both = herd.merge(geno[["animal_id", "snp007"]], on="animal_id", how="left", validate="one_to_one")
+print(both.shape)
+both.groupby("snp007")["deviation"].agg(["count", "mean"]).round(1)
+```
+
+
+Within breeds, animals with more copies at `snp007` are heavier: you have just found the growth marker planted in the simulation.
+
+| `how=` | Keeps |
+|---|---|
+| `"inner"` | only keys found in both tables |
+| `"left"` | every row of the left table |
+| `"outer"` | everything |
+
+`validate="one_to_one"` stops the program if an ID appears twice. Without it, duplicates quietly multiply your rows. **Always compare the number of rows before and after a merge.**
+
+
+:::: {#q14-04 .exercise level="medium" title="Add the dam's weight"}
+
+Return a copy of `df` with a new column `dam_kg`: the `kg` of each animal's dam, taken from the **same** table (missing when the dam is unknown). Keep the rows and their order.
+
+```{.python .setup}
+import pandas as pd
+```
+
+```{.python .starter}
+# Add the dam's weight
+def add_dam_weight(df):
+    pass
+```
+
+```{.python .tests}
+_d = pd.DataFrame({"id": ["D1", "D2", "C1", "C2"], "dam": [None, None, "D1", "D9"], "kg": [300.0, 320.0, 210.0, 190.0]})
+_o = add_dam_weight(_d)
+assert _o["id"].tolist() == ["D1", "D2", "C1", "C2"]
+assert _o["dam_kg"].fillna(-1).tolist() == [-1, -1, 300.0, -1]
+assert "dam_kg" not in _d.columns, "The input is unchanged"
+```
+
+::: {.hint}
+Make a look-up from id to kg: `df.set_index("id")["kg"]`.
+:::
+
+::: {.hint}
+`df["dam"].map(lookup)` replaces each dam ID by her weight.
+:::
+
+::: {.solution}
+```python
+def add_dam_weight(df):
+    lookup = df.set_index("id")["kg"]
+    return df.assign(dam_kg=df["dam"].map(lookup))
+```
+
+`map` with a Series works like a dictionary look-up for a whole column. A table joined with itself is common in pedigrees, because parents are animals too. With this column you can already ask whether heavy mothers have heavy calves.
+:::
+
+::::
+
+
+## Reshaping: wide and long
+
+
+```{.python .run}
+milk = pd.read_csv("data/milk_tests.csv")                # long: one row per measurement
+wide = milk.pivot(index="animal_id", columns="month", values="milk_kg")
+print(wide.iloc[:2, :5])
+print(wide.reset_index().melt(id_vars="animal_id", value_name="milk_kg").head(3))   # back to long
+```
+
+
+**Long** tables suit analysis and plotting; **wide** tables suit the human eye.
+
+## An exploratory analysis, start to finish
+
+**Exploratory data analysis (EDA)** means getting to know the data before testing anything. Ask in this order:
+
+1. **What is one row?** One animal, or one weighing?
+2. **What is missing, and why?** Bulls have no milk yield. That is not an error.
+3. **How is each variable spread?** Centre, width, extreme values.
+4. **How do the variables move together?**
+5. **What groups are hidden inside?**
+
+
+```{.python .run}
+num = herd[["birth_weight", "weaning_weight", "milk_yield"]]
+print("all breeds together\n", num.corr().round(2))
+print("\ninside breeds: birth and weaning weight")
+for breed, part in herd.groupby("breed"):
+    print(f"{breed:9} r = {part['birth_weight'].corr(part['weaning_weight']):.2f}")
+```
+
+
+Look at that. Over all animals, birth and weaning weight are strongly related. Inside each breed the link is far weaker, about 0.15 to 0.35. Most of the strong value came from comparing small N'Dama with large Angus and Holstein. A pattern that changes or vanishes when you look inside groups is known as **Simpson's paradox**. *Always check inside the groups.*
+
+## Field study in layer production
+
+Eggs per hen-day compares flocks of different sizes. A hen-day means one hen observed for a day. Pool counts before dividing, or a tiny flock gets the same influence as a large one.
+
+
+:::: {#field14 .exercise level="medium" title="A flock dashboard"}
+
+For a pandas table with flock, eggs and hens per day, return a Series of total eggs divided by total hens within flock. Leave the input unchanged. Assume positive hen counts.
+
+```{.python .starter}
+def lay_rate(df):
+    # Group before dividing. Save the original table for comparison.
+    pass
+```
+
+```{.python .tests}
+import pandas as pd
+d = pd.DataFrame(dict(flock=list("ABB"), eggs=[1,1,1], hens=[2,2,6]))
+old = d.copy()
+assert lay_rate(d).to_dict() == {"A":0.5,"B":0.25}
+assert d.equals(old)
+```
+
+::: {.hint}
+Group before dividing. Save the original table for comparison.
+:::
+
+::: {.solution}
+```python
+def lay_rate(df):
+    totals = df.groupby("flock")[["eggs","hens"]].sum()
+    return totals.eggs / totals.hens
+```
+
+For B the two daily rates are 1/2 and 1/6. The pooled rate is 2/8, since six of eight hen-days came from the second record.
+:::
+
+::::
+
+
+## The maths behind it: spread and correlation
+
+The **standard deviation** is the typical distance from the mean:
+
+$$s = \sqrt{\frac{\sum (x_i - \bar{x})^2}{n - 1}}$$
+
+We square the distances so that plus and minus do not cancel. We divide by $n-1$ because the mean was estimated from the same data, which uses up one piece of information.
+
+The **correlation** $r$ measures how closely two variables follow a straight line, from −1 to +1:
+
+$$r = \frac{\sum (x_i - \bar{x})(y_i - \bar{y})}{\sqrt{\sum (x_i - \bar{x})^2 \sum (y_i - \bar{y})^2}}$$
+
+
+:::: {#q14-05 .exercise level="hard" title="Correlation inside groups"}
+
+Return the correlation of columns `x` and `y` after subtracting from each value the mean of its `group`, rounded to 3 decimals. This is the **pooled within-group correlation**.
+
+```{.python .setup}
+import pandas as pd
+```
+
+```{.python .starter}
+# Correlation inside groups
+def within_corr(df, x, y, group):
+    pass
+```
+
+```{.python .tests}
+_d = pd.DataFrame({"g": list("aaabbb"), "x": [1, 2, 3, 11, 12, 13], "y": [3, 2, 1, 13, 12, 11]})
+assert within_corr(_d, "x", "y", "g") == -1.0
+assert round(_d["x"].corr(_d["y"]), 2) == 0.95
+_d2 = pd.DataFrame({"g": list("aabb"), "x": [1, 2, 5, 7], "y": [1, 3, 9, 9]})
+assert within_corr(_d2, "x", "y", "g") == 0.447
+```
+
+::: {.hint}
+`df.groupby(group)[[x, y]].transform("mean")` gives a table of group means with the same shape.
+:::
+
+::: {.solution}
+```python
+def within_corr(df, x, y, group):
+    centred = df[[x, y]] - df.groupby(group)[[x, y]].transform("mean")
+    return round(float(centred[x].corr(centred[y])), 3)
+```
+
+In the first example the overall correlation is +0.95, but inside each group it is exactly −1. The two answers are opposite, and both are "right"; they answer different questions. For selecting animals inside a breed, you need the second.
+:::
+
+::::
+
+
+**Read more:** [10 minutes to pandas](https://pandas.pydata.org/docs/user_guide/10min.html), [Group by](https://pandas.pydata.org/docs/user_guide/groupby.html), [Merge](https://pandas.pydata.org/docs/user_guide/merging.html), [Missing data](https://pandas.pydata.org/docs/user_guide/missing_data.html).

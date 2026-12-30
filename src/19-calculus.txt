@@ -1,0 +1,495 @@
+# Calculus: how things change {#sec-calculus}
+
+::: {.lead}
+How fast is a calf growing *today*? If I raise the feed a little, how much more milk do I get? Calculus answers the question "what happens if I change this a tiny bit?", and that is all a computer needs to learn from data.
+:::
+
+**In this module you will** compute slopes with code, learn the few rules you need, meet gradients of several variables, and build a small program that differentiates other programs.
+
+## The derivative is a slope
+
+Take two points on a growth curve and divide "how much higher" by "how much later". That is the average growth rate. Move the points closer and closer: the result is the growth rate *at one moment*, the **derivative**.
+
+$$f'(x) = \lim_{h \to 0} \frac{f(x+h) - f(x)}{h}$$
+
+@run
+import numpy as np
+def weight(t):                                  # Gompertz growth curve, t in months
+    return 600 * np.exp(-2.6 * np.exp(-0.12 * t))
+for h in (5, 1, 0.1, 0.001):
+    print(f"h = {h:<6} growth at 8 months = {(weight(8 + h) - weight(8)) / h:.4f} kg per month")
+@end
+
+The numbers settle. That settled value is the derivative.
+
+### A better recipe: look both ways
+
+@run
+def slope(f, x, h=1e-5):
+    return (f(x + h) - f(x - h)) / (2 * h)      # central difference
+print(slope(weight, 8))
+print(slope(np.sin, 0), "should be 1")
+for h in (1e-1, 1e-5, 1e-15):
+    print(h, abs(slope(np.exp, 1, h) - np.e))   # too small a step is bad as well!
+@end
+
+With h = 10⁻¹⁵ the answer gets worse, because the computer keeps only about 16 digits, and subtracting two almost equal numbers destroys most of them. A good step is around 10⁻⁵.
+
+@ex q19-01 | easy | When does the calf grow fastest?
+`fastest(f, times)` returns the time from the list at which the slope of `f` is largest. Use the central difference with h = 1e-5.
+@setup
+import numpy as np
+@code
+def fastest(f, times):
+    pass
+@test
+_g = lambda t: 600 * np.exp(-2.6 * np.exp(-0.12 * t))
+assert fastest(_g, range(0, 30)) == 8
+assert fastest(lambda t: -(t - 3) ** 2, [0, 1, 2]) == 0
+@hint
+`max(times, key=...)` needs a function that returns the slope at a time t.
+@sol
+def fastest(f, times):
+    h = 1e-5
+    return max(times, key=lambda t: (f(t + h) - f(t - h)) / (2 * h))
+@why
+For the Gompertz curve the exact moment is ln(2.6)/0.12 = 7.96 months, when the animal has 37% (1/e) of its adult weight. Farmers feed hardest around this time because feed turns into growth best.
+@end
+
+## The rules you need
+
+| Function | Derivative | In words |
+|---|---|---|
+| $c$ | $0$ | a constant does not change |
+| $x^n$ | $n x^{n-1}$ | bring the power down |
+| $e^x$ | $e^x$ | grows as fast as it is large |
+| $\ln x$ | $1/x$ | |
+| $f + g$ | $f' + g'$ | slopes add up |
+| $f \cdot g$ | $f'g + fg'$ | product rule |
+| $f(g(x))$ | $f'(g(x)) \cdot g'(x)$ | **chain rule** |
+
+The **chain rule** is the most important. If milk rises by 2 litres per kg of feed, and feed intake rises by 0.5 kg per degree of cooling, then milk rises by 2 × 0.5 = 1 litre per degree. *Rates along a chain multiply.* Neural networks learn with nothing else.
+
+SymPy does algebra for you, so that you can check your hand calculations:
+
+@run
+import sympy as sp
+t, a, b, k = sp.symbols("t a b k", positive=True)
+growth = a * sp.exp(-b * sp.exp(-k * t))
+print(sp.simplify(sp.diff(growth, t)))
+print(sp.solve(sp.diff(growth, t, 2), t))         # where the speed is highest
+@end
+
+@ex q19-02 | medium | Derivative by hand
+For the logistic function $\sigma(x) = \frac{1}{1 + e^{-x}}$, which turns any number into a probability between 0 and 1, write `sigma(x)` and its derivative `dsigma(x)` with a **formula**, not with a small step.
+@setup
+import numpy as np
+@code
+def sigma(x):
+    pass
+
+def dsigma(x):
+    pass
+@test
+assert sigma(0) == 0.5
+_x = np.linspace(-6, 6, 25)
+assert np.allclose(dsigma(_x), (sigma(_x + 1e-5) - sigma(_x - 1e-5)) / 2e-5)
+assert dsigma(0) == 0.25
+assert "1e-" not in source, "Use the formula"
+@hint
+Write σ as $(1+e^{-x})^{-1}$ and use the chain rule: $-(1+e^{-x})^{-2} \cdot (-e^{-x})$.
+@hint
+This simplifies to σ(x) · (1 − σ(x)).
+@sol
+def sigma(x):
+    return 1 / (1 + np.exp(-x))
+
+def dsigma(x):
+    s = sigma(x)
+    return s * (1 - s)
+@why
+The derivative can be written with σ itself, so once you know σ the slope is free. It is largest in the middle (0.25) and almost zero at the ends: when the model is already certain, small changes do nothing. You will need this in logistic regression and neural networks.
+@end
+
+## Several inputs: partial derivatives and the gradient
+
+Milk depends on energy *and* protein. A **partial derivative** changes one input and holds the others still. All partial derivatives together form the **gradient**, written ∇f ("nabla f").
+
+@run
+def milk(x):                                    # x = [energy, protein], invented numbers
+    e, p = x
+    return 30 - (e - 6) ** 2 - 2 * (p - 3) ** 2 + 0.5 * e * p
+def gradient(f, x, h=1e-5):
+    x = np.array(x, dtype=float)
+    g = np.zeros_like(x)
+    for i in range(len(x)):
+        step = np.zeros_like(x); step[i] = h
+        g[i] = (f(x + step) - f(x - step)) / (2 * h)
+    return g
+g = gradient(milk, [4, 2])
+print("gradient at (4, 2):", g)
+print("a small step along the gradient:", milk(np.array([4, 2]) + 0.01 * g) - milk([4, 2]))
+print("the same length, other direction:", milk(np.array([4, 2]) + 0.01 * np.array([g[1], -g[0]])) - milk([4, 2]))
+@end
+
+**The gradient points in the direction of steepest increase.** Standing on a hill in fog, you feel the slope under your feet and know which way is up, even though you cannot see the top. At the top the ground is flat: the gradient is zero.
+
+@run
+import matplotlib.pyplot as plt
+e, p = np.meshgrid(np.linspace(2, 11, 60), np.linspace(0, 7, 60))
+fig, ax = plt.subplots(figsize=(5.5, 4))
+c = ax.contourf(e, p, milk([e, p]), levels=15, cmap="viridis"); fig.colorbar(c, label="Milk (kg)")
+for q in ([4, 2], [9, 1.5], [4, 5]):
+    d = gradient(milk, q); ax.arrow(*q, *(0.18 * d), color="white", width=0.05)
+ax.set(xlabel="Energy", ylabel="Protein", title="The gradient points uphill"); plt.show()
+@end
+
+@ex q19-03 | medium | Gradient of the squared error
+For a line $\hat y = a + bx$, the mean squared error is $L(a,b) = \frac1n\sum (a + b x_i - y_i)^2$. Write `loss(a, b, x, y)` and `grad(a, b, x, y)`, which returns the array of the two partial derivatives, with formulas.
+@setup
+import numpy as np
+@code
+def loss(a, b, x, y):
+    pass
+
+def grad(a, b, x, y):
+    pass
+@test
+_x, _y = np.array([1.0, 2, 3]), np.array([2.0, 4, 7])
+assert np.isclose(loss(0, 2, _x, _y), 1 / 3)
+_h = 1e-6
+_n = [(loss(.5 + _h, 1, _x, _y) - loss(.5 - _h, 1, _x, _y)) / (2 * _h), (loss(.5, 1 + _h, _x, _y) - loss(.5, 1 - _h, _x, _y)) / (2 * _h)]
+assert np.allclose(grad(.5, 1, _x, _y), _n), "The formula agrees with small steps"
+assert np.allclose(grad(-2 / 3, 2.5, _x, _y), 0), "Flat at the best line"
+@hint
+Let `e = a + b * x - y`. By the chain rule the derivative of e² with respect to a is 2e · 1, and with respect to b it is 2e · x.
+@sol
+def loss(a, b, x, y):
+    return ((a + b * x - y) ** 2).mean()
+
+def grad(a, b, x, y):
+    e = a + b * x - y
+    return np.array([2 * e.mean(), 2 * (e * x).mean()])
+@why
+Comparing a formula with small steps is called a **gradient check**, and it catches nearly every mistake in this kind of maths. Look at the formulas when the gradient is zero: the errors add up to 0 and are orthogonal to x. That is the projection from module 18.
+@end
+
+### Curvature: the second derivative
+
+The derivative of the derivative says how the slope itself changes. Positive: the curve bends upwards like a bowl. Negative: it bends downwards like a hill. For several inputs all second derivatives form a matrix, the **Hessian**. If all its eigenvalues are positive, you are at the bottom of a bowl.
+
+## The Taylor series: every smooth curve is almost a line
+
+Close to a point, any smooth function looks like a straight line; a little further away, like a parabola:
+
+$$f(x + h) \approx f(x) + f'(x)\,h + \tfrac12 f''(x)\,h^2$$
+
+@run
+h = 0.2
+print("true     ", np.exp(1 + h))
+print("constant ", np.e)
+print("line     ", np.e * (1 + h))
+print("parabola ", np.e * (1 + h + h ** 2 / 2))
+@end
+
+This is why gradient methods work: we pretend that the function is a line (or a parabola), take a small step, and look again.
+
+@ex q19-04 | medium | Newton's method for roots
+To solve f(x) = 0, replace the curve by its line and jump to where the line hits zero: $x \leftarrow x - f(x)/f'(x)$. Write `newton(f, x)` using the central difference (h = 1e-6) for the slope. Stop when |f(x)| < 1e-10, or raise `ValueError` after 50 steps.
+@code
+def newton(f, x):
+    pass
+@test
+assert abs(newton(lambda x: x ** 2 - 2, 1) - 2 ** .5) < 1e-9
+assert abs(newton(lambda x: x ** 3 - 8, 5) - 2) < 1e-9
+assert newton(lambda x: x - 4, 4) == 4
+assert raises(ValueError, newton, lambda x: x * x + 1, 0.7)
+@hint
+First test whether you are already there; only then take a step.
+@sol
+def newton(f, x):
+    h = 1e-6
+    for _ in range(50):
+        if abs(f(x)) < 1e-10:
+            return x
+        x = x - f(x) / ((f(x + h) - f(x - h)) / (2 * h))
+    raise ValueError("no solution found")
+@why
+Near the solution the number of correct digits roughly **doubles** with every step. But the method needs a good start and a real solution: x² + 1 never becomes 0, so the function honestly gives up. Never write such a loop without a limit.
+@end
+
+## Integrals: adding up small pieces
+
+The derivative of a yield curve is the daily change. The other way round, the **integral** adds up daily milk to a total. It is the area under the curve.
+
+@run
+def lactation(d): return 18 * d ** 0.2 * np.exp(-0.004 * d)      # Wood's curve, kg per day
+d = np.linspace(0, 305, 306)
+y = lactation(d)
+trapezoid = ((y[1:] + y[:-1]) / 2 * np.diff(d)).sum()
+from scipy.integrate import quad
+print(round(trapezoid, 1), "by adding strips;", round(quad(lactation, 0, 305)[0], 1), "with SciPy")
+@end
+
+You have used the trapezoid rule in the pandas project on 305-day yield.
+
+## Field study in growth physiology
+
+**Smoothness assumption.** A derivative is an instantaneous rate. With symmetric observations, subtract the earlier mass from the later mass and divide by the entire interval. For a smooth curve the opposite first-order slope errors cancel. A sudden change of scale breaks this interpretation.
+
+@ex field19 | hard | Velocity at the middle day
+Return a central difference for callable mass at day t using positive spacing h. Reject nonpositive h with ValueError.
+@code
+def growth(mass,t,h):
+    # The measurements are two steps apart.
+    pass
+@test
+assert growth(lambda t:t*t,4,2) == 8
+assert growth(lambda t:5*t+1,2,0.5) == 5
+assert raises(ValueError,growth,abs,1,0)
+@hint
+The measurements are two steps apart.
+@sol
+def growth(mass,t,h):
+    if h <= 0:
+        raise ValueError()
+    return (mass(t+h)-mass(t-h))/(2*h)
+@why
+For a quadratic, the symmetric estimate equals the exact derivative. Shrinking h on a noisy scale can magnify measurement error.
+@end
+
+## The maths behind it: the peak of a lactation
+
+Wood's curve is $y = a\,t^b e^{-ct}$. At the peak the slope is zero. Taking the logarithm first makes it easy, because the logarithm has its peak at the same place: $\ln y = \ln a + b \ln t - ct$. Its derivative is $b/t - c$, and this is zero when
+
+$$t_{\text{peak}} = \frac{b}{c}$$
+
+For b = 0.2 and c = 0.004 the peak is on day 50. **Taking logs before differentiating** is a trick you will see again and again in statistics, where products of many probabilities become sums.
+
+## Practice
+
+@ex q19-05 | easy | Peak day and persistency
+For Wood's curve return `(peak day, peak yield)`, rounded to 1 decimal, from a, b and c.
+@setup
+import math
+@code
+def wood_peak(a, b, c):
+    pass
+@test
+assert wood_peak(18, 0.2, 0.004) == (50.0, 32.2)
+assert wood_peak(15, 0.25, 0.005) == (50.0, 31.1)
+@hint
+Put t = b / c into $a\,t^b e^{-ct}$.
+@sol
+def wood_peak(a, b, c):
+    t = b / c
+    return round(t, 1), round(a * t ** b * math.exp(-c * t), 1)
+@why
+A formula from ten seconds of calculus replaces a search over 305 days, and it is exact.
+@end
+
+@ex q19-06 | medium | The best stocking rate
+On a pasture, the gain **per animal** falls when more animals share the grass: $g(n) = a - bn$. The gain **per hectare** is $n \cdot g(n)$. Return `(best n, gain per hectare)` from a and b, using the derivative. Animals can be fractions here.
+@code
+def best_stocking(a, b):
+    pass
+@test
+assert best_stocking(1.2, 0.2) == (3.0, 1.8)
+assert best_stocking(1, 0.5) == (1.0, 0.5)
+@hint
+$G(n) = an - bn^2$, so $G'(n) = a - 2bn$. Set it to zero.
+@sol
+def best_stocking(a, b):
+    n = a / (2 * b)
+    return round(n, 10), round(n * (a - b * n), 10)
+@why
+At the best stocking rate each animal grows only half as fast as a lonely one (a/2), but the pasture gives the most meat. "Best for the animal" and "best for the farm" are different questions; state which one you optimise.
+@end
+
+@ex q19-07 | hard | The Jacobian
+A function may have several inputs **and** several outputs. The table of all partial derivatives, one row per output and one column per input, is the **Jacobian**. Write `jacobian(f, x)` with central differences (h = 1e-5).
+@setup
+import numpy as np
+@code
+def jacobian(f, x):
+    pass
+@test
+_f = lambda v: np.array([v[0] * v[1], v[0] ** 2, 3 * v[1]])
+assert np.allclose(jacobian(_f, [2.0, 5.0]), [[5, 2], [4, 0], [0, 3]])
+_A = np.array([[1.0, 2, 3], [4, 5, 6]])
+assert np.allclose(jacobian(lambda v: _A @ v, [1, 1, 1]), _A), "For a matrix machine it is the matrix"
+@hint
+Build one column for each input, then use `np.stack(columns, axis=1)`.
+@sol
+def jacobian(f, x):
+    x, h = np.array(x, dtype=float), 1e-5
+    columns = []
+    for i in range(len(x)):
+        step = np.zeros_like(x)
+        step[i] = h
+        columns.append((f(x + step) - f(x - step)) / (2 * h))
+    return np.stack(columns, axis=1)
+@why
+The second test shows the big idea: near a point every smooth function behaves like a matrix, and the Jacobian is that matrix. The chain rule for such functions is simply matrix multiplication of Jacobians.
+@end
+
+## Projects
+
+@ex j19-1 | project | Beginner project: a growth curve report
+For any growth function `f` (days → kg) write `growth_report(f, start, end)` returning a dictionary: `"gain"` (total), `"mean_adg"` (average daily gain), `"best_day"` (whole day with the steepest slope, the earliest if tied), `"best_adg"` (that slope), and `"half_day"` (first whole day at which at least half of the gain is reached). Round kg values to 2 decimals. Use central differences with h = 1e-4.
+@setup
+import math
+@code
+def growth_report(f, start, end):
+    pass
+@test
+_g = lambda t: 600 / (1 + math.exp(-(t - 200) / 50))
+_r = growth_report(_g, 0, 400)
+assert _r["best_day"] == 200
+assert _r["best_adg"] == 3.0
+assert _r["gain"] == round(_g(400) - _g(0), 2)
+assert _r["mean_adg"] == round((_g(400) - _g(0)) / 400, 2)
+assert _r["half_day"] == 200
+assert growth_report(lambda t: 2 * t, 0, 10)["half_day"] == 5
+@hint
+Go through `range(start, end + 1)`. For the steepest slope, round the slopes to about 6 decimals first, so that tiny errors do not decide a tie.
+@sol
+def growth_report(f, start, end):
+    h, days = 1e-4, range(start, end + 1)
+    slopes = {d: round((f(d + h) - f(d - h)) / (2 * h), 6) for d in days}
+    best = max(days, key=slopes.get)
+    gain = f(end) - f(start)
+    half = next(d for d in days if f(d) - f(start) >= gain / 2 - 1e-9)
+    return {"gain": round(gain, 2), "mean_adg": round(gain / (end - start), 2), "best_day": best,
+            "best_adg": round(slopes[best], 2), "half_day": half}
+@why
+The function works for *any* curve, because it only asks for values. Comparing computed decimals needs a small tolerance, here in the rounding and in the `1e-9`.
+@end
+
+@ex j19-2 | project | Intermediate project: find the top of any hill
+Write `climb(f, x, step=0.1, rounds=5000)`: gradient **ascent** for a function of several inputs. In each round compute the numerical gradient, try a step of `step × gradient`. If the value went **up**, accept it and multiply the step by 1.2; if not, keep the old point and halve the step. Stop when the gradient's length is below 1e-6 or the step below 1e-14. Return `(x, f(x))`.
+@setup
+import numpy as np
+@code
+def climb(f, x, step=0.1, rounds=5000):
+    pass
+@test
+_m = lambda v: 30 - (v[0] - 6) ** 2 - 2 * (v[1] - 3) ** 2 + 0.5 * v[0] * v[1]
+_x, _v = climb(_m, [0, 0])
+assert np.allclose(_x, np.linalg.solve([[2, -.5], [-.5, 4]], [12, 12]), atol=1e-4)
+_r = lambda v: -(1 - v[0]) ** 2 - 5 * (v[1] - v[0] ** 2) ** 2
+assert np.allclose(climb(_r, [-1, 1])[0], [1, 1], atol=1e-3), "A curved ridge"
+assert climb(lambda v: -v[0] ** 4, [2.0], step=1000)[1] > -1e-4, "A step that is far too large is repaired"
+@hint
+Reuse the numerical gradient from the lesson with h = 1e-6.
+@hint
+Remember the current value `f(x)`, so that you can compare it with the new one.
+@sol
+def climb(f, x, step=0.1, rounds=5000):
+    x = np.array(x, dtype=float)
+    value, h = f(x), 1e-6
+    for _ in range(rounds):
+        g = np.array([(f(x + h * e) - f(x - h * e)) / (2 * h) for e in np.eye(len(x))])
+        if np.linalg.norm(g) < 1e-6 or step < 1e-14:
+            break
+        new = x + step * g
+        new_value = f(new)
+        if new_value > value:
+            x, value, step = new, new_value, step * 1.2
+        else:
+            step /= 2
+    return x, value
+@why
+The step adapts itself: brave while things go well, careful after a mistake. The top that you find is only a **local** one. If the landscape has several hills, start from several places. Module 20 studies this method in depth.
+@end
+
+@ex j19-3 | project | Advanced project: a machine that differentiates programs
+PyTorch computes exact derivatives of any calculation. Build a small version. A `Value` holds a number `data`, its derivative `grad` (starts at 0), and remembers how it was made. Support `+`, `*`, `-`, `**` with a number, `exp()`, and mixing with plain numbers on **both** sides (`2 * v`, `1 - v`). `v.backward()` sets `grad` of every Value involved to the derivative of `v` with respect to it.
+@setup
+import math
+@code
+class Value:
+    def __init__(self, data, parents=()):
+        self.data = data
+        self.grad = 0.0
+        self.parents = parents        # pairs (parent, local derivative)
+
+    def backward(self):
+        pass
+@test
+_a, _b = Value(3.0), Value(4.0)
+_c = _a * _b + _a
+_c.backward()
+assert _c.data == 15 and (_a.grad, _b.grad) == (5, 3)
+_x = Value(2.0); _y = _x * _x * _x; _y.backward()
+assert _x.grad == 12, "x is used three times"
+_x = Value(0.5); _s = 1 / 1 * (1 + (0 - _x).exp()) ** -1; _s.backward()
+_v = 1 / (1 + math.exp(-.5))
+assert abs(_s.data - _v) < 1e-12 and abs(_x.grad - _v * (1 - _v)) < 1e-12, "The logistic function"
+_w = Value(2.0); _u = _w + 1; _z = _u * _u + 2 * _u - _w; _z.backward()
+assert _w.grad == 7, "Shared steps are handled in the right order"
+_q = Value(1.0)
+for _ in range(500): _q2 = _q; _q = _q * 1.0 + 0
+_q.backward(); assert _q2.grad == 1, "Long chains work"
+@hint
+Each operation returns a new `Value` whose parents carry the local derivative. For a·b: `((a, b.data), (b, a.data))`. For exp: the derivative is the result itself.
+@hint
+`backward` must visit a Value only after everything that **uses** it is finished. So first build a list in topological order (parents before children), then go through it backwards.
+@hint
+In the backward pass: `parent.grad += local * node.grad`. The `+=` is the chain rule for a value that is used more than once.
+@sol
+class Value:
+    def __init__(self, data, parents=()):
+        self.data = data
+        self.grad = 0.0
+        self.parents = parents
+
+    @staticmethod
+    def wrap(x):
+        return x if isinstance(x, Value) else Value(x)
+
+    def __add__(self, other):
+        other = Value.wrap(other)
+        return Value(self.data + other.data, ((self, 1.0), (other, 1.0)))
+
+    def __mul__(self, other):
+        other = Value.wrap(other)
+        return Value(self.data * other.data, ((self, other.data), (other, self.data)))
+
+    def __pow__(self, n):
+        return Value(self.data ** n, ((self, n * self.data ** (n - 1)),))
+
+    def exp(self):
+        e = math.exp(self.data)
+        return Value(e, ((self, e),))
+
+    def __neg__(self):
+        return self * -1
+
+    def __sub__(self, other):
+        return self + (-Value.wrap(other))
+
+    def __rsub__(self, other):
+        return Value.wrap(other) - self
+
+    __radd__, __rmul__ = __add__, __mul__
+
+    def backward(self):
+        order, seen, stack = [], set(), [(self, False)]
+        while stack:
+            node, finished = stack.pop()
+            if finished:
+                order.append(node)
+            elif id(node) not in seen:
+                seen.add(id(node))
+                stack.append((node, True))
+                stack += [(p, False) for p, _ in node.parents]
+        self.grad = 1.0
+        for node in reversed(order):
+            for parent, local in node.parents:
+                parent.grad += local * node.grad
+@why
+This is **reverse-mode automatic differentiation**, or **backpropagation**. One backward pass gives the derivative for *every* input at once, whether there are two or two billion. It is exact, with no small step h. All of deep learning runs on this idea, and you have built it in 60 lines. The stack avoids recursion, so that long chains do not crash.
+@end
+
+**Read more:** *Mathematics for Machine Learning*, chapter 5; [SymPy tutorial](https://docs.sympy.org/latest/tutorials/intro-tutorial/index.html).

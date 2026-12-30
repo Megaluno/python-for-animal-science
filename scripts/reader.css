@@ -1,0 +1,38 @@
+*{box-sizing:border-box}
+body{--bs-font-monospace:Consolas,monospace;margin:0;font:17px/1.65 'Segoe UI',sans-serif;color:#233e36;background:#fdfefb}
+aside{position:fixed;inset:0 auto 0 0;width:292px;background:#eef4ee;border-right:1px solid #dfe9df;display:flex;flex-direction:column;padding:24px 12px 0}
+.brand{font:bold 23px/1.15 Georgia,serif;padding:5px 13px 20px;text-decoration:none;color:#123e34}
+aside input{border:1px solid #b9d1c5;background:white;border-radius:8px;padding:12px;margin:0 10px 12px;font:inherit;font-size:15px}
+nav{overflow:auto;position:relative;padding-bottom:24px}
+nav a:not([hidden]){display:block;padding:9px 14px;border-radius:6px;color:#294c43;text-decoration:none;font-size:14px;line-height:1.38}
+nav a:hover{background:#dcece3}
+nav a[aria-current]{background:#175548;color:#fff}
+main{margin-left:292px;padding:3rem max(5%,calc((100vw - 1120px)/2));overflow-wrap:anywhere}
+h1,h2,h3{line-height:1.23}
+h1{font:normal 2.45rem/1.17 Georgia,serif}
+h2{font-size:1.55rem}
+a,summary{color:#106753;cursor:pointer}
+pre,code{font-family:Consolas,monospace}
+pre{padding:.75rem;white-space:pre-wrap;background:#f0f5f1;font-size:.9rem}
+code{color:#85412a}
+button{font-family:inherit;cursor:pointer}
+table{border-collapse:collapse;display:block;overflow:auto}
+td,th{padding:.3rem .6rem;border-bottom:1px solid #dae7df;text-align:left}
+img,svg{max-width:100%}
+.code-copy-button,.quarto-page-breadcrumbs,.quarto-title-meta,.anchorjs-link{display:none}
+.callout{border-left:4px solid #dc9137;padding:.5rem 1rem;background:#fff7e6}
+.callout-title-container{font-weight:bold}
+.CodeMirror pre{padding:0}
+footer{margin-top:3rem;padding:1.5rem 0;border-top:1px solid #dae7df;display:flex;gap:2rem;justify-content:space-between}
+footer a{flex:1}
+footer a:last-child{text-align:right}
+main .pasture{margin-top:0}
+.pasture h1{font-size:clamp(2.7rem,5.1vw,4.35rem)}
+@media(max-width:850px){aside{position:static;width:auto;padding:12px}
+nav{display:flex;overflow:auto;max-height:120px;padding:0;gap:6px}
+nav a{min-width:max-content}
+main{margin:0;padding:16px}
+.brand{font-size:20px;padding:6px 12px 10px}
+}
+
+.quarto-title-meta,.quarto-page-breadcrumbs{display:none}.chapter-number{font-variant-numeric:tabular-nums}summary{font-weight:600}.callout-body p{margin:0.6rem 0}

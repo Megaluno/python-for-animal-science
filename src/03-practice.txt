@@ -1,0 +1,318 @@
+# Practice: operators and decisions {#sec-practice-03 .unnumbered}
+
+::: {.lead}
+You learn to program by programming. Everything on this page is checked in your browser.
+:::
+
+The **warm-up set** checks the basics. The **problem set** is harder and mixes in Rosalind-style questions and games. The three **projects** at the end grow from beginner to advanced. Solve an example by hand before you type, and open the hints one at a time.
+
+## Warm-up set
+
+@ex p03-01 | easy | Fever?
+The normal body temperature of a cow is 38.0 to 39.3 °C, both included. Return `"low"`, `"normal"` or `"fever"`.
+@code
+def check_temperature(t):
+    pass
+@test
+assert check_temperature(38.0) == "normal"
+assert check_temperature(39.3) == "normal"
+assert check_temperature(39.4) == "fever"
+assert check_temperature(37.9) == "low"
+@hint
+Three outcomes: `if`, `elif`, `else`.
+@sol
+def check_temperature(t):
+    if t < 38.0:
+        return "low"
+    elif t <= 39.3:
+        return "normal"
+    else:
+        return "fever"
+@why
+Two borders make three zones. After the first test fails you already know that t ≥ 38.0, so the second test needs only the upper border.
+@end
+
+@ex p03-02 | easy | Transition or transversion?
+A and G are **purines**; C and T are **pyrimidines**. A change inside one family is a **transition**, a change between families is a **transversion**. The two bases are always different.
+@code
+def kind_of_change(ref, alt):
+    pass
+@test
+assert kind_of_change("A", "G") == "transition"
+assert kind_of_change("T", "C") == "transition"
+assert kind_of_change("A", "C") == "transversion"
+assert kind_of_change("G", "T") == "transversion"
+@hint
+Ask "is it a purine?" of both. If the answers agree, it is a transition.
+@sol
+def kind_of_change(ref, alt):
+    if (ref in "AG") == (alt in "AG"):
+        return "transition"
+    return "transversion"
+@why
+Comparing two True/False values with `==` asks "do they agree?" and replaces four separate rules. In real genomes transitions are about twice as common, so their ratio is used as a quality check.
+@end
+
+@ex p03-03 | easy | Leap years
+A year is a leap year if it can be divided by 4, but not if it can be divided by 100, except when it can be divided by 400. Return `True` or `False`.
+@code
+def is_leap(year):
+    pass
+@test
+assert is_leap(2024) is True
+assert is_leap(2023) is False
+assert is_leap(1900) is False
+assert is_leap(2000) is True
+@hint
+"Can be divided by 4" is `year % 4 == 0`.
+@sol
+def is_leap(year):
+    return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+@why
+Translate the sentence piece by piece: "but not … except" becomes `and (not … or …)`. Test one year for each branch of the rule, as the checker does.
+@end
+
+@ex p03-04 | medium | Blood groups
+In the human ABO system, A and B are both dominant over O, and A and B together show as AB. Return the blood group for two alleles.
+@code
+def blood_group(a, b):
+    pass
+@test
+assert blood_group("A", "O") == "A"
+assert blood_group("O", "B") == "B"
+assert blood_group("B", "A") == "AB"
+assert blood_group("O", "O") == "O"
+assert blood_group("A", "A") == "A"
+@hint
+Join both alleles to one text. Is there an A in it? Is there a B in it?
+@sol
+def blood_group(a, b):
+    both = a + b
+    if "A" in both and "B" in both:
+        return "AB"
+    if "A" in both:
+        return "A"
+    if "B" in both:
+        return "B"
+    return "O"
+@why
+When two alleles both show, they are called **codominant**. The strictest rule comes first. If the `"A"` test came first, AB animals and people would never be found.
+@end
+
+@ex p03-05 | medium | Rock, paper, scissors
+A game, for a change of air. Return `1` if player one wins, `2` if player two wins, `0` for a draw.
+@code
+def winner(one, two):
+    pass
+@test
+assert winner("rock", "scissors") == 1
+assert winner("rock", "paper") == 2
+assert winner("paper", "paper") == 0
+assert winner("scissors", "paper") == 1
+assert winner("paper", "scissors") == 2
+@hint
+First the draw. Then list the three pairs in which player one wins.
+@sol
+def winner(one, two):
+    if one == two:
+        return 0
+    if (one, two) in [("rock", "scissors"), ("scissors", "paper"), ("paper", "rock")]:
+        return 1
+    return 2
+@why
+Nine combinations shrink to one draw rule, three wins and "everything else". Storing rules as **data** (a list of pairs) is often clearer than a long chain of `if`.
+@end
+
+@ex p03-06 | hard | Coat colour with two genes
+In Labrador dogs, gene **B** gives black (`B`, dominant) or brown (`bb`) pigment. But gene **E** decides whether pigment gets into the coat at all: with `ee` the dog is **yellow**, whatever B says. One gene hiding another is called **epistasis**. Genotypes are texts such as `"Bb"` and `"Ee"`.
+@code
+def labrador(b_gene, e_gene):
+    pass
+@test
+assert labrador("BB", "EE") == "black"
+assert labrador("Bb", "Ee") == "black"
+assert labrador("bb", "Ee") == "brown"
+assert labrador("BB", "ee") == "yellow"
+assert labrador("bb", "ee") == "yellow"
+@hint
+Which gene has the last word? Test that one first.
+@sol
+def labrador(b_gene, e_gene):
+    if "E" not in e_gene:
+        return "yellow"
+    if "B" in b_gene:
+        return "black"
+    return "brown"
+@why
+The order of the tests copies the biology: the gene that can overrule the other comes first.
+@end
+
+## Problem set
+
+@ex s03-01 | hard | Sex from X chromosome data
+A bull has one X, so he cannot be heterozygous there (apart from lab errors). PLINK uses F, the inbreeding value of the X: above 0.8 means male (1), below 0.2 means female (2), anything else is unclear (0). `check_sex(recorded, f_x)` returns `"OK"`, `"PROBLEM"` (the data contradict the record) or `"UNCLEAR"`. If the recorded sex is 0 (unknown) and the data are clear, return `"PROBLEM"` too, because the record must be filled in.
+@code
+def check_sex(recorded, f_x):
+    pass
+@test
+assert check_sex(1, 0.98) == "OK"
+assert check_sex(2, 0.98) == "PROBLEM"
+assert check_sex(2, 0.05) == "OK"
+assert check_sex(1, 0.5) == "UNCLEAR"
+assert check_sex(0, 0.99) == "PROBLEM"
+assert check_sex(2, 0.2) == "UNCLEAR"
+@hint
+First turn `f_x` into a genetic sex: 1, 2 or 0. Then compare it with the record.
+@sol
+def check_sex(recorded, f_x):
+    if f_x > 0.8:
+        genetic = 1
+    elif f_x < 0.2:
+        genetic = 2
+    else:
+        genetic = 0
+    if genetic == 0:
+        return "UNCLEAR"
+    return "OK" if genetic == recorded else "PROBLEM"
+@why
+Two small decisions are easier than one big one: first "what do the data say?", then "does it fit the record?". A wrong sex usually means that two samples were swapped, so check the neighbours on the plate as well.
+@end
+
+@ex s03-02 | extreme | Is this triangle of relatives possible?
+Trio check: return `True` if a calf's genotype can come from its two parents. It needs one allele from the sire **and the other** from the dam. Genotypes are two letters. If anyone is `"00"`, return `True` (no evidence against it).
+@code
+def trio_ok(sire, dam, calf):
+    pass
+@test
+assert trio_ok("AG", "GG", "AG") is True
+assert trio_ok("AA", "AA", "AG") is False
+assert trio_ok("AA", "GG", "AA") is False
+assert trio_ok("AA", "GG", "GA") is True
+assert trio_ok("00", "GG", "AA") is True
+assert trio_ok("AG", "AG", "AA") is True
+@hint
+There are two ways: first letter from the sire and second from the dam, or the other way round.
+@sol
+def trio_ok(sire, dam, calf):
+    if "00" in (sire, dam, calf):
+        return True
+    a, b = calf
+    return (a in sire and b in dam) or (b in sire and a in dam)
+@why
+Checking each parent alone is not enough: for sire `AA`, dam `AA`, calf `AG` … the dam check finds the A and is happy, but nobody could give the G. This is a **Mendelian error**, which PLINK counts with `--mendel`.
+@end
+
+## Projects
+
+@ex j03-1 | project | Beginner project: the milk payment
+A dairy pays 0.40 euro per litre. It adds 0.03 if fat is at least 4.0%, and adds 0.02 if protein is at least 3.4%. If the cell count is above 400 (thousand per ml, a sign of udder infection), it takes off 0.10, and above 1000 it does not buy the milk at all (0). Return the payment for all litres, rounded to 2 decimals.
+@code
+def payment(litres, fat, protein, cells):
+    pass
+@test
+assert payment(100, 3.8, 3.2, 200) == 40.0
+assert payment(100, 4.0, 3.4, 200) == 45.0
+assert payment(100, 4.2, 3.2, 500) == 33.0
+assert payment(100, 4.2, 3.5, 1001) == 0
+assert payment(0, 4.2, 3.5, 100) == 0
+@hint
+Start with `price = 0.40` and change it step by step. Fat and protein are independent, so use two separate `if`s and not `elif`.
+@sol
+def payment(litres, fat, protein, cells):
+    if cells > 1000:
+        return 0
+    price = 0.40
+    if fat >= 4.0:
+        price += 0.03
+    if protein >= 3.4:
+        price += 0.02
+    if cells > 400:
+        price -= 0.10
+    return round(litres * price, 2)
+@why
+`elif` means "only one of these", separate `if`s mean "each on its own". Choosing the wrong one is a classic mistake with bonus rules.
+@end
+
+@ex j03-2 | project | Intermediate project: a culling adviser
+Decide for one cow: return `(decision, reason)`. Apply the rules **in this order**:
+
+1. weight or age missing (`None`) → `("check", "missing data")`
+2. sick for more than 14 days → `("cull", "health")`
+3. older than 10 years **and** not pregnant → `("cull", "age")`
+4. two or more failed matings and not pregnant → `("cull", "fertility")`
+5. yield below 70% of the herd mean and not in her first lactation → `("cull", "production")`
+6. otherwise → `("keep", "all rules passed")`
+@code
+def advise(weight, age, sick_days, pregnant, failed_matings, milk, herd_mean, lactation):
+    pass
+@test
+assert advise(600, 5, 0, True, 0, 30, 28, 2) == ("keep", "all rules passed")
+assert advise(None, 5, 30, True, 0, 30, 28, 2) == ("check", "missing data")
+assert advise(600, 12, 0, False, 0, 30, 28, 8) == ("cull", "age")
+assert advise(600, 12, 0, True, 0, 30, 28, 8) == ("keep", "all rules passed")
+assert advise(600, 5, 0, False, 2, 30, 28, 3) == ("cull", "fertility")
+assert advise(600, 5, 15, True, 0, 30, 28, 3) == ("cull", "health")
+assert advise(600, 5, 0, True, 0, 19, 28, 3) == ("cull", "production")
+assert advise(600, 3, 0, True, 0, 19, 28, 1) == ("keep", "all rules passed")
+@hint
+Because each rule ends with `return`, plain `if`s one after another keep the order.
+@hint
+Test for missing values with `is None`.
+@sol
+def advise(weight, age, sick_days, pregnant, failed_matings, milk, herd_mean, lactation):
+    if weight is None or age is None:
+        return "check", "missing data"
+    if sick_days > 14:
+        return "cull", "health"
+    if age > 10 and not pregnant:
+        return "cull", "age"
+    if failed_matings >= 2 and not pregnant:
+        return "cull", "fertility"
+    if milk < 0.7 * herd_mean and lactation > 1:
+        return "cull", "production"
+    return "keep", "all rules passed"
+@why
+Returning the reason together with the decision makes the program **explainable**: a farmer can disagree with a rule instead of having to trust a black box. That idea returns in machine learning as *explainable AI*.
+@end
+
+@ex j03-3 | project | Advanced project: predict every calf
+Two genes decide the coat. **MC1R**: `D` (black, dominant) or `r` (red). **Dilution**: `d` makes the colour paler with every copy. Colours: with at least one D: 0 copies of `d` black, 1 grey, 2 silver. With `rr`: 0 red, 1 yellow, 2 cream.
+
+`calf_colours(sire, dam)` gets genotypes such as `("Dr", "Nd")` (N = normal) and returns a dictionary: colour → **probability**, for all colours that can occur. Do it without `import`. Module 4 explains loops; if you have not read it yet, write the four gametes of each parent by hand.
+@code
+def colour(mc1r, dilution):
+    pass
+
+def calf_colours(sire, dam):
+    pass
+@test
+assert colour("Dr", "Nd") == "grey"
+assert colour("rr", "dd") == "cream"
+assert calf_colours(("DD", "NN"), ("rr", "NN")) == {"black": 1.0}
+assert calf_colours(("Dr", "NN"), ("Dr", "NN")) == {"black": 0.75, "red": 0.25}
+_c = calf_colours(("Dr", "Nd"), ("Dr", "Nd"))
+assert _c == {"black": 0.1875, "grey": 0.375, "silver": 0.1875, "red": 0.0625, "yellow": 0.125, "cream": 0.0625}
+assert sum(_c.values()) == 1.0
+@hint
+In `colour`, count: `pale = dilution.count("d")` and use it as an index into a list of three colours.
+@hint
+Four loops: a letter from the sire's MC1R, one from the dam's, then the same for dilution. Each of the 16 combinations has probability 1/16.
+@sol
+def colour(mc1r, dilution):
+    pale = dilution.count("d")
+    if "D" in mc1r:
+        return ["black", "grey", "silver"][pale]
+    return ["red", "yellow", "cream"][pale]
+
+def calf_colours(sire, dam):
+    result = {}
+    for a in sire[0]:
+        for b in dam[0]:
+            for c in sire[1]:
+                for d in dam[1]:
+                    shade = colour(a + b, c + d)
+                    result[shade] = result.get(shade, 0) + 1 / 16
+    return result
+@why
+This is a Punnett square with 16 boxes, drawn by loops. The famous 9 : 3 : 3 : 1 ratio appears when both genes are fully dominant. Here the dilution shows each copy, so there are six colours. The probabilities must add up to 1, and the last test checks it.
+@end

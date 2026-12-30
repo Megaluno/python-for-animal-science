@@ -1,0 +1,17 @@
+body:has(.pasture) #title-block-header, body:has(.pasture) #welcome > h1 {display:none}
+.pasture {background:#163e35;color:#f4f4dc;border-radius:16px;overflow:hidden;padding-top:clamp(22px,5vw,44px);margin-bottom:2rem}
+.pasture > :not(svg){margin:0 clamp(20px,5vw,44px)}
+.pasture .eyebrow {color:#ffd69d;font:bold .72rem/1.5 system-ui;letter-spacing:.13em}
+.pasture h1 {font:normal clamp(2.35rem,5.1vw,4.35rem)/1 Georgia,serif;letter-spacing:-.04em;padding:1.2rem 0;color:#fffae8}
+.pasture p {font-size:1.05rem;line-height:1.55;max-width:31rem;padding-right:1rem}
+.pasture svg {display:block}
+.paths {display:flex;gap:1rem;flex-wrap:wrap;align-items:center;padding-top:1.5rem}
+.paths a {color:white;font-weight:600;font-size:.94rem;text-underline-offset:.25rem}
+.paths a:first-child {color:#163e35;background:#ffd18e;border-radius:6px;padding:.65rem 1rem;text-decoration:none}
+.paths a:hover {text-decoration:underline}
+h1,h2,h3,.sidebar-title a {color:#163e35}
+h2 {font-weight:650;letter-spacing:-.025em}
+.exercise {border-top:3px solid #679885;box-shadow:0 3px 12px #163e3509}
+.pc-editor .CodeMirror {background:#f6f9f6}
+.exercise.solved {border-top-color:#15704e}
+@media(max-width:520px){.exercise{padding:.75rem}.pc-btn{font-size:.84rem;padding:.3rem .6rem}.pasture p{padding:0}.pasture svg{margin-top:1rem}}

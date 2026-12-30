@@ -1,0 +1,351 @@
+# Biopython {#sec-biopython}
+
+::: {.lead}
+You have written your own FASTA reader, translator and aligner. Now meet the library that did all of this before you, tested by thousands of scientists. Because you built the small versions, you will understand what it does.
+:::
+
+**In this module you will** work with `Seq` and `SeqRecord`, read and write sequence files, align sequences with real scoring tables, and design a small gene analysis.
+
+## `Seq`: a string that knows biology
+
+
+```{.python .run}
+from Bio.Seq import Seq
+dna = Seq("ATGGCTTAAGC")
+print(dna.complement(), dna.reverse_complement())
+print(dna.transcribe())
+print(dna[:9].translate(), dna[:9].translate(to_stop=True))
+print(len(dna), dna.count("A"), dna[0:3], str(dna))        # string tools still work
+```
+
+
+`*` in a protein marks the stop codon. `to_stop=True` ends the protein there. If the length is not a multiple of 3, Biopython warns you.
+
+
+```{.python .run}
+from Bio.SeqUtils import gc_fraction, MeltingTemp
+print(gc_fraction("ATGCGC"))                 # a fraction from 0 to 1
+primer = Seq("ATGGCGTACGCTAGCTAGGC")
+print(round(MeltingTemp.Tm_NN(primer), 1), "°C")
+```
+
+
+The **melting temperature** is where half of the DNA pairs come apart. A pair of PCR primers should have similar values.
+
+
+:::: {#q16-01 .exercise level="easy" title="Protein from the other strand"}
+
+Return the protein encoded by the **reverse complement** of `dna`, read from its first letter up to the stop codon, as normal text (`str`).
+
+```{.python .setup}
+from Bio.Seq import Seq
+```
+
+```{.python .starter}
+# Protein from the other strand
+def other_strand_protein(dna):
+    pass
+```
+
+```{.python .tests}
+assert other_strand_protein("TTAAGCCAT") == "MA"
+assert other_strand_protein("CAT") == "M"
+assert type(other_strand_protein("CAT")) is str
+```
+
+::: {.hint}
+Chain the methods: `Seq(dna).reverse_complement().translate(to_stop=True)`.
+:::
+
+::: {.solution}
+```python
+def other_strand_protein(dna):
+    return str(Seq(dna).reverse_complement().translate(to_stop=True))
+```
+
+Genes lie on both strands. If you search only the strand in your file, you miss about half of them.
+:::
+
+::::
+
+
+## `SeqRecord` and `SeqIO`: sequences with names, and files
+
+
+```{.python .run}
+from Bio import SeqIO
+for record in SeqIO.parse("data/genes.fasta", "fasta"):
+    print(record.id, "|", record.description, "|", len(record))
+insulin = SeqIO.read("data/insulin.fasta", "fasta")        # exactly one record
+print(insulin.seq)
+```
+
+
+- `SeqIO.parse` is a **generator** (module 7): it gives one record at a time.
+- `SeqIO.read` is for files with exactly one record.
+- `SeqIO.to_dict` builds a look-up by ID.
+- `SeqIO.write(records, path, "fasta")` saves them and returns how many.
+
+Other formats work in the same way: `"genbank"`, `"fastq"`, `"embl"`. GenBank records also carry **features**, such as where the genes start and end.
+
+
+:::: {#q16-02 .exercise level="medium" title="Find the coding part"}
+
+Each toy gene has some letters before its `ATG`. For every record in the file, translate from the **first ATG** to the first stop. Return a dictionary id → protein (as `str`). Leave out records without an ATG.
+
+```{.python .setup}
+from Bio import SeqIO
+```
+
+```{.python .starter}
+# Find the coding part
+def proteins(path):
+    result = {}
+    return result
+```
+
+```{.python .tests}
+with open("t.fa", "w") as _f: _f.write(">a\nCCATGGCTTAAGG\n>b\nCCCCCC\n>c x\nATGAAATGA\n")
+assert proteins("t.fa") == {"a": "MA", "c": "MK"}
+assert len(proteins("data/genes.fasta")) == 5
+```
+
+::: {.hint}
+`record.seq.find("ATG")` returns −1 when there is none.
+:::
+
+::: {.hint}
+Cut the piece so that its length is a multiple of 3: `part[:len(part) // 3 * 3]`.
+:::
+
+::: {.solution}
+```python
+def proteins(path):
+    result = {}
+    for record in SeqIO.parse(path, "fasta"):
+        start = record.seq.find("ATG")
+        if start == -1:
+            continue
+        part = record.seq[start:]
+        part = part[:len(part) // 3 * 3]
+        result[record.id] = str(part.translate(to_stop=True))
+    return result
+```
+
+Forgetting to test for −1 is dangerous: `seq[-1:]` is the last letter and not an error, so a wrong result would pass unnoticed. Trimming to full codons avoids Biopython's warning about a partial codon.
+:::
+
+::::
+
+
+## Pairwise alignment
+
+
+```{.python .run}
+from Bio import Align
+aligner = Align.PairwiseAligner()
+aligner.match_score, aligner.mismatch_score = 1, -1
+aligner.open_gap_score, aligner.extend_gap_score = -2, -2
+best = aligner.align("GATTACA", "GACTATA")[0]
+print(best)
+print("score", best.score)
+```
+
+
+The score 3 is the same as in your own program from module 12.
+
+**Better scoring.** Opening a gap is a rare event in evolution, but once open it is often long. So real programs charge a lot to **open** a gap and little to **extend** it. For proteins, some exchanges are harmless (I for V) and others are not (W for G). The **BLOSUM62** table holds a score for every pair, learned from real protein families.
+
+
+```{.python .run}
+from Bio.Align import substitution_matrices
+blosum = substitution_matrices.load("BLOSUM62")
+print("I-V", blosum["I"]["V"], "  W-G", blosum["W"]["G"], "  W-W", blosum["W"]["W"])
+
+protein = Align.PairwiseAligner()
+protein.substitution_matrix = blosum
+protein.open_gap_score, protein.extend_gap_score = -10, -0.5
+human_b = "FVNQHLCGSHLVEALYLVCGERGFFYTPKT"       # human insulin, B chain
+cattle_b = str(insulin.seq[24:54])                # cattle insulin, B chain
+print(protein.align(human_b, cattle_b)[0])
+```
+
+
+Only the last letter differs. That is why cattle and pig insulin could treat people with diabetes for decades before human insulin was made by bacteria.
+
+
+:::: {#q16-03 .exercise level="medium" title="Percent identity"}
+
+Return the percentage of positions with the same letter in two **aligned** sequences of equal length, rounded to 1. Skip columns with a gap (`-`) in either one. Raise `ValueError` if the lengths differ. Return 0 if nothing can be compared.
+
+```{.python .starter}
+# Percent identity
+def identity(a, b):
+    pass
+```
+
+```{.python .tests}
+assert identity("GATTACA", "GACTATA") == 71.4
+assert identity("GATT", "GC-T") == 66.7
+assert identity("--", "AT") == 0
+assert raises(ValueError, identity, "AT", "ATG")
+```
+
+::: {.hint}
+`zip(a, b)` gives the columns. First collect the columns without a gap.
+:::
+
+::: {.solution}
+```python
+def identity(a, b):
+    if len(a) != len(b):
+        raise ValueError("aligned sequences have the same length")
+    columns = [(x, y) for x, y in zip(a, b) if x != "-" and y != "-"]
+    if not columns:
+        return 0
+    return round(100 * sum(x == y for x, y in columns) / len(columns), 1)
+```
+
+There are several definitions of "percent identity"; they differ in what they divide by. State yours. `zip` stops quietly at the shorter text, so without the length check an error would stay hidden.
+:::
+
+::::
+
+
+### Global or local?
+
+**Global** alignment (`mode = "global"`) fits two sequences end to end: use it for two versions of one gene. **Local** alignment (`mode = "local"`) finds the best matching *piece*: use it to find a short motif in a long sequence. The famous tool BLAST does fast local searches in huge databases.
+
+## Many sequences: conserved positions
+
+
+```{.python .run}
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio.Align import MultipleSeqAlignment
+msa = MultipleSeqAlignment([
+    SeqRecord(Seq("ATGGCT-AA"), id="cattle"),
+    SeqRecord(Seq("ATGGCTTAA"), id="sheep"),
+    SeqRecord(Seq("ATGACTTAA"), id="goat")])
+print(msa)
+for i in range(msa.get_alignment_length()):
+    column = msa[:, i]                     # one column, as text
+    print(i, column, len(set(column)) == 1)
+```
+
+
+A position that never changes between species is **conserved**. Usually this means that a change there would do harm.
+
+
+:::: {#q16-04 .exercise level="hard" title="Which SNPs change the protein?"}
+
+A SNP in a gene is **synonymous** if the amino acid stays the same, **missense** if it changes, and **nonsense** if it creates a stop. `snp_effect(cds, pos, alt)` gets a coding sequence (starting in frame), a position counted **from 0**, and the new base. Return one of these three words.
+
+```{.python .setup}
+from Bio.Seq import Seq
+```
+
+```{.python .starter}
+# Which SNPs change the protein?
+def snp_effect(cds, pos, alt):
+    pass
+```
+
+```{.python .tests}
+assert snp_effect("ATGGCTTGG", 5, "C") == "synonymous"
+assert snp_effect("ATGGCTTGG", 4, "A") == "missense"
+assert snp_effect("ATGGCTTGG", 8, "A") == "nonsense"
+assert snp_effect("ATGGCTTGG", 0, "C") == "missense"
+```
+
+::: {.hint}
+The codon of position `pos` starts at `pos // 3 * 3`.
+:::
+
+::: {.hint}
+Build the changed sequence: `cds[:pos] + alt + cds[pos + 1:]`. Translate only the old and the new codon.
+:::
+
+::: {.solution}
+```python
+def snp_effect(cds, pos, alt):
+    start = pos // 3 * 3
+    changed = cds[:pos] + alt + cds[pos + 1:]
+    old = str(Seq(cds[start:start + 3]).translate())
+    new = str(Seq(changed[start:start + 3]).translate())
+    if new == old:
+        return "synonymous"
+    return "nonsense" if new == "*" else "missense"
+```
+
+`//` finds the reading frame. Changes in the third letter of a codon are often silent, because many amino acids have several codons that differ only there. When a GWAS points to a region, this test helps to choose which SNP may be the cause.
+:::
+
+::::
+
+
+## Databases online: `Entrez`
+
+Biopython can fetch records from the American database NCBI. This needs a normal Python on your computer or in Colab, because this page may not contact NCBI:
+
+```python
+from Bio import Entrez, SeqIO
+Entrez.email = "you@university.edu"          # NCBI asks who you are
+search = Entrez.read(Entrez.esearch(db="nucleotide", term="Bos taurus[Organism] AND DGAT1[Gene]", retmax=3))
+print(search["IdList"])
+with Entrez.efetch(db="nucleotide", id=search["IdList"][0], rettype="gb", retmode="text") as handle:
+    record = SeqIO.read(handle, "genbank")
+print(record.id, record.description, len(record))
+```
+
+Be polite: send few requests, wait between them, and save what you downloaded.
+
+## Field study in animal identification
+
+A short toy barcode may contain N where a call was uncertain. Count comparable positions as well as differences, extending [Rosalind HAMM](https://rosalind.info/problems/hamm/).
+
+
+:::: {#field16 .exercise level="medium" title="A fair barcode comparison"}
+
+Return (differences, comparable sites) for equal-length uppercase strings, skipping positions with N on either side. Reject unequal lengths with ValueError.
+
+```{.python .starter}
+def compare(a,b):
+    # zip silently stops at the shorter input. Check lengths first.
+    pass
+```
+
+```{.python .tests}
+assert compare("ACNT","AGAN") == (1,2)
+assert compare("N","N") == (0,0)
+assert raises(ValueError,compare,"AC","A")
+```
+
+::: {.hint}
+zip silently stops at the shorter input. Check lengths first.
+:::
+
+::: {.solution}
+```python
+def compare(a,b):
+    if len(a) != len(b):
+        raise ValueError("Align first")
+    pairs = [(x,y) for x,y in zip(a,b) if "N" not in (x,y)]
+    return sum(x != y for x,y in pairs), len(pairs)
+```
+
+Zero differences over zero sites is no evidence for a match. Keeping the denominator prevents that interpretation.
+:::
+
+::::
+
+
+## The maths behind it: what does an alignment score mean?
+
+A score in BLOSUM62 is a **log-odds** value, scaled and rounded:
+
+$$s(a,b) = 2\log_2 \frac{\text{how often } a \text{ and } b \text{ are paired in real families}}{\text{how often they would meet by chance}}$$
+
+Positive means "seen more often than by chance", negative "less often". Adding the scores along an alignment is the same as **multiplying** the odds, because $\log(xy) = \log x + \log y$. So the total says how much more likely it is that the two proteins are related than that they are not.
+
+**Read more:** [Biopython Tutorial and Cookbook](https://biopython.org/docs/latest/Tutorial/index.html), [SeqIO](https://biopython.org/wiki/SeqIO), [Entrez usage rules](https://www.ncbi.nlm.nih.gov/books/NBK25497/).

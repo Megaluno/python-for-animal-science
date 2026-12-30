@@ -1,0 +1,668 @@
+# Designing experiments {#sec-experiments}
+
+::: {.lead}
+A good analysis cannot rescue a bad experiment. "To consult the statistician after an experiment is finished", said R. A. Fisher in 1938, is often merely to ask for a post-mortem.
+:::
+
+**In this module you will** learn the three principles of design, assign animals fairly, analyse experiments with ANOVA, use blocks and factorials, and run an A/B test.
+
+## Why not just compare?
+
+A farmer gives a new mineral mix to the calves in the north barn, and they grow better than the calves in the south barn. Was it the mix, the barn, the staff, or the calves he chose? We cannot know: these causes are **confounded**, which means mixed so that they cannot be separated.
+
+The three principles, all from Fisher:
+
+1. **Randomisation**: let chance decide who gets what. Then all other causes, even those you never thought of, are spread fairly.
+2. **Replication**: use several independent units. One animal per treatment tells you nothing about luck.
+3. **Blocking**: compare like with like. "Block what you can, randomise what you cannot."
+
+::: {.callout-warning title="What is the experimental unit?"}
+It is the thing to which chance gave the treatment. If a whole pen gets one feed, the **pen** is the unit, even if you weigh all 20 pigs in it. Two pens with 20 pigs each give n = 2 and not n = 40. Counting the pigs is called **pseudoreplication**, one of the most common mistakes in animal science.
+:::
+
+
+:::: {#q23-01 .exercise level="easy" title="Fair assignment"}
+
+`assign(animals, treatments, seed)` shuffles the animals with `random.Random(seed)` and deals them out like cards, so that the group sizes differ by at most one. Return a dictionary treatment → sorted list of animals. Do not change the input.
+
+```{.python .setup}
+import random
+```
+
+```{.python .starter}
+# Fair assignment
+def assign(animals, treatments, seed):
+    pass
+```
+
+```{.python .tests}
+_a = [f"A{i:02}" for i in range(11)]
+_g = assign(_a, ["new", "old"], 1)
+assert sorted(len(v) for v in _g.values()) == [5, 6]
+assert sorted(_g["new"] + _g["old"]) == _a
+assert _g == assign(_a, ["new", "old"], 1) and _g != assign(_a, ["new", "old"], 2)
+assert _a[0] == "A00", "The input keeps its order"
+_c = sum("A00" in assign(_a, ["new", "old"], s)["old"] for s in range(400))
+assert 140 < _c < 230, "Every animal has a fair chance"
+```
+
+::: {.hint}
+Copy the list, then `rng.shuffle(copy)`. Slices with a step deal the cards: `copy[i::len(treatments)]`.
+:::
+
+::: {.solution}
+```python
+def assign(animals, treatments, seed):
+    order = list(animals)
+    random.Random(seed).shuffle(order)
+    return {t: sorted(order[i::len(treatments)]) for i, t in enumerate(treatments)}
+```
+
+"I picked them at random by hand" is never random: people avoid the wild ones and take the ones near the gate. Write down the seed, and anyone can check that the assignment was fair.
+:::
+
+::::
+
+
+## Analysis of variance
+
+With four feeds you could do six t-tests, but then false alarms pile up. **ANOVA** asks one question first: *do the group means differ more than luck allows?* It splits the total variation:
+
+$$\underbrace{\sum (y - \bar y)^2}_{\text{total}} = \underbrace{\sum n_g (\bar y_g - \bar y)^2}_{\text{between groups}} + \underbrace{\sum (y - \bar y_g)^2}_{\text{within groups}}$$
+
+Divide each part by its degrees of freedom (g − 1 and n − g). Their ratio is **F**. If the treatments do nothing, both estimate the same variance, and F is close to 1.
+
+
+```{.python .run}
+import numpy as np, pandas as pd
+from scipy import stats
+trial = pd.read_csv("data/feeding_trial.csv")
+print(trial.head(4))
+groups = [g["gain"].to_numpy() for _, g in trial.groupby("feed")]
+print(trial.groupby("feed")["gain"].agg(["count", "mean", "std"]).round(3))
+print(stats.f_oneway(*groups))
+```
+
+
+
+:::: {#q23-02 .exercise level="medium" title="One-way ANOVA by hand"}
+
+`anova(groups)` gets a list of arrays and returns `(F, p, eta2)`, where η² = between ÷ total is the share of the variation explained by the groups. Use only `stats.f.sf`.
+
+```{.python .setup}
+import numpy as np
+from scipy import stats
+```
+
+```{.python .starter}
+# One-way ANOVA by hand
+def anova(groups):
+    pass
+```
+
+```{.python .tests}
+_g = [np.array([4.0, 5, 6]), np.array([7.0, 8, 9]), np.array([4.0, 6, 5])]
+_F, _p, _e = anova(_g)
+_s = stats.f_oneway(*_g)
+assert np.isclose(_F, _s.statistic) and np.isclose(_p, _s.pvalue)
+assert np.isclose(_e, .75)
+assert np.isclose(anova([np.array([1.0, 3]), np.array([2.0, 2, 2])])[0], 0)
+```
+
+::: {.hint}
+`y = np.concatenate(groups)` gives all values and the grand mean.
+:::
+
+::: {.solution}
+```python
+def anova(groups):
+    y = np.concatenate(groups)
+    between = sum(len(g) * (g.mean() - y.mean()) ** 2 for g in groups)
+    within = sum(((g - g.mean()) ** 2).sum() for g in groups)
+    df1, df2 = len(groups) - 1, len(y) - len(groups)
+    F = (between / df1) / (within / df2)
+    return F, stats.f.sf(F, df1, df2), between / (between + within)
+```
+
+Between and within add up to the total, a Pythagoras theorem for data: the two parts are orthogonal, as in module 18. With two groups, F is exactly the square of the classic t.
+:::
+
+::::
+
+
+**Which groups differ?** If F is significant, compare pairs with a method that allows for several comparisons, such as Tukey's:
+
+
+```{.python .run}
+result = stats.tukey_hsd(*groups)
+names = sorted(trial["feed"].unique())
+for i in range(len(names)):
+    for j in range(i + 1, len(names)):
+        ci = result.confidence_interval()
+        print(f"{names[i]} - {names[j]}: {result.statistic[i, j]:+.3f}  ({ci.low[i, j]:+.3f} to {ci.high[i, j]:+.3f})  p = {result.pvalue[i, j]:.4f}")
+```
+
+
+Nothing is significant, not even the first F-test. Is the feed really useless? Look at how the trial was done before you decide.
+
+## Blocks: take out the noise you know
+
+Calves from the same litter, pen or farm are alike. In a **randomised complete block design** each block contains every treatment once, so all comparisons happen *inside* blocks and the differences between blocks do no harm. The trial above was really done in 12 pens (blocks). Tell the analysis:
+
+
+```{.python .run}
+import statsmodels.formula.api as smf
+from statsmodels.stats.anova import anova_lm
+print(anova_lm(smf.ols("gain ~ C(feed)", trial).fit()).round(4), "\n")
+print(anova_lm(smf.ols("gain ~ C(block) + C(feed)", trial).fit()).round(4))
+```
+
+
+The feed means are the same. But the residual variation is much smaller once the pens are removed, so F for the feed rises from 1.4 to 8.3, and p falls from 0.26 to 0.0003. The same animals, the same weights: only the second analysis respects how the trial was built.
+
+
+:::: {#q23-03 .exercise level="hard" title="Block analysis by hand"}
+
+`blocked(Y)` gets a table with one row per block and one column per treatment (one value each). Return F and p for the treatments: residual SS = total − blocks − treatments, with df = (b − 1)(t − 1).
+
+```{.python .setup}
+import numpy as np
+from scipy import stats
+```
+
+```{.python .starter}
+# Block analysis by hand
+def blocked(Y):
+    pass
+```
+
+```{.python .tests}
+_r = np.random.default_rng(2); _Y = _r.normal(size=(8, 1)) * 5 + np.array([0, .5, 1.5]) + _r.normal(size=(8, 3)) * .5
+_F, _p = blocked(_Y)
+_R = _Y - _Y.mean(1, keepdims=True) - _Y.mean(0) + _Y.mean()
+assert np.isclose(_F, (8 * ((_Y.mean(0) - _Y.mean()) ** 2).sum() / 2) / ((_R ** 2).sum() / 14))
+assert np.isclose(_p, stats.f.sf(_F, 2, 14)) and _p < .01
+_two = _r.normal(size=(9, 2))
+assert np.isclose(blocked(_two)[0], stats.ttest_rel(_two[:, 0], _two[:, 1]).statistic ** 2), "With two treatments it is the paired t-test"
+```
+
+::: {.hint}
+Block SS = t × Σ(row mean − grand mean)²; treatment SS = b × Σ(column mean − grand mean)².
+:::
+
+::: {.solution}
+```python
+def blocked(Y):
+    b, t = Y.shape
+    grand = Y.mean()
+    total = ((Y - grand) ** 2).sum()
+    blocks = t * ((Y.mean(axis=1) - grand) ** 2).sum()
+    treatments = b * ((Y.mean(axis=0) - grand) ** 2).sum()
+    df = (b - 1) * (t - 1)
+    F = (treatments / (t - 1)) / ((total - blocks - treatments) / df)
+    return F, stats.f.sf(F, t - 1, df)
+```
+
+The last test shows the link: the paired t-test is a block design in which each animal is its own block. If you used blocks in the barn, use them in the analysis, too.
+:::
+
+::::
+
+
+## Factorials: two questions for the price of one
+
+Test protein (low, high) **and** vitamin (no, yes) in all four combinations. Every animal then helps to answer *both* questions, and you can see an **interaction**: does the vitamin help only when protein is high?
+
+
+```{.python .run}
+rng = np.random.default_rng(4)
+rows = [(p, v, 1.0 + 0.10 * p + 0.02 * v + 0.12 * p * v + rng.normal(0, .06)) for p in (0, 1) for v in (0, 1) for _ in range(12)]
+fac = pd.DataFrame(rows, columns=["protein", "vitamin", "gain"])
+print(fac.pivot_table(index="protein", columns="vitamin", values="gain").round(3))
+print(anova_lm(smf.ols("gain ~ C(protein) * C(vitamin)", fac).fit()).round(4))
+```
+
+
+Read the table of means first: with low protein the vitamin does almost nothing, and with high protein it helps clearly. **When there is an interaction, "the effect of the vitamin" has no single answer.** Report it for each protein level.
+
+
+:::: {#q23-04 .exercise level="medium" title="Main effects and interaction"}
+
+From a 2 × 2 table of means `m[a][b]` return `(effect_a, effect_b, interaction)`, rounded to 3: the effect of A averaged over B, the effect of B averaged over A, and the interaction = (effect of B at high A) − (effect of B at low A).
+
+```{.python .starter}
+# Main effects and interaction
+def effects(m):
+    pass
+```
+
+```{.python .tests}
+assert effects([[1.0, 1.0], [1.1, 1.3]]) == (0.2, 0.1, 0.2)
+assert effects([[10, 12], [13, 15]]) == (3, 2, 0)
+assert effects([[5, 7], [7, 5]]) == (0, 0, -4)
+```
+
+::: {.hint}
+Effect of B at low A is `m[0][1] - m[0][0]`.
+:::
+
+::: {.solution}
+```python
+def effects(m):
+    b_low, b_high = m[0][1] - m[0][0], m[1][1] - m[1][0]
+    a = (m[1][0] + m[1][1]) / 2 - (m[0][0] + m[0][1]) / 2
+    return round(a, 3), round((b_low + b_high) / 2, 3), round(b_high - b_low, 3)
+```
+
+In the last case both main effects are zero, yet B matters enormously: it helps at low A and harms at high A. If you look only at averages, you miss everything. Genotype × environment interaction is exactly this: the best bull in Europe may not be the best in the tropics.
+:::
+
+::::
+
+
+## A/B tests
+
+Websites and apps show version A to half of the visitors and version B to the others. It is a randomised experiment with a yes/no result. An extension service sends farmers two versions of a reminder and counts who vaccinates:
+
+$$z = \frac{\hat p_B - \hat p_A}{\sqrt{\hat p(1 - \hat p)(\frac1{n_A} + \frac1{n_B})}} \qquad \hat p = \text{overall share}$$
+
+
+:::: {#q23-05 .exercise level="medium" title="Did version B work?"}
+
+`ab_test(k_a, n_a, k_b, n_b)` returns `(difference, low, high, p)`, rounded to 4: difference = share B − share A; the p-value uses the pooled formula above (two-sided); the 95% interval uses the unpooled standard error $\sqrt{p_A(1-p_A)/n_A + p_B(1-p_B)/n_B}$ and 1.96.
+
+```{.python .setup}
+import math
+from scipy import stats
+```
+
+```{.python .starter}
+# Did version B work?
+def ab_test(k_a, n_a, k_b, n_b):
+    pass
+```
+
+```{.python .tests}
+assert ab_test(200, 1000, 250, 1000) == (0.05, 0.0135, 0.0865, 0.0074)
+assert ab_test(10, 100, 10, 100) == (0.0, -0.0832, 0.0832, 1.0)
+```
+
+::: {.hint}
+`2 * stats.norm.sf(abs(z))` is the two-sided p-value.
+:::
+
+::: {.solution}
+```python
+def ab_test(k_a, n_a, k_b, n_b):
+    a, b = k_a / n_a, k_b / n_b
+    pooled = (k_a + k_b) / (n_a + n_b)
+    z = (b - a) / math.sqrt(pooled * (1 - pooled) * (1 / n_a + 1 / n_b))
+    se = math.sqrt(a * (1 - a) / n_a + b * (1 - b) / n_b)
+    d = b - a
+    return round(d, 4), round(d - 1.96 * se, 4), round(d + 1.96 * se, 4), round(float(2 * stats.norm.sf(abs(z))), 4)
+```
+
+Decide the number of farmers **before** you start and look at the result once. In the last project of module 22 you saw what repeated peeking does.
+:::
+
+::::
+
+
+## Other designs in one table
+
+| Design | Idea | Typical use |
+|---|---|---|
+| Completely randomised | chance alone | uniform animals |
+| Randomised blocks | every treatment in every block | pens, litters, farms |
+| **Latin square** | blocks in two directions | cows × periods in dairy trials |
+| Crossover | each animal gets all treatments in turn | short effects; needs a wash-out time |
+| Split-plot | big units get A, parts of them B | pastures with several breeds |
+| Factorial | all combinations | several questions at once |
+
+## Field study in feeding trials
+
+**Randomisation and blocking.** A block groups similar units before allocation. If diet was assigned to pens, each independently assigned pen is one replicate. Twenty animals sharing one feeder do not produce twenty independent diet assignments. For paired pens within barns, compare diets inside each barn before pooling.
+
+
+:::: {#field23 .exercise level="hard" title="Barn contrasts"}
+
+Given pairs of nonempty lists (control pen gains, new pen gains) by barn, return the equally weighted mean of within-barn differences, new minus control.
+
+```{.python .starter}
+def contrast(barns):
+    # Each barn contributes one signed contrast.
+    pass
+```
+
+```{.python .tests}
+assert contrast([([1,3],[5]),([4],[5,5,5])]) == 2
+assert contrast([([4],[1])]) == -3
+```
+
+::: {.hint}
+Each barn contributes one signed contrast.
+:::
+
+::: {.solution}
+```python
+def contrast(barns):
+    from statistics import mean
+    return mean(mean(b) - mean(a) for a,b in barns)
+```
+
+A barn-wide background effect cancels in the subtraction if it affects both pens equally. A causal comparison still needs an appropriate assignment process.
+:::
+
+::::
+
+
+## The maths behind it: why blocking works
+
+Let the variance between blocks be $\sigma_b^2$ and within blocks $\sigma_e^2$. The variance of a difference between two treatment means with n units each is
+
+$$\frac{2(\sigma_b^2 + \sigma_e^2)}{n} \text{ without blocks} \qquad\qquad \frac{2\sigma_e^2}{n} \text{ with blocks}$$
+
+If pens cause 60% of the variation, blocking does the same job as 2.5 times more animals (1 ÷ 0.4), for free. The price is a few degrees of freedom, so blocks that explain nothing cost a little power.
+
+## Practice
+
+
+:::: {#q23-06 .exercise level="medium" title="Build a Latin square"}
+
+Return an n × n table (list of lists) for the treatments, in which each treatment appears once in every row (cow) and once in every column (period). Start with the cyclic square, then shuffle the rows and then the columns with `random.Random(seed)`.
+
+```{.python .setup}
+import random
+```
+
+```{.python .starter}
+# Build a Latin square
+def latin_square(treatments, seed):
+    pass
+```
+
+```{.python .tests}
+_t = list("ABCD")
+_s = latin_square(_t, 3)
+assert all(sorted(r) == _t for r in _s)
+assert all(sorted(c) == _t for c in zip(*_s))
+assert latin_square(_t, 3) == _s
+assert len({str(latin_square(_t, i)) for i in range(30)}) > 5, "Different seeds give different squares"
+```
+
+::: {.hint}
+Cyclic: row i is `treatments[i:] + treatments[:i]`.
+:::
+
+::: {.hint}
+Shuffling columns: shuffle a list of positions and use it for every row.
+:::
+
+::: {.solution}
+```python
+def latin_square(treatments, seed):
+    rng, n = random.Random(seed), len(treatments)
+    rows = [treatments[i:] + treatments[:i] for i in range(n)]
+    rng.shuffle(rows)
+    order = list(range(n))
+    rng.shuffle(order)
+    return [[row[j] for j in order] for row in rows]
+```
+
+Four cows can test four feeds in four periods: each cow gets everything, and each period contains everything. Both cow differences and time trends drop out. Sudoku is a Latin square with an extra rule.
+:::
+
+::::
+
+
+
+:::: {#q23-07 .exercise level="medium" title="Pigs or pens?"}
+
+`right_n(df)` gets columns `pen`, `feed` and `kg` (many pigs per pen, one feed per pen). Return `(p_wrong, p_right)`, both from a Welch t-test between the two feeds: first with single pigs, then with **pen means**.
+
+```{.python .setup}
+import numpy as np, pandas as pd
+from scipy import stats
+```
+
+```{.python .starter}
+# Pigs or pens?
+def right_n(df):
+    pass
+```
+
+```{.python .tests}
+_r = np.random.default_rng(11); _rows = []
+for _p in range(8):
+    _e = _r.normal(0, 4)
+    _rows += [(_p, "AB"[_p % 2], 100 + _e + _r.normal(0, 3)) for _ in range(20)]
+_d = pd.DataFrame(_rows, columns=["pen", "feed", "kg"])
+_w, _g = right_n(_d); _m = _d.groupby(["feed", "pen"])["kg"].mean()
+assert np.isclose(_g, stats.ttest_ind(_m["A"], _m["B"], equal_var=False).pvalue)
+assert np.isclose(_w, stats.ttest_ind(_d.kg[_d.feed == "A"], _d.kg[_d.feed == "B"], equal_var=False).pvalue)
+assert _w < _g / 5, "The wrong test is far too sure of itself"
+```
+
+::: {.hint}
+`df.groupby(["feed", "pen"])["kg"].mean()` gives one value per pen.
+:::
+
+::: {.solution}
+```python
+def right_n(df):
+    def test(values):
+        a, b = [g.to_numpy() for _, g in values]
+        return float(stats.ttest_ind(a, b, equal_var=False).pvalue)
+    pens = df.groupby(["feed", "pen"])["kg"].mean().groupby("feed")
+    return test(df.groupby("feed")["kg"]), test(pens)
+```
+
+There is no feed effect in this simulation; pens simply differ. Counting 160 pigs in place of 8 pens makes chance look like a discovery. Module 26 shows mixed models, which use all pigs **and** respect the pens.
+:::
+
+::::
+
+
+## Projects
+
+
+:::: {#j23-1 .exercise level="project" title="Beginner project: a trial planner"}
+
+`plan(animals, treatments, seed)` gets a dictionary animal → start weight. Make a randomised **block** design: sort the animals by weight (heaviest first, ties by name), cut them into blocks as large as the number of treatments, and in each block shuffle the treatments with one shared `random.Random(seed)`. Animals that do not fill a block are left out. Return a list of dictionaries with `animal`, `block` (from 1) and `treatment`, in sorted order. Then `balance(plan, animals)`: the mean start weight of each treatment, rounded to 1.
+
+```{.python .setup}
+import random
+```
+
+```{.python .starter}
+# Beginner project: a trial planner
+def plan(animals, treatments, seed):
+    pass
+
+def balance(rows, animals):
+    pass
+```
+
+```{.python .tests}
+_a = {f"C{i:02}": 200 + (i * 37) % 100 for i in range(26)}
+_p = plan(_a, ["A", "B", "C", "D"], 5)
+assert len(_p) == 24
+assert all(sorted(r["treatment"] for r in _p if r["block"] == b) == list("ABCD") for b in range(1, 7))
+_w = [_a[r["animal"]] for r in _p]
+assert _w == sorted(_w, reverse=True)
+_b = balance(_p, _a)
+assert set(_b) == set("ABCD") and max(_b.values()) - min(_b.values()) < 12
+assert plan(_a, list("ABCD"), 5) == _p
+```
+
+::: {.hint}
+`sorted(animals, key=lambda a: (-animals[a], a))`.
+:::
+
+::: {.solution}
+```python
+def plan(animals, treatments, seed):
+    rng, k = random.Random(seed), len(treatments)
+    order = sorted(animals, key=lambda a: (-animals[a], a))
+    rows = []
+    for block in range(len(order) // k):
+        shuffled = list(treatments)
+        rng.shuffle(shuffled)
+        for animal, treatment in zip(order[block * k:(block + 1) * k], shuffled):
+            rows.append({"animal": animal, "block": block + 1, "treatment": treatment})
+    return rows
+
+def balance(rows, animals):
+    weights = {}
+    for r in rows:
+        weights.setdefault(r["treatment"], []).append(animals[r["animal"]])
+    return {t: round(sum(w) / len(w), 1) for t, w in weights.items()}
+```
+
+Blocking on the start weight guarantees that no treatment gets all the big calves. Save the plan, with the seed, **before** the first animal is fed.
+:::
+
+::::
+
+
+
+:::: {#j23-2 .exercise level="project" title="Intermediate project: power by simulation for a block trial"}
+
+Formulas for power get complicated; simulation does not. `simulate_p(b, effects, sd_block, sd_error, rng, use_blocks)` draws one trial: block effects are normal(0, sd_block), errors normal(0, sd_error), and `effects` holds the treatment effects. It returns the p-value for the treatments, with the block analysis if `use_blocks`, otherwise with one-way ANOVA.
+
+`power(b, effects, sd_block, sd_error, use_blocks, runs, seed)` returns the share with p < 0.05. `blocks_needed(target, ...)` tries b = 2, 3, 4 … up to 60 and returns the first b with at least the target power (with block analysis), or `None`.
+
+```{.python .setup}
+import numpy as np
+from scipy import stats
+```
+
+```{.python .starter}
+# Intermediate project: power by simulation for a block trial
+def simulate_p(b, effects, sd_block, sd_error, rng, use_blocks):
+    pass
+
+def power(b, effects, sd_block, sd_error, use_blocks, runs, seed):
+    pass
+
+def blocks_needed(target, effects, sd_block, sd_error, runs, seed):
+    pass
+```
+
+```{.python .tests}
+_e = [0, 0, .1]
+assert abs(power(10, [0, 0, 0], .2, .1, True, 1500, 1) - .05) < .025, "No effect: 5% false alarms"
+_y, _n = power(10, _e, .2, .1, True, 600, 2), power(10, _e, .2, .1, False, 600, 2)
+assert _y > _n + .3, "Blocks help a lot"
+_b = blocks_needed(.8, _e, .2, .1, 400, 3)
+assert 10 <= _b <= 18
+assert blocks_needed(.9, [0, .001], .2, .1, 30, 3) is None
+```
+
+::: {.hint}
+One trial: `Y = rng.normal(0, sd_block, (b, 1)) + effects + rng.normal(0, sd_error, (b, t))`.
+:::
+
+::: {.hint}
+Reuse your block analysis from the lesson.
+:::
+
+::: {.solution}
+```python
+def simulate_p(b, effects, sd_block, sd_error, rng, use_blocks):
+    t = len(effects)
+    Y = rng.normal(0, sd_block, (b, 1)) + np.array(effects) + rng.normal(0, sd_error, (b, t))
+    if not use_blocks:
+        return stats.f_oneway(*Y.T).pvalue
+    residual = Y - Y.mean(axis=1, keepdims=True) - Y.mean(axis=0) + Y.mean()
+    df = (b - 1) * (t - 1)
+    F = b * ((Y.mean(axis=0) - Y.mean()) ** 2).sum() / (t - 1) / ((residual ** 2).sum() / df)
+    return stats.f.sf(F, t - 1, df)
+
+def power(b, effects, sd_block, sd_error, use_blocks, runs, seed):
+    rng = np.random.default_rng(seed)
+    return np.mean([simulate_p(b, effects, sd_block, sd_error, rng, use_blocks) < 0.05 for _ in range(runs)])
+
+def blocks_needed(target, effects, sd_block, sd_error, runs, seed):
+    for b in range(2, 61):
+        if power(b, effects, sd_block, sd_error, True, runs, seed) >= target:
+            return b
+    return None
+```
+
+This recipe works for *any* design you can simulate, however strange. Always run it once with zero effects: if you do not get about 5%, your analysis is wrong, and you have found out before the trial and not after publication.
+:::
+
+::::
+
+
+
+:::: {#j23-3 .exercise level="project" title="Advanced project: a bandit that learns while it tests"}
+
+In a classic trial half of the animals get the worse treatment until the end. A **multi-armed bandit** shifts towards the better one while learning.
+
+- `fixed(p, n, rng)`: give the treatments in turn (0, 1, …, 0, 1, …); return the number of successes.
+- `thompson(p, n, rng)`: **Thompson sampling**. For each arm keep successes s and failures f (starting at 0). For each animal, draw one number per arm from Beta(s + 1, f + 1), choose the arm with the largest draw, and note the result. Return `(successes, animals per arm)`.
+- `compare(p, n, runs, seed)`: the mean number of successes of both methods, `(fixed, thompson)`.
+
+An animal on arm k succeeds if `rng.random() < p[k]`.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Advanced project: a bandit that learns while it tests
+def fixed(p, n, rng):
+    pass
+
+def thompson(p, n, rng):
+    pass
+
+def compare(p, n, runs, seed):
+    pass
+```
+
+```{.python .tests}
+_s, _c = thompson([.2, .8], 400, np.random.default_rng(1))
+assert sum(_c) == 400 and _c[1] > 320
+_f, _t = compare([.3, .5, .6], 500, 60, 2)
+assert abs(_f - 500 * 1.4 / 3) < 12
+assert _t > _f + 25 and _t < 300
+assert abs(np.subtract(*compare([.5, .5], 200, 60, 3))) < 8, "Equal arms: nothing to gain"
+```
+
+::: {.hint}
+`rng.beta(s + 1, f + 1)` accepts arrays and gives one draw for each arm.
+:::
+
+::: {.solution}
+```python
+def fixed(p, n, rng):
+    arms = np.arange(n) % len(p)
+    return int((rng.random(n) < np.array(p)[arms]).sum())
+
+def thompson(p, n, rng):
+    s, f = np.zeros(len(p)), np.zeros(len(p))
+    for _ in range(n):
+        arm = rng.beta(s + 1, f + 1).argmax()
+        if rng.random() < p[arm]:
+            s[arm] += 1
+        else:
+            f[arm] += 1
+    return int(s.sum()), (s + f).astype(int).tolist()
+
+def compare(p, n, runs, seed):
+    rng = np.random.default_rng(seed)
+    a = np.mean([fixed(p, n, rng) for _ in range(runs)])
+    b = np.mean([thompson(p, n, rng)[0] for _ in range(runs)])
+    return a, b
+```
+
+Each arm is chosen as often as it is *believed* to be the best: unsure arms are still tried, clear losers die out. This balance of **exploring** and **exploiting** is the heart of reinforcement learning (Part III). The price: the losing arms get few animals, so the final comparison is less precise. Use it when helping the animals in the trial matters more than a publishable estimate.
+:::
+
+::::
+
+
+**Read more:** [statsmodels: ANOVA](https://www.statsmodels.org/stable/anova.html); Festing and Altman (2002), guidelines for the design and analysis of experiments using laboratory animals, [doi.org/10.1093/ilar.43.4.244](https://doi.org/10.1093/ilar.43.4.244).

@@ -1,0 +1,459 @@
+# Loops {#sec-loops}
+
+::: {.lead}
+A loop repeats work. It is the reason why 10 animals and 10 million animals take the same number of lines of code.
+:::
+
+**In this module you will** visit every item with `for`, repeat until something happens with `while`, use the accumulator pattern, scan DNA, and work out how long a loop will take.
+
+## `for`: once for each item
+
+
+```{.python .run}
+for animal in ["BT001", "BT002", "BT003"]:
+    print("Weighing", animal)
+print("Done")
+```
+
+
+Read it aloud: *for each animal in this list, do the indented lines*. The name `animal` is yours to choose. On each round it is tied to the next item. A string can be looped over too, letter by letter.
+
+
+```{.python .run}
+for base in "ATG":
+    print(base)
+for i in range(3):            # 0, 1, 2: the end is not included
+    print("round", i)
+print(list(range(2, 11, 3)))  # start, stop, step
+```
+
+
+## The accumulator: the most useful pattern in this book
+
+To add up, count or collect, you need three parts:
+
+1. **before** the loop: an empty box (`total = 0`)
+2. **inside** the loop: update the box
+3. **after** the loop: use the box
+
+
+```{.python .run}
+weights = [250.2, 244.7, 225.9, 238.0]
+total = 0                      # 1. empty box
+for w in weights:
+    total = total + w          # 2. update
+print(total / len(weights))    # 3. use it
+```
+
+
+::: {.callout-tip title="Trace the loop on paper"}
+Make a small table with one row per round. This is the fastest way to find a bug in a loop.
+
+| round | w | total after the round |
+|---|---|---|
+| 1 | 250.2 | 250.2 |
+| 2 | 244.7 | 494.9 |
+| 3 | 225.9 | 720.8 |
+| 4 | 238.0 | 958.8 |
+:::
+
+
+:::: {#q04-01 .exercise level="easy" title="Count the heavy calves"}
+
+Return how many weights are **above** the limit.
+
+```{.python .starter}
+def count_heavy(weights, limit):
+    count = 0
+    # loop here
+    return count
+```
+
+```{.python .tests}
+assert count_heavy([250, 244, 225, 238], 240) == 2
+assert count_heavy([240], 240) == 0
+assert count_heavy([], 200) == 0
+assert count_heavy([1, 2, 3], 0) == 3
+```
+
+::: {.hint}
+Inside the loop, put an `if`. Inside the `if`, add 1 to `count`.
+:::
+
+::: {.solution}
+```python
+def count_heavy(weights, limit):
+    count = 0
+    for w in weights:
+        if w > limit:
+            count += 1        # short for count = count + 1
+    return count
+```
+
+An empty list means the loop runs zero times and the function returns 0, which is right. `return` must line up with `for`. If it is indented further, the function stops after the first animal.
+:::
+
+::::
+
+
+
+:::: {#q04-02 .exercise level="medium" title="Find the heaviest, by hand"}
+
+Return the largest value **without** using `max()`. The list has at least one number.
+
+```{.python .starter}
+# Find the heaviest, by hand
+def heaviest(weights):
+    pass
+```
+
+```{.python .tests}
+assert heaviest([250, 244, 280, 238]) == 280
+assert heaviest([5]) == 5
+assert heaviest([-3, -8, -1]) == -1
+assert "max(" not in source, "No max() this time"
+```
+
+::: {.hint}
+Start with the first animal as "best so far".
+:::
+
+::: {.hint}
+Whenever a weight beats the best so far, it becomes the new best.
+:::
+
+::: {.solution}
+```python
+def heaviest(weights):
+    best = weights[0]
+    for w in weights:
+        if w > best:
+            best = w
+    return best
+```
+
+Starting with `best = 0` looks natural but fails when all numbers are negative, and breeding values often are. Start from real data, not from a guess.
+:::
+
+::::
+
+
+## Item, position, or both
+
+
+```{.python .run}
+sequence = "ATGCA"
+for i, base in enumerate(sequence):        # position and item
+    print(i, base, end="   ")
+print()
+sires = ["BT001", "BT002"]
+gains = [1.1, 0.9]
+for sire, gain in zip(sires, gains):       # two lists side by side
+    print(sire, gain)
+```
+
+
+Use the plain item when that is all you need. Use `enumerate` when you also need the position, and `zip` to walk through two lists together.
+
+## Walking through DNA codon by codon
+
+`range(0, len(dna) - 2, 3)` gives the start of each full codon: 0, 3, 6 and so on. Why `- 2`? The last codon needs two more letters after its start, so its start can be at most `len - 3`, and `range` leaves out the end.
+
+
+```{.python .run}
+dna = "ATGGCTTAAGC"
+for start in range(0, len(dna) - 2, 3):
+    print(start, dna[start:start + 3])
+```
+
+
+
+:::: {#q04-03 .exercise level="medium" title="Stop at the stop codon"}
+
+Return the number of codons **before** the first in-frame stop codon (`TAA`, `TAG` or `TGA`). If there is none, return the number of full codons.
+
+```{.python .starter}
+# Stop at the stop codon
+def codons_before_stop(dna):
+    pass
+```
+
+```{.python .tests}
+assert codons_before_stop("ATGGCTTAAGCC") == 2
+assert codons_before_stop("ATGGCTGCC") == 3
+assert codons_before_stop("TAA") == 0
+assert codons_before_stop("ATTAAG") == 2
+assert codons_before_stop("AT") == 0
+```
+
+::: {.hint}
+Loop over the starts 0, 3, 6 … and keep a counter.
+:::
+
+::: {.hint}
+When the codon is a stop, you know the answer: `return count` right away.
+:::
+
+::: {.solution}
+```python
+def codons_before_stop(dna):
+    count = 0
+    for start in range(0, len(dna) - 2, 3):
+        if dna[start:start + 3] in ("TAA", "TAG", "TGA"):
+            return count
+        count += 1
+    return count
+```
+
+`"ATTAAG"` contains the letters TAA, but not **in frame**: its codons are ATT and AAG. `dna.find("TAA")` would be fooled. The cell reads in steps of three, so your loop must too.
+:::
+
+::::
+
+
+## `while`: repeat until something changes
+
+Use `for` when you know what to go through. Use `while` when you only know when to **stop**.
+
+**Inbreeding** happens when related animals mate. In a herd with $N$ breeding animals, a little genetic variation (heterozygosity) is lost each generation: it is multiplied by $1 - \frac{1}{2N}$. How many generations until a herd of 20 loses a quarter of it?
+
+
+```{.python .run}
+het, generation = 1.0, 0
+while het > 0.75:
+    het = het * (1 - 1 / (2 * 20))
+    generation += 1
+print(generation, round(het, 3))
+```
+
+
+::: {.callout-warning title="Endless loops"}
+If the condition never becomes false, the loop never ends. Make sure that something in the condition changes on every round. On this page the code is stopped after 25 seconds; on your computer press Ctrl + C.
+:::
+
+
+:::: {#q04-04 .exercise level="medium" title="Years to reach the goal"}
+
+A breeding programme raises milk yield by `percent` percent every year. Return the number of **whole years** until the yield is at least `goal`.
+
+```{.python .starter}
+# Years to reach the goal
+def years_to_goal(start, percent, goal):
+    pass
+```
+
+```{.python .tests}
+assert years_to_goal(8000, 2, 10000) == 12
+assert years_to_goal(8000, 2, 8000) == 0
+assert years_to_goal(100, 100, 800) == 3
+```
+
+::: {.hint}
+Keep two variables: the current yield and the number of years.
+:::
+
+::: {.hint}
+Raising by 2 percent means multiplying by `1 + 2 / 100`.
+:::
+
+::: {.solution}
+```python
+def years_to_goal(start, percent, goal):
+    milk, years = start, 0
+    while milk < goal:
+        milk = milk * (1 + percent / 100)
+        years += 1
+    return years
+```
+
+If the goal is already reached, the loop body never runs and the answer is 0, without a special rule. A formula also exists: years = log(goal / start) ÷ log(1 + rate). For 8000 → 10000 it gives 11.27, and rounding up gives 12, the same as the loop.
+:::
+
+::::
+
+
+## Leaving early: `break` and `continue`
+
+
+```{.python .run}
+readings = [251, 248, -9, 260, 999, 240]
+for r in readings:
+    if r == -9:
+        continue            # skip this one, go to the next
+    if r == 999:
+        print("scale error, stop")
+        break               # leave the loop completely
+    print("ok", r)
+```
+
+
+## Loops inside loops
+
+A **genotype table** has rows (animals) and columns (SNPs). To visit every cell, put one loop inside the other. The numbers count copies of one allele: 0, 1 or 2.
+
+
+```{.python .run}
+genotypes = [[0, 1, 2],
+             [1, 1, 2],
+             [2, 0, 2]]
+for row in genotypes:
+    copies = 0
+    for g in row:
+        copies += g
+    print(row, "copies:", copies)
+```
+
+
+
+:::: {#q04-05 .exercise level="hard" title="Compare every pair once"}
+
+Return the list of all pairs of animals that could be compared, each pair once and nobody with themselves. For `["A", "B", "C"]` the answer is `[("A", "B"), ("A", "C"), ("B", "C")]`.
+
+```{.python .starter}
+# Compare every pair once
+def all_pairs(animals):
+    pairs = []
+    return pairs
+```
+
+```{.python .tests}
+assert all_pairs(["A", "B", "C"]) == [("A", "B"), ("A", "C"), ("B", "C")]
+assert all_pairs(["A"]) == []
+assert len(all_pairs(list(range(20)))) == 190
+```
+
+::: {.hint}
+Use positions. If the first animal is at position `i`, the second should start at `i + 1`.
+:::
+
+::: {.hint}
+`pairs.append((animals[i], animals[j]))` adds one pair.
+:::
+
+::: {.solution}
+```python
+def all_pairs(animals):
+    pairs = []
+    for i in range(len(animals)):
+        for j in range(i + 1, len(animals)):
+            pairs.append((animals[i], animals[j]))
+    return pairs
+```
+
+Starting the inner loop at `i + 1` removes both self-pairs and repeats. Twenty animals give 20 × 19 ÷ 2 = 190 pairs.
+:::
+
+::::
+
+
+## Field study in physiology
+
+A respiration trace may contain gaps. The number of valid observations must match the number of terms in your sum.
+
+
+:::: {#field04 .exercise level="easy" title="Watch the denominator"}
+
+Use a loop over `rates`. Set `average` to the mean of present readings or None if all are missing.
+
+```{.python .setup}
+rates = [20, None, 28]
+```
+
+```{.python .starter}
+# Update total and count together only for valid readings.
+```
+
+```{.python .tests}
+assert average == 24
+rates = [None]
+exec(source)
+assert average is None
+rates = [0,10]
+exec(source)
+assert average == 5
+```
+
+::: {.hint}
+Update total and count together only for valid readings.
+:::
+
+::: {.solution}
+```python
+total = count = 0
+for value in rates:
+    if value is not None:
+        total += value
+        count += 1
+average = total / count if count else None
+```
+
+A missing observation contributes neither a breath rate nor a unit to the denominator. This estimates the mean during observed periods only.
+:::
+
+::::
+
+
+## The maths behind it: counting the work
+
+The number of pairs among $n$ animals is
+
+$$\frac{n(n-1)}{2}$$
+
+Each of the $n$ animals meets $n-1$ others, and we divide by 2 because A–B and B–A are the same pair. Look at how it grows:
+
+
+```{.python .run}
+for n in (10, 100, 1000, 10000):
+    print(f"{n:>6} animals  {n * (n - 1) // 2:>12,} pairs")
+```
+
+
+Ten times more animals means about **a hundred** times more pairs. We say this grows with the **square** of $n$. Module 12 turns this idea into a tool called Big-O. The habit to start now: when you write a loop in a loop, multiply the two lengths and ask whether you can wait that long.
+
+
+:::: {#q04-06 .exercise level="medium" title="Rabbits and calves: Fibonacci"}
+
+A heifer calf born this year has her first calf in two years, then one heifer calf each year, and in this simple model no cow dies. Starting with one newborn, the herd sizes are 1, 1, 2, 3, 5, 8 …: each number is the sum of the two before it. Return the herd size in year `n` (year 1 → 1).
+
+```{.python .starter}
+# Rabbits and calves: Fibonacci
+def herd_size(n):
+    pass
+```
+
+```{.python .tests}
+assert [herd_size(i) for i in range(1, 9)] == [1, 1, 2, 3, 5, 8, 13, 21]
+assert herd_size(50) == 12586269025
+```
+
+::: {.hint}
+Keep only the last two values, `a` and `b`.
+:::
+
+::: {.hint}
+`a, b = b, a + b` moves both one year forward in one step.
+:::
+
+::: {.solution}
+```python
+def herd_size(n):
+    a, b = 1, 1
+    for _ in range(n - 1):
+        a, b = b, a + b
+    return a
+```
+
+This year's herd = last year's herd (nobody died) + one calf for every cow that was already there two years ago. `_` is the usual name for a loop variable you do not need. The right side of `a, b = b, a + b` is worked out completely before the names move, so no temporary variable is needed.
+:::
+
+::::
+
+
+## Check yourself
+
+- I can name the three parts of the accumulator pattern.
+- I can trace a loop in a table on paper.
+- I know when to use `for` and when `while`.
+- I can estimate how many rounds a nested loop makes.
+
+**Read more:** [for, range, break and continue](https://docs.python.org/3/tutorial/controlflow.html#for-statements).

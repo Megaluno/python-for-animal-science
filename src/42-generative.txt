@@ -1,0 +1,191 @@
+# Autoencoders and generative models {#sec-generative}
+
+::: {.lead}
+A team wants artificial feeder traces for testing a dashboard. A plausible average can conceal impossible sequences. Build a generator and challenge its output.
+:::
+
+## Compress and reconstruct
+
+An encoder maps many readings to a short latent code. A decoder expands it into a reconstruction. An autoencoder learns both parts to minimise reconstruction error. Keeping only the daily mean is a crude encoder. It loses timing entirely.
+
+@run
+import numpy as np
+x=np.array([0,2,6,0])
+print(x.mean(),np.mean((x-x.mean())**2))
+@end
+
+@ex q42-1 | easy | Reconstruction loss
+Return mean squared error for equal nonempty lists.
+@code
+def loss(a,b):
+    # Reconstruction loss
+    pass
+@test
+assert loss([1,3],[2,2])==1
+assert loss([2],[5])==9
+@hint
+Square each difference first.
+@sol
+def loss(a,b):
+    return sum((x-y)**2 for x,y in zip(a,b))/len(a)
+@why
+Squaring prevents cancellation.
+@end
+
+## Sampling needs a distribution
+
+A decoder trained on arbitrary codes may fail between them. A variational autoencoder encourages codes to follow a chosen reference distribution while learning reconstruction. A normal latent draw can be written μ+σz where z is standard normal. Keeping z separate lets gradients flow through μ and σ.
+
+@ex q42-2 | medium | Sample a code
+Return the latent value given mean, standard deviation and fixed noise.
+@code
+def draw(mu,sd,z):
+    # Sample a code
+    pass
+@test
+assert draw(3,2,-1)==1
+assert draw(3,0,9)==3
+@hint
+Scale noise before shifting.
+@sol
+def draw(mu,sd,z):
+    return mu+sd*z
+@why
+Zero spread always gives the centre.
+@end
+
+## Adversarial training
+
+A GAN generator transforms noise into proposed examples. A discriminator learns to distinguish real from generated observations. Alternate their updates. If every output is the same realistic day, the generator has suffered mode collapse. Compare distributions and missing modes on held-out data. Synthetic output may memorise records, so generation alone gives no privacy guarantee.
+
+@ex q42-3 | hard | Count modes
+Return the fraction of expected distinct categories present in generated labels. Assume a nonempty reference.
+@code
+def coverage(expected,generated):
+    # Count modes
+    pass
+@test
+assert coverage("ABC","AAAA")==1/3
+assert coverage("AB","ABC")==1
+@hint
+Intersect distinct categories.
+@sol
+def coverage(expected,generated):
+    return len(set(expected)&set(generated))/len(set(expected))
+@why
+Repeated common days cannot replace missing rare days.
+@end
+
+## Independent practice
+
+@ex q42-4 | medium | Predict · Reconstruction loss
+What loss results for [0,4] reconstructed as [2,2]? Store your result in `answer`.
+@code
+# Work from the inputs in the question.
+answer = None
+@test
+assert answer == 4
+@hint
+Square each difference first.
+@sol
+answer = 4
+@why
+Both residuals have magnitude two.
+@end
+
+@ex q42-5 | medium | Predict · Sample a code
+With mean 2, spread 3 and noise 2, what value results? Store your result in `answer`.
+@code
+# Work from the inputs in the question.
+answer = None
+@test
+assert answer == 8
+@hint
+Scale noise before shifting.
+@sol
+answer = 8
+@why
+Add six to two.
+@end
+
+@ex q42-6 | medium | Predict · Count modes
+What fraction is covered when only A appears out of four categories? Store your result in `answer`.
+@code
+# Work from the inputs in the question.
+answer = None
+@test
+assert answer == 0.25
+@hint
+Intersect distinct categories.
+@sol
+answer = 0.25
+@why
+Only one distinct category appeared.
+@end
+
+## Projects
+
+@ex j42-1 | project | Beginner project · Build a decoder
+Replace each successive pair of readings by two copies of its mean. Keep a final unmatched reading. Verify total intake is conserved.
+@code
+def smooth(xs):
+    # Build a decoder
+    pass
+@test
+assert smooth([0,4,7])==[2,2,7]
+assert smooth([])==[]
+assert smooth([2,4,6,8])==[3,3,7,7]
+@hint
+Use the actual block length.
+@sol
+def smooth(xs):
+    out=[]
+    for i in range(0,len(xs),2):
+        block=xs[i:i+2]
+        out.extend([sum(block)/len(block)]*len(block))
+    return out
+@why
+A conserved total can hide a short feeding interruption.
+@end
+
+@ex j42-2 | project | Intermediate project · Audit synthetic days
+Return (negative reading count, number of rows duplicating any reference row, distinct generated row count) for lists of numeric lists.
+@code
+def audit(real,fake):
+    # Audit synthetic days
+    pass
+@test
+assert audit([[1]],[[1],[1],[-1]])==(1,2,2)
+assert audit([],[])==(0,0,0)
+@hint
+Tuples make traces comparable as set members.
+@sol
+def audit(real,fake):
+    known=set(map(tuple,real))
+    return sum(x<0 for r in fake for x in r),sum(tuple(r) in known for r in fake),len(set(map(tuple,fake)))
+@why
+Exact copies warrant investigation even when all ranges are plausible.
+@end
+
+@ex j42-3 | project | Advanced project · Score both players
+Given nonempty lists of discriminator logits for real and fake records, return (mean real softplus(−s) plus mean fake softplus(s), mean fake softplus(−s)). Use stable softplus log(1+exp(x)). Interpret extreme scores.
+@code
+def game(real,fake):
+    # Score both players
+    pass
+@test
+import numpy as np
+assert np.allclose(game([0],[0]),[2*np.log(2),np.log(2)])
+assert np.allclose(game([1000],[-1000]),[0,1000])
+@hint
+Use logaddexp to avoid exponentiating large values directly.
+@sol
+def game(real,fake):
+    import numpy as np
+    sp=lambda x:np.logaddexp(0,x).mean()
+    return sp(-np.array(real))+sp(fake),sp(-np.array(fake))
+@why
+When the discriminator easily detects fakes, its loss is small and the non-saturating generator loss is large.
+@end
+
+**Further reading** · [Generative adversarial training](https://www.tensorflow.org/tutorials/generative/dcgan)

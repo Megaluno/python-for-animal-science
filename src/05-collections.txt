@@ -1,0 +1,309 @@
+# Collections: lists, tuples, sets and dictionaries {#sec-collections}
+
+::: {.lead}
+One variable for one cow does not scale. Collections hold a whole herd, and choosing the right one often makes a hard problem easy.
+:::
+
+**In this module you will** use the four main collections, know which to pick, count with dictionaries, and avoid the copying trap that surprises everyone once.
+
+| Collection | Written | Ordered? | Can change? | Duplicates? | Use it for |
+|---|---|---|---|---|---|
+| **list** | `[1, 2, 2]` | yes | yes | yes | a series of things: weights, reads |
+| **tuple** | `("BT001", 250)` | yes | no | yes | one fixed record |
+| **set** | `{"A", "C"}` | no | yes | **no** | membership, "which are shared?" |
+| **dict** | `{"BT001": 250}` | by insertion | yes | keys no | looking things up by name |
+
+## Lists
+
+@run
+herd = ["BT001", "BT002", "BT003"]
+herd.append("BT004")           # add at the end
+herd.insert(0, "BT000")        # add at a position
+removed = herd.pop()           # take off the last and keep it
+print(herd, removed)
+print(herd[0], herd[-1], herd[1:3], len(herd))
+print("BT002" in herd)
+@end
+
+Indexes and slices work as they do for text. The difference: a list is **mutable**, which means that it can be changed in place.
+
+::: {.callout-warning title="`sort()` and `sorted()`"}
+`herd.sort()` changes the list and returns `None`. `sorted(herd)` leaves it alone and returns a new list. So `herd = herd.sort()` destroys your data: `herd` is now `None`.
+:::
+
+@run
+weights = [250.2, 199.0, 225.9]
+print(sorted(weights), sorted(weights, reverse=True))
+animals = [("BT001", 250), ("BT002", 199), ("BT003", 225)]
+print(sorted(animals, key=lambda a: a[1]))    # sort by the second item
+@end
+
+`key=` tells Python *what to look at* when it compares. `lambda a: a[1]` is a small nameless function: "given a, return its item 1". Module 7 says more.
+
+@ex q05-01 | easy | Top bulls
+Return the IDs of the `n` bulls with the highest breeding value, best first. A **breeding value** says how much better than average an animal's offspring are expected to be. Input is a list of `(id, value)` tuples.
+@code
+def top_bulls(bulls, n):
+    pass
+@test
+_b = [("B1", 12.5), ("B2", -3.0), ("B3", 20.1), ("B4", 7.7)]
+assert top_bulls(_b, 2) == ["B3", "B1"]
+assert top_bulls(_b, 1) == ["B3"]
+assert top_bulls(_b, 0) == []
+assert _b[0] == ("B1", 12.5), "The input list is unchanged"
+@hint
+Sort by item 1 with `reverse=True`, then slice the first `n`.
+@hint
+The result holds only IDs. Loop over the slice and append item 0.
+@sol
+def top_bulls(bulls, n):
+    ranked = sorted(bulls, key=lambda b: b[1], reverse=True)
+    ids = []
+    for bull_id, value in ranked[:n]:      # unpack the tuple into two names
+        ids.append(bull_id)
+    return ids
+@why
+Sort, slice, extract: three small steps instead of one clever one. `sorted` protects the caller's list; a function should not change data it was only asked to read.
+@end
+
+### The copying trap
+
+@run
+a = [1, 2, 3]
+b = a              # NOT a copy: a second ear tag on the same cow
+b.append(4)
+print(a)           # a changed too!
+c = a.copy()       # a real copy
+c.append(5)
+print(a, c)
+@end
+
+A variable is a name tag, not a box. `b = a` hangs a second tag on the same list. For lists inside lists use `copy.deepcopy(a)`, because `.copy()` copies only the outer level.
+
+## Tuples: records that must not change
+
+@run
+snp = ("snp007", 1, 15_200_000, "G", "A")
+name, chrom, pos, ref, alt = snp       # unpacking: five names in one step
+print(name, "on chromosome", chrom)
+low, high = min(3, 9), max(3, 9)
+low, high = high, low                  # swap without a third variable
+print(low, high)
+@end
+
+Because a tuple cannot change, it can be a dictionary key: `positions[(1, 15200000)]`. A list cannot.
+
+## Sets: the shared and the unique
+
+@run
+chip_a = {"snp001", "snp002", "snp003", "snp004"}
+chip_b = {"snp003", "snp004", "snp005"}
+print("both chips     ", sorted(chip_a & chip_b))    # intersection
+print("either chip    ", sorted(chip_a | chip_b))    # union
+print("only on chip A ", sorted(chip_a - chip_b))    # difference
+print("exactly one    ", sorted(chip_a ^ chip_b))    # symmetric difference
+print(sorted(set("ATGGCCA")))                        # remove duplicates
+@end
+
+Two labs often use different SNP chips. Before joining their data you need exactly the first line: the SNPs on both.
+
+@ex q05-02 | easy | Duplicate samples
+A lab sheet lists sample IDs, and some appear more than once. Return a **sorted list** of the IDs that are repeated.
+@code
+def repeated(samples):
+    pass
+@test
+assert repeated(["S1", "S2", "S1", "S3", "S3", "S3"]) == ["S1", "S3"]
+assert repeated(["S1", "S2"]) == []
+assert repeated([]) == []
+@hint
+Keep two sets: `seen` and `again`.
+@hint
+For each sample: if it is already in `seen`, add it to `again`. Otherwise add it to `seen`.
+@sol
+def repeated(samples):
+    seen, again = set(), set()
+    for s in samples:
+        if s in seen:
+            again.add(s)
+        else:
+            seen.add(s)
+    return sorted(again)
+@why
+Asking "have I met this before?" of a set takes the same short time for ten items or ten million. Asking a list means walking through it every time. Note `set()` for an empty set; `{}` makes an empty **dictionary**.
+@end
+
+## Dictionaries: look it up by name
+
+@run
+weight = {"BT001": 250.2, "BT002": 244.7}
+weight["BT003"] = 225.9              # add or replace
+print(weight["BT001"])
+print(weight.get("BT999", "not weighed"))    # a safe look-up with a default
+for animal, kg in weight.items():
+    print(animal, kg)
+print("BT002" in weight, len(weight), list(weight.keys()))
+@end
+
+A dictionary maps a **key** to a **value**, as a real dictionary maps a word to its meaning. `weight["BT999"]` would raise `KeyError`; `.get` lets you choose what to do instead.
+
+### Counting with a dictionary
+
+This pattern appears everywhere in biology: count bases, alleles, breeds, k-mers.
+
+@run
+counts = {}
+for base in "ATGGCAAG":
+    counts[base] = counts.get(base, 0) + 1     # the count so far (or 0), plus one
+print(counts)
+from collections import Counter                # the ready-made version
+print(Counter("ATGGCAAG").most_common(2))
+@end
+
+@ex q05-03 | medium | Allele counts
+Count the alleles in a list of genotypes such as `["AG", "GG", "00"]`. Skip missing alleles, written `0`. Return a dictionary.
+@code
+def allele_counts(genotypes):
+    counts = {}
+    return counts
+@test
+assert allele_counts(["AG", "GG", "00"]) == {"A": 1, "G": 3}
+assert allele_counts(["CT", "TT", "CC", "TT", "TT", "CT", "TT", "TT"]) == {"C": 4, "T": 12}
+assert allele_counts(["00"]) == {}
+@hint
+You need a loop inside a loop: over the genotypes, then over the two letters.
+@sol
+def allele_counts(genotypes):
+    counts = {}
+    for genotype in genotypes:
+        for allele in genotype:
+            if allele != "0":
+                counts[allele] = counts.get(allele, 0) + 1
+    return counts
+@why
+The second test is the worked example from the PLINK book: 4 C and 12 T among 16 copies, so the frequency of C is 4/16 = 0.25. A missing genotype adds nothing to the top **or** the bottom of that fraction.
+@end
+
+### Grouping with a dictionary of lists
+
+@run
+records = [("BT001", "Holstein"), ("BT041", "Angus"), ("BT002", "Holstein")]
+by_breed = {}
+for animal, breed in records:
+    by_breed.setdefault(breed, []).append(animal)   # start an empty list if the key is new
+print(by_breed)
+@end
+
+@ex q05-04 | medium | Progeny list
+Build a dictionary from each sire to the **list of his calves**. Input: tuples `(calf, sire, dam)`. An unknown sire is the empty string `""`; skip those calves.
+@code
+def progeny(pedigree):
+    pass
+@test
+_p = [("C1", "S1", "D1"), ("C2", "S1", "D2"), ("C3", "S2", "D1"), ("C4", "", "D4")]
+assert progeny(_p) == {"S1": ["C1", "C2"], "S2": ["C3"]}
+assert progeny([]) == {}
+@hint
+Unpack the three values in the `for` line: `for calf, sire, dam in pedigree:`.
+@sol
+def progeny(pedigree):
+    calves = {}
+    for calf, sire, dam in pedigree:
+        if sire:                                  # "" counts as False
+            calves.setdefault(sire, []).append(calf)
+    return calves
+@why
+You have turned the table "calf → sire" into "sire → calves". Reversing a look-up like this is a standard move, and it is the first step in judging a bull by his daughters.
+@end
+
+### Dictionaries inside dictionaries
+
+@run
+herd = {
+    "BT001": {"breed": "Holstein", "weights": [45.6, 250.2]},
+    "BT041": {"breed": "Angus", "weights": [36.0, 236.5]},
+}
+print(herd["BT041"]["weights"][-1])
+print({a: r["weights"][-1] - r["weights"][0] for a, r in herd.items()})
+@end
+
+Read `herd["BT041"]["weights"][-1]` from left to right: the herd → this animal → her weights → the last one.
+
+## Bytes: text as the computer stores it
+
+Files and the internet carry **bytes**, numbers from 0 to 255. Text becomes bytes by **encoding** and returns by **decoding**.
+
+@run
+raw = "ATG".encode("ascii")
+print(raw, list(raw), raw.decode())
+quality = "II5"                              # FASTQ quality letters
+print([ord(c) - 33 for c in quality])        # letter -> score
+buffer = bytearray(b"ATG"); buffer[0] = ord("C"); print(buffer)   # bytes that can change
+@end
+
+Sequencing machines use this: each base gets a quality score, stored as one letter whose number is score + 33.
+
+## Field study in herd health
+
+An animal may appear at several visits. A set keeps only distinct IDs, so it can answer how many animals returned.
+
+@ex field05 | medium | Repeat visits
+Create `both`, the set of IDs seen in both `morning` and `evening`.
+@setup
+morning = ["G2","G2","G1"]
+evening = ["G3","G2"]
+@code
+# Use the intersection of two sets.
+
+@test
+assert both == {"G2"}
+morning, evening = ["A","B"], ["B","A"]
+exec(source)
+assert both == {"A","B"}
+@hint
+Use the intersection of two sets.
+@sol
+both = set(morning) & set(evening)
+@why
+Sets remove repeated scans at the gate. Intersection then selects IDs present in each watch.
+@end
+
+## The maths behind it: sets and probability
+
+For two groups, $|A \cup B| = |A| + |B| - |A \cap B|$. We subtract the overlap because it was counted twice. If 40 cows have mastitis, 30 are lame and 10 are both, then 40 + 30 − 10 = 60 cows have a problem, not 70.
+
+**Hardy-Weinberg** uses the same counting. If allele A has frequency $p$ and G has $q = 1 - p$, and mating is random, the genotypes are expected at
+
+$$AA: p^2 \qquad AG: 2pq \qquad GG: q^2$$
+
+The 2 is there because AG can happen in two ways: A from the father and G from the mother, or the reverse.
+
+@ex q05-05 | hard | Hardy-Weinberg from genotypes
+Return a dictionary with the **expected number** of each genotype, `{"AA": …, "AG": …, "GG": …}`, rounded to 2 decimals. Work out the frequency of A from the observed genotypes, which use only the letters A and G.
+@code
+def expected_hwe(genotypes):
+    pass
+@test
+assert expected_hwe(["AA"] * 30 + ["AG"] * 40 + ["GG"] * 30) == {"AA": 25.0, "AG": 50.0, "GG": 25.0}
+assert expected_hwe(["AA", "GA", "GG", "GG"]) == {"AA": 0.56, "AG": 1.88, "GG": 1.56}
+assert expected_hwe(["AA", "AA"]) == {"AA": 2.0, "AG": 0.0, "GG": 0.0}
+@hint
+Join everything into one string: `"".join(genotypes)`. Then p = number of A ÷ length.
+@hint
+Expected count = number of animals × expected proportion.
+@sol
+def expected_hwe(genotypes):
+    letters = "".join(genotypes)
+    p = letters.count("A") / len(letters)
+    q = 1 - p
+    n = len(genotypes)
+    return {"AA": round(n * p * p, 2), "AG": round(n * 2 * p * q, 2), "GG": round(n * q * q, 2)}
+@why
+In the first test we see 40 heterozygotes but expect 50. Fewer heterozygotes than expected can mean inbreeding, a mixture of breeds, or a genotyping fault. Module 13 tests whether the gap is bigger than chance.
+@end
+
+## Which collection should I use?
+
+Ask in this order. Do I look things up **by name**? → dict. Do I only care **whether** something is there, or what is shared? → set. Is it one **fixed record**? → tuple. Otherwise → list.
+
+**Read more:** [Data structures](https://docs.python.org/3/tutorial/datastructures.html), [collections](https://docs.python.org/3/library/collections.html).

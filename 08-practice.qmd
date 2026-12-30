@@ -1,0 +1,951 @@
+# Practice: built-ins, errors and debugging {#sec-practice-08 .unnumbered}
+
+::: {.lead}
+You learn to program by programming. Everything on this page is checked in your browser.
+:::
+
+The **warm-up set** checks the basics. The **problem set** is harder and mixes in Rosalind-style questions and games. The three **projects** at the end grow from beginner to advanced. Solve an example by hand before you type, and open the hints one at a time.
+
+## Warm-up set
+
+
+:::: {#p08-01 .exercise level="easy" title="Safe concentration"}
+
+`concentration(mass_ng, volume_ul)` returns mass/volume rounded to 2 decimals. If volume is 0, return `None` instead of crashing. **Use try/except.**
+
+```{.python .starter}
+def concentration(mass_ng, volume_ul):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert concentration(500, 20) == 25.0
+assert concentration(10, 3) == 3.33
+assert concentration(10, 0) is None
+```
+
+::: {.hint}
+Which error does `10 / 0` raise? Catch exactly that one.
+:::
+
+::: {.solution}
+```python
+def concentration(mass_ng, volume_ul):
+    try:
+        return round(mass_ng / volume_ul, 2)
+    except ZeroDivisionError:
+        return None
+```
+
+`is None` (not `== None`) is the correct way to test for `None`.
+:::
+
+::::
+
+
+
+
+:::: {#p08-02 .exercise level="easy" title="Validate a DNA sequence"}
+
+`validate_dna(seq)` returns the sequence in uppercase if it contains only A, C, G, T (any case). Otherwise it **raises** `ValueError` with a message naming the first invalid character, e.g. `"invalid base: N"`.
+
+```{.python .starter}
+def validate_dna(seq):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert validate_dna("atgc") == "ATGC"
+assert validate_dna("") == ""
+try:
+    validate_dna("ATGNC")
+    raise RuntimeError("should have raised ValueError")
+except ValueError as e:
+    assert str(e) == "invalid base: N", str(e)
+```
+
+::: {.hint}
+Loop over the uppercased sequence; on the first bad letter `raise ValueError(f"invalid base: {base}")`.
+:::
+
+::: {.solution}
+```python
+def validate_dna(seq):
+    seq = seq.upper()
+    for base in seq:
+        if base not in "ACGT":
+            raise ValueError(f"invalid base: {base}")
+    return seq
+```
+
+`raise` stops the function immediately, like `return`, but signals an error. Callers can `try/except ValueError` around it.
+:::
+
+::::
+
+
+
+
+:::: {#p08-03 .exercise level="medium" title="Mean of a messy column"}
+
+Lab data often contains `"NA"`, `""` or text. `mean_valid(values)` takes a list of strings/numbers, converts what it can to `float`, **skips** the rest, and returns the mean rounded to 2 decimals (or `None` if nothing is valid).
+
+```{.python .starter}
+def mean_valid(values):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert mean_valid(["3.5", "NA", 4, "", "abc", "2.5"]) == 3.33
+assert mean_valid(["NA", ""]) is None
+assert mean_valid([1, 2]) == 1.5
+```
+
+::: {.hint}
+`try: float(v)` inside the loop, `except ValueError: continue`. Then guard against an empty list before dividing.
+:::
+
+::: {.solution}
+```python
+def mean_valid(values):
+    good = []
+    for v in values:
+        try:
+            good.append(float(v))
+        except ValueError:
+            continue                    # skip unconvertible values
+    if not good:                        # empty list is "falsy"
+        return None
+    return round(sum(good) / len(good), 2)
+```
+
+Two kinds of defence: `try/except` for conversion errors, and an explicit check (`if not good`) for the division-by-zero case. pandas does this for you later (`pd.to_numeric(..., errors="coerce")`).
+:::
+
+::::
+
+
+
+
+:::: {#p08-04 .exercise level="medium" title="One-liners with any / all"}
+
+Write two functions, each a single `return` line:
+- `has_stop(codons)` → `True` if any codon is `UAA`, `UAG` or `UGA`
+- `all_same_length(seqs)` → `True` if all sequences have the same length (empty list → `True`)
+
+```{.python .starter}
+def has_stop(codons):
+    # YOUR CODE HERE
+    pass
+
+def all_same_length(seqs):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert has_stop(["AUG", "GCU", "UGA"]) == True
+assert has_stop(["AUG", "GCU"]) == False
+assert all_same_length(["ATG", "GGC", "TTT"]) == True
+assert all_same_length(["ATG", "GG"]) == False
+assert all_same_length([]) == True
+```
+
+::: {.hint}
+`any(condition for x in items)`. For equal lengths: how many **distinct** lengths are there?
+:::
+
+::: {.solution}
+```python
+def has_stop(codons):
+    return any(c in ("UAA", "UAG", "UGA") for c in codons)
+
+def all_same_length(seqs):
+    return len({len(s) for s in seqs}) <= 1
+```
+
+"All the same" ⇔ "the set of values has at most one element" — a neat set trick worth remembering.
+:::
+
+::::
+
+
+
+
+:::: {#p08-05 .exercise level="medium" title="Build a lookup with zip"}
+
+`heaviest(breeds, weights)` takes two parallel lists and returns the breed with the maximum weight. Use built-ins only (no explicit loop).
+
+```{.python .starter}
+def heaviest(breeds, weights):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert heaviest(["Bunaji", "Holstein", "N'Dama"], [350, 680, 300]) == "Holstein"
+assert heaviest(["A"], [1]) == "A"
+```
+
+::: {.hint}
+`dict(zip(...))`, then `max(d, key=d.get)`.
+:::
+
+::: {.solution}
+```python
+def heaviest(breeds, weights):
+    lookup = dict(zip(breeds, weights))
+    return max(lookup, key=lookup.get)    # the key whose value is largest
+```
+
+`max(d, key=d.get)` loops over keys but compares them by their values. Alternative: `breeds[weights.index(max(weights))]`.
+:::
+
+::::
+
+
+
+## Problem set
+
+
+:::: {#s08-01 .exercise level="medium" title="Pipette volume parser"}
+
+*Source: Edabit-style (lab units)*
+
+`to_ul(text)` converts strings like `"250 uL"`, `"1.5 mL"`, `"2 L"`, `"500 nL"` (number, one space, unit; unit case-insensitive) to microlitres as a float. Raise `ValueError` with a helpful message for an unknown unit or a non-numeric amount, and also for negative amounts.
+
+```{.python .starter}
+def to_ul(text):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert to_ul("250 uL") == 250.0 and to_ul("1.5 mL") == 1500.0 and to_ul("2 l") == 2_000_000.0 and to_ul("500 NL") == 0.5
+for bad in ["5 gallons", "abc mL", "-3 mL", "5mL", ""]:
+    try:
+        to_ul(bad)
+        raise AssertionError(f"{bad!r} should raise ValueError")
+    except ValueError:
+        pass
+```
+
+::: {.hint}
+Split into exactly two parts; convert the number; look up the unit in a dict of factors.
+:::
+
+::: {.hint}
+`try: amount = float(s)` / `except ValueError: raise ValueError("my message")`.
+:::
+
+::: {.solution}
+```python
+def to_ul(text):
+    factors = {"nl": 0.001, "ul": 1.0, "ml": 1000.0, "l": 1_000_000.0}
+    parts = text.split()
+    if len(parts) != 2:
+        raise ValueError(f"expected '<amount> <unit>', got {text!r}")
+    amount_str, unit = parts
+    try:
+        amount = float(amount_str)
+    except ValueError:
+        raise ValueError(f"not a number: {amount_str!r}") from None
+    if amount < 0:
+        raise ValueError("volume cannot be negative")
+    if unit.lower() not in factors:
+        raise ValueError(f"unknown unit {unit!r}; use one of {sorted(factors)}")
+    return amount * factors[unit.lower()]
+```
+
+Validate **shape** first (two parts), then **content** (number, sign, unit). `from None` hides the original traceback so the user sees only your clear message.
+:::
+
+::::
+
+
+
+
+:::: {#s08-02 .exercise level="medium" title="A custom exception for bad codons"}
+
+*Source: Edabit-style (custom exceptions)*
+
+Define `class InvalidCodonError(ValueError)` that stores `.codon` and `.position` (0-based nucleotide index). Write `translate_strict(rna)` that translates a full-length RNA (length multiple of 3, stop codons as `*`) and raises `InvalidCodonError` at the first codon containing anything other than A/C/G/U. Raise a plain `ValueError` if the length isn't a multiple of 3.
+
+```{.python .starter}
+class InvalidCodonError(ValueError):
+    # YOUR CODE HERE
+    pass
+
+def translate_strict(rna):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert translate_strict("AUGUAA") == "M*"
+try:
+    translate_strict("AUGGCNUAA"); raise AssertionError("no error raised")
+except InvalidCodonError as e:
+    assert e.codon == "GCN" and e.position == 3, (e.codon, e.position)
+    assert isinstance(e, ValueError)               # it IS a ValueError, so old code catching ValueError still works
+try:
+    translate_strict("AUGG"); raise AssertionError("no error raised")
+except InvalidCodonError:
+    raise AssertionError("length problem should be a plain ValueError")
+except ValueError:
+    pass
+```
+
+::: {.hint}
+A class with `__init__(self, codon, position)` that saves both values and calls `super().__init__(message)`.
+:::
+
+::: {.hint}
+So `except ValueError` still catches it, while `except InvalidCodonError` can catch only this case.
+:::
+
+::: {.solution}
+```python
+class InvalidCodonError(ValueError):
+    def __init__(self, codon, position):
+        super().__init__(f"invalid codon {codon!r} at position {position}")
+        self.codon = codon
+        self.position = position
+
+def translate_strict(rna):
+    if len(rna) % 3 != 0:
+        raise ValueError(f"length {len(rna)} is not a multiple of 3")
+    aas = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+    b = "UCAG"
+    out = []
+    for i in range(0, len(rna), 3):
+        c = rna[i:i + 3]
+        if not all(x in b for x in c):
+            raise InvalidCodonError(c, i)
+        out.append(aas[16 * b.index(c[0]) + 4 * b.index(c[1]) + b.index(c[2])])
+    return "".join(out)
+```
+
+Custom exceptions carry **structured information** (`e.position`) instead of a string to parse. Biopython does this (`TranslationError`).
+:::
+
+::::
+
+
+
+
+:::: {#s08-03 .exercise level="hard" title="Natural chromosome sort"}
+
+*Source: Edabit-style (sorted with key)*
+
+`sort_chroms(names)` sorts chromosome names like a genome browser: `chr1, chr2, …, chr10, …, chr29, chrX, chrY, chrMT` (numbers numerically, then X, Y, then MT, then anything else alphabetically). The `chr` prefix may be missing or in any case (`Chr3`, `7`). Return the names unchanged, just reordered.
+
+```{.python .starter}
+def sort_chroms(names):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert sort_chroms(["chr10", "chr2", "chrX", "chr1", "chrMT", "chrY"]) == ["chr1", "chr2", "chr10", "chrX", "chrY", "chrMT"]
+assert sort_chroms(["X", "29", "3", "Chr12", "unplaced_2", "MT", "unplaced_1"]) == ["3", "Chr12", "29", "X", "MT", "unplaced_1", "unplaced_2"]
+```
+
+::: {.hint}
+`sorted(names, key=f)` where `f(name)` returns something that sorts correctly.
+:::
+
+::: {.hint}
+A tuple `(group, number, text)`: group 0 for numbers, 1 for X/Y/MT, 2 for the rest. Tuples compare element by element.
+:::
+
+::: {.solution}
+```python
+def sort_chroms(names):
+    special = {"X": 1, "Y": 2, "MT": 3, "M": 3}
+    def key(name):
+        core = name[3:] if name.lower().startswith("chr") else name
+        if core.isdigit():
+            return (0, int(core), "")             # group 0: numbered, sorted numerically
+        if core.upper() in special:
+            return (1, special[core.upper()], "")  # group 1: X, Y, MT
+        return (2, 0, core)                        # group 2: everything else, alphabetically
+    return sorted(names, key=key)
+```
+
+Plain `sorted` gives `chr1, chr10, chr2` (text order). A **tuple key** expresses multi-level ordering rules cleanly — the trick from module 5.
+:::
+
+::::
+
+
+
+
+:::: {#s08-04 .exercise level="hard" title="Re-implement max()"}
+
+*Source: Edabit-style (built-in internals)*
+
+Write `my_max(iterable, key=None, default=<nothing>)` behaving like the built-in `max` for a single iterable: optional `key` function; returns the **first** maximal element; on an empty iterable returns `default` if given, otherwise raises `ValueError`. It must work on any iterable (lists, strings, generators). Don't call `max`/`sorted`.
+
+```{.python .starter}
+_MISSING = object()          # a unique "no default given" marker (None could be a valid default!)
+
+def my_max(iterable, key=None, default=_MISSING):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert my_max([3, 9, 2]) == 9
+assert my_max(["ATG", "GGCCA", "TT", "AAAAA"], key=len) == "GGCCA"     # first of the longest
+assert my_max(x * x for x in range(-5, 3)) == 25                        # a generator
+assert my_max([], default=None) is None
+assert my_max("", default="empty") == "empty"
+try:
+    my_max([]); raise AssertionError("should raise")
+except ValueError:
+    pass
+```
+
+::: {.hint}
+Take the first element as the current best, then compare the rest.
+:::
+
+::: {.hint}
+`it = iter(iterable); first = next(it)` — `next` raises `StopIteration` when there's nothing.
+:::
+
+::: {.hint}
+Because `default=None` is a legitimate request (third test).
+:::
+
+::: {.solution}
+```python
+_MISSING = object()
+
+def my_max(iterable, key=None, default=_MISSING):
+    if key is None:
+        key = lambda x: x                    # identity: compare items themselves
+    it = iter(iterable)                      # works for lists, strings, generators...
+    try:
+        best = next(it)                      # first element (StopIteration if empty)
+    except StopIteration:
+        if default is _MISSING:
+            raise ValueError("my_max() arg is an empty sequence") from None
+        return default
+    best_k = key(best)
+    for x in it:                             # continue from the second element
+        k = key(x)
+        if k > best_k:                       # strictly greater -> first maximum wins
+            best, best_k = x, k
+    return best
+```
+
+A **sentinel object** distinguishes "argument not given" from "given as None" — the standard library uses exactly this pattern.
+:::
+
+::::
+
+
+
+
+:::: {#s08-05 .exercise level="hard" title="Binary search in a sorted marker map"}
+
+*Source: [Rosalind BINS](https://rosalind.info/problems/bins/)*
+
+`positions` is a **sorted** list of SNP positions. `find_all(positions, queries)` returns, for each query, its **1-based** index in `positions`, or `-1` if absent. Implement binary search yourself (O(log n) per query) — then compare your speed with Python's `bisect` module in the extra cell.
+
+```{.python .starter}
+def find_all(positions, queries):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert find_all([10, 20, 30, 40, 50], [40, 10, 35, 900, 50]) == [4, 1, -1, -1, 5]
+assert find_all([], [1]) == [-1]
+big = list(range(0, 3_000_000, 3))
+assert find_all(big, [0, 2_999_997, 1_500_000, 4]) == [1, 1_000_000, 500_001, -1]
+import bisect
+def find_bisect(positions, q):
+    i = bisect.bisect_left(positions, q)
+    return i + 1 if i < len(positions) and positions[i] == q else -1
+assert [find_bisect(big, q) for q in [0, 4, 2_999_997]] == find_all(big, [0, 4, 2_999_997])
+```
+
+::: {.hint}
+Look at the middle element: too small → search the right half; too big → the left half. Repeat until found or the range is empty.
+:::
+
+::: {.hint}
+Always move past `mid`: `lo = mid + 1` or `hi = mid - 1`, and loop while `lo <= hi`.
+:::
+
+::: {.solution}
+```python
+def find_all(positions, queries):
+    def search(q):
+        lo, hi = 0, len(positions) - 1
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            if positions[mid] == q:
+                return mid + 1            # 1-based
+            if positions[mid] < q:
+                lo = mid + 1              # answer can only be to the right
+            else:
+                hi = mid - 1              # ... or to the left
+        return -1
+    return [search(q) for q in queries]
+```
+
+`list.index` is O(n); binary search is O(log n): 1 million positions → ~20 comparisons. Genome browsers and BAM indices rely on this.
+:::
+
+::::
+
+
+
+
+:::: {#s08-06 .exercise level="hard" title="Reverse Polish calculator"}
+
+*Source: Game (calculator puzzle)*
+
+Evaluate a space-separated **Reverse Polish** expression: numbers are pushed on a stack; an operator `+ - * /` pops two numbers and pushes the result. `"3 4 + 2 *"` → `14.0`. Return a float. Raise `ValueError` for: an unknown token, too few operands for an operator, or leftover numbers at the end. Let `ZeroDivisionError` pass through unchanged.
+
+```{.python .starter}
+def rpn(expr):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert rpn("3 4 + 2 *") == 14.0
+assert rpn("5 1 2 + 4 * + 3 -") == 14.0
+assert rpn("2.5") == 2.5 and rpn("10 4 /") == 2.5 and rpn("-3 2 *") == -6.0
+for bad in ["1 +", "1 2", "1 2 ^", "", "a b +"]:
+    try:
+        rpn(bad); raise AssertionError(f"{bad!r} should raise ValueError")
+    except ValueError:
+        pass
+try:
+    rpn("1 0 /"); raise AssertionError("should raise ZeroDivisionError")
+except ZeroDivisionError:
+    pass
+```
+
+::: {.hint}
+Use a list as a stack: `append` to push, `pop` to take the top.
+:::
+
+::: {.hint}
+For `10 4 /` the top of the stack is 4 — pop **b** first, then **a**, compute `a / b`.
+:::
+
+::: {.hint}
+Only the `float()` conversion error. Don't wrap the division in try/except — the task wants ZeroDivisionError to escape.
+:::
+
+::: {.solution}
+```python
+def rpn(expr):
+    ops = {"+": lambda a, b: a + b, "-": lambda a, b: a - b,
+           "*": lambda a, b: a * b, "/": lambda a, b: a / b}
+    stack = []
+    for tok in expr.split():
+        if tok in ops:
+            if len(stack) < 2:
+                raise ValueError(f"operator {tok!r} needs two operands")
+            b = stack.pop()                 # careful: the TOP is the second operand
+            a = stack.pop()
+            stack.append(ops[tok](a, b))    # ZeroDivisionError propagates by itself
+        else:
+            try:
+                stack.append(float(tok))
+            except ValueError:
+                raise ValueError(f"unknown token {tok!r}") from None
+    if len(stack) != 1:
+        raise ValueError(f"malformed expression, stack = {stack}")
+    return stack[0]
+```
+
+Knowing **which errors not to catch** is as important as catching. A dict of lambdas replaces an if/elif chain.
+:::
+
+::::
+
+
+
+
+:::: {#s08-07 .exercise level="hard" title="Sliding-window GC with a generator"}
+
+*Source: Edabit-style (generators + built-ins)*
+
+1. `windows(seq, size, step)` is a **generator** (uses `yield`) producing `(start, window)` with 0-based starts, only full windows. It raises `ValueError` if `size` or `step` is < 1 **at call time of the first `next()`**.
+2. `richest_window(seq, size, step)` returns `(start, gc_percent_rounded_2)` of the GC-richest window (first one on ties), using `max` with a `key` on the generator.
+
+```{.python .starter}
+def windows(seq, size, step):
+    # YOUR CODE HERE
+    pass
+
+def richest_window(seq, size, step):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert list(windows("AACCGGTT", 4, 2)) == [(0, "AACC"), (2, "CCGG"), (4, "GGTT")]
+assert list(windows("AAA", 5, 1)) == []
+assert richest_window("AACCGGTT", 4, 2) == (2, 100.0)
+assert richest_window("ATATGCGCATAT", 4, 1) == (4, 100.0)
+assert richest_window("ATGCAT", 3, 3) == (0, 33.33)
+try:
+    next(windows("ACGT", 0, 1)); raise AssertionError("should raise")
+except ValueError:
+    pass
+```
+
+::: {.hint}
+A function containing `yield` becomes a generator: its body runs lazily as you iterate.
+:::
+
+::: {.hint}
+Generator bodies don't start until the first `next()` — including the validation line.
+:::
+
+::: {.hint}
+`max(gen, key=lambda pair: gc(pair[1]))` compares windows by GC but returns the whole pair.
+:::
+
+::: {.solution}
+```python
+def windows(seq, size, step):
+    if size < 1 or step < 1:
+        raise ValueError("size and step must be >= 1")
+    for start in range(0, len(seq) - size + 1, step):
+        yield start, seq[start:start + size]       # produced one at a time, on demand
+
+def richest_window(seq, size, step):
+    gc = lambda w: (w.count("G") + w.count("C")) / len(w) * 100
+    start, w = max(windows(seq, size, step), key=lambda sw: gc(sw[1]))
+    return start, round(gc(w), 2)
+```
+
+Generators process huge genomes window by window without storing all windows in memory. `max` already keeps the **first** maximum, satisfying the tie rule.
+:::
+
+::::
+
+
+
+
+:::: {#s08-08 .exercise level="extreme" title="Fault-tolerant batch processing"}
+
+*Source: Edabit-style (error reports)*
+
+A sample sheet arrives as a list of dicts with keys `id`, `conc` (ng/µL, may be a string) and `vol` (µL). For each sample compute `yield_ng = conc * vol`. `process(samples)` returns `(results, errors)`:
+- `results`: `{id: yield rounded to 1}` for good samples
+- `errors`: `{exception class name: [ids]}` for bad ones — a missing key → `KeyError`, unconvertible text → `ValueError`, negative value → your own `NegativeValueError(ValueError)`.
+
+Catch **only** those exceptions: any other bug (e.g. a `TypeError` from a list instead of a number) must propagate.
+
+```{.python .starter}
+class NegativeValueError(ValueError):
+    pass
+
+def process(samples):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+sheet = [{"id": "S1", "conc": "12.5", "vol": 20}, {"id": "S2", "conc": "n/a", "vol": 20},
+         {"id": "S3", "vol": 10}, {"id": "S4", "conc": 8, "vol": -5}, {"id": "S5", "conc": 3.333, "vol": 3}]
+res, err = process(sheet)
+assert res == {"S1": 250.0, "S5": 10.0}
+assert err == {"ValueError": ["S2"], "KeyError": ["S3"], "NegativeValueError": ["S4"]}
+try:
+    process([{"id": "S9", "conc": [1, 2], "vol": 1}]); raise AssertionError("TypeError must propagate")
+except TypeError:
+    pass
+```
+
+::: {.hint}
+One `try` per sample around the risky lines; `except (KeyError, ValueError) as e`; put the success path in `else:`.
+:::
+
+::: {.hint}
+`type(e).__name__` → `"KeyError"`, `"NegativeValueError"`, …
+:::
+
+::: {.hint}
+Because you didn't list it. `float([1, 2])` raises TypeError — a real bug in the data pipeline, which should stop the program, not be silently logged.
+:::
+
+::: {.solution}
+```python
+class NegativeValueError(ValueError):
+    pass
+
+def process(samples):
+    results, errors = {}, {}
+    for s in samples:
+        try:
+            conc, vol = float(s["conc"]), float(s["vol"])
+            if conc < 0 or vol < 0:
+                raise NegativeValueError(f"{s['id']}: negative value")
+        except (KeyError, ValueError) as e:        # NegativeValueError is a ValueError -> caught too
+            errors.setdefault(type(e).__name__, []).append(s.get("id"))
+        else:                                       # runs only when no exception happened
+            results[s["id"]] = round(conc * vol, 1)
+    return results, errors
+```
+
+`try/except/else` keeps the "good path" separate from error handling. Catching a **tuple of specific exceptions** (and subclasses automatically) is professional; a bare `except:` would have hidden the TypeError.
+:::
+
+::::
+
+
+
+## Projects
+
+
+:::: {#j08-1 .exercise level="project" title="Beginner project: a forgiving record reader"}
+
+`read_record(line)` turns `"BT001;Angus;230.5"` into a dictionary with `id`, `breed` and `kg` (float). It raises `ValueError` with a helpful message when there are not three fields, when the ID is empty, or when the weight is not a number between 1 and 1500.
+
+`read_all(lines)` returns `(records, problems)`: `problems` is a list of `(line number, message)`, counting from 1.
+
+```{.python .starter}
+# Beginner project: a forgiving record reader
+def read_record(line):
+    pass
+
+def read_all(lines):
+    pass
+```
+
+```{.python .tests}
+assert read_record("BT001;Angus;230.5") == {"id": "BT001", "breed": "Angus", "kg": 230.5}
+assert raises(ValueError, read_record, "BT001;Angus")
+assert raises(ValueError, read_record, ";Angus;200")
+assert raises(ValueError, read_record, "BT001;Angus;heavy")
+assert raises(ValueError, read_record, "BT001;Angus;-9")
+_ok, _bad = read_all(["BT001;Angus;230.5", "oops", "BT002;Boran;199"])
+assert [r["id"] for r in _ok] == ["BT001", "BT002"]
+assert len(_bad) == 1 and _bad[0][0] == 2
+```
+
+::: {.hint}
+`float("heavy")` already raises `ValueError`, so you do not need to catch it in `read_record`.
+:::
+
+::: {.hint}
+In `read_all`: `except ValueError as err:` and then `str(err)` is the message.
+:::
+
+::: {.solution}
+```python
+def read_record(line):
+    fields = [f.strip() for f in line.split(";")]
+    if len(fields) != 3:
+        raise ValueError(f"expected 3 fields, found {len(fields)}")
+    animal, breed, kg = fields
+    if not animal:
+        raise ValueError("the ID is empty")
+    kg = float(kg)
+    if not 1 <= kg <= 1500:
+        raise ValueError(f"impossible weight: {kg}")
+    return {"id": animal, "breed": breed, "kg": kg}
+
+def read_all(lines):
+    records, problems = [], []
+    for number, line in enumerate(lines, start=1):
+        try:
+            records.append(read_record(line))
+        except ValueError as err:
+            problems.append((number, str(err)))
+    return records, problems
+```
+
+The low-level function is **strict**; the high-level one decides what to do about failures. A person can now open the file and repair line 2, because the report says where and why.
+:::
+
+::::
+
+
+
+:::: {#j08-2 .exercise level="project" title="Intermediate project: test a broken library"}
+
+A colleague wrote four functions, each with one bug (see "Given"). You cannot change them. Write `run_tests()`, which returns the **sorted list of names of the functions that fail**. For each function you need at least one input that shows its bug. The checker also runs your tests against a **correct** version, where the list must be empty.
+
+What the functions should do: `gc(dna)`: G + C fraction, 0 for `""`. `revcomp(dna)`: reverse complement. `maf(p)`: the smaller of p and 1 − p. `median(x)`: the middle value, or the mean of the two middle ones; `x` may be unsorted and must not be changed.
+
+```{.python .setup}
+def gc(dna): return (dna.count("G") + dna.count("C")) / len(dna)
+def revcomp(dna): return "".join({"A": "T", "T": "A", "G": "C", "C": "G"}[b] for b in dna)
+def maf(p): return p if p < 0.5 else p - 0.5
+def median(x):
+    x.sort(); n = len(x)
+    return x[n // 2] if n % 2 else (x[n // 2 - 1] + x[n // 2]) / 2
+```
+
+```{.python .starter}
+def run_tests():
+    failed = []
+    # try every function; an exception counts as a failure too
+    return sorted(failed)
+```
+
+```{.python .tests}
+assert run_tests() == ["gc", "maf", "median", "revcomp"]
+def gc(dna): return (dna.count("G") + dna.count("C")) / len(dna) if dna else 0
+def revcomp(dna): return "".join({"A": "T", "T": "A", "G": "C", "C": "G"}[b] for b in reversed(dna))
+def maf(p): return min(p, 1 - p)
+def median(x):
+    x = sorted(x); n = len(x)
+    return x[n // 2] if n % 2 else (x[n // 2 - 1] + x[n // 2]) / 2
+assert run_tests() == [], "With the repaired functions nothing fails"
+```
+
+::: {.hint}
+Ask what each author forgot: the empty text? the reversing? values above 0.5? "do not change the input"?
+:::
+
+::: {.hint}
+For decimals compare with a tolerance, for example `abs(maf(0.7) - 0.3) < 1e-9`.
+:::
+
+::: {.hint}
+`median` gives right answers. Its bug is what it does to **your list**.
+:::
+
+::: {.solution}
+```python
+def run_tests():
+    def empty_gc():
+        return gc("") == 0 and gc("GC") == 1
+    def reverse():
+        return revcomp("AAC") == "GTT"
+    def above_half():
+        return abs(maf(0.7) - 0.3) < 1e-9 and abs(maf(0.2) - 0.2) < 1e-9
+    def input_safe():
+        values = [3, 1, 2]
+        return median(values) == 2 and values == [3, 1, 2]
+
+    failed = []
+    for name, test in [("gc", empty_gc), ("revcomp", reverse), ("maf", above_half), ("median", input_safe)]:
+        try:
+            ok = test()
+        except Exception:
+            ok = False
+        if not ok:
+            failed.append(name)
+    return sorted(failed)
+```
+
+Good tests look where bugs hide: empty input, borders, both sides of a rule, and side effects. A test such as `revcomp("AT") == "AT"` would pass for the broken version, so choose examples that can **tell right from wrong**. The tool `pytest` collects and runs such tests for you.
+:::
+
+::::
+
+
+
+:::: {#j08-3 .exercise level="project" title="Advanced project: a calculator that explains its errors"}
+
+Write `evaluate(text)` for formulas such as `"2 * (3 + 4) - 1"`, with `+ - * /`, brackets, decimals, and a minus sign in front (`-3`, `2 * -4`). Do not use `eval`. Raise your own exception `FormulaError` (a child of `ValueError`) for anything invalid, including division by zero.
+
+```{.python .starter}
+# Advanced project: a calculator that explains its errors
+class FormulaError(ValueError):
+    pass
+
+def evaluate(text):
+    pass
+```
+
+```{.python .tests}
+assert evaluate("2 * (3 + 4) - 1") == 13
+assert evaluate("2+3*4") == 14
+assert evaluate("8/4/2") == 1
+assert evaluate("2 * -4") == -8
+assert evaluate("-(1.5 + 0.5)") == -2
+assert raises(FormulaError, evaluate, "2 +")
+assert raises(FormulaError, evaluate, "(1 + 2")
+assert raises(FormulaError, evaluate, "1 / 0")
+assert raises(FormulaError, evaluate, "2 $ 3")
+assert raises(FormulaError, evaluate, "1 2")
+assert raises(FormulaError, evaluate, "")
+assert "eval(" not in source.replace("evaluate(", ""), "Without eval()"
+```
+
+::: {.hint}
+First cut the text into **tokens** (numbers and signs). `re.findall(r"\d+\.?\d*|\S", text)` does it.
+:::
+
+::: {.hint}
+Use three functions that call each other. `total` handles `+ -` and calls `product`; `product` handles `* /` and calls `value`; `value` handles numbers, a minus sign and brackets, and calls `total` inside the brackets.
+:::
+
+::: {.hint}
+At the end no token may be left over.
+:::
+
+::: {.solution}
+```python
+import re
+
+class FormulaError(ValueError):
+    pass
+
+def evaluate(text):
+    tokens = re.findall(r"\d+\.?\d*|\S", text)
+
+    def value():
+        if not tokens:
+            raise FormulaError("the formula ends too early")
+        t = tokens.pop(0)
+        if t == "-":
+            return -value()
+        if t == "(":
+            inside = total()
+            if not tokens or tokens.pop(0) != ")":
+                raise FormulaError("a closing bracket is missing")
+            return inside
+        if not t[0].isdigit():
+            raise FormulaError(f"did not expect {t!r}")
+        return float(t)
+
+    def product():
+        result = value()
+        while tokens and tokens[0] in "*/":
+            sign, right = tokens.pop(0), value()
+            if sign == "*":
+                result *= right
+            elif right == 0:
+                raise FormulaError("division by zero")
+            else:
+                result /= right
+        return result
+
+    def total():
+        result = product()
+        while tokens and tokens[0] in "+-":
+            result += product() if tokens.pop(0) == "+" else -product()
+        return result
+
+    answer = total()
+    if tokens:
+        raise FormulaError(f"did not expect {tokens[0]!r}")
+    return answer
+```
+
+This is a **recursive descent parser**, the technique used to read programming languages. The rule "multiplication before addition" is not written anywhere as a rule: it follows from which function calls which. Your own exception class lets users catch formula problems without hiding other bugs.
+:::
+
+::::
+

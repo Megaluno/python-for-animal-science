@@ -1,0 +1,6 @@
+# My progress {.unnumbered}
+
+::: {#my-progress}
+:::
+
+Your progress is stored only in this browser. If you clear the browser data, it is gone, so download it from time to time.

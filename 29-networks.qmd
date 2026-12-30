@@ -1,0 +1,719 @@
+# Networks {#sec-networks}
+
+::: {.lead}
+Farms sell animals to farms, genes switch genes on, cows groom their friends. In a network the connections matter as much as the things connected.
+:::
+
+**In this module you will** describe networks with matrices and with NetworkX, find the most important nodes, discover communities, simulate an epidemic, and build a gene co-expression network.
+
+## Nodes and edges
+
+A **graph** has **nodes** (farms) and **edges** (sales). An edge can have a direction (from seller to buyer) and a **weight** (number of animals).
+
+
+```{.python .run}
+import numpy as np, pandas as pd, networkx as nx, matplotlib.pyplot as plt
+trade = pd.read_csv("data/trade.csv")
+G = nx.from_pandas_edgelist(trade, "seller", "buyer", edge_attr="animals", create_using=nx.DiGraph)
+print(G.number_of_nodes(), "farms,", G.number_of_edges(), "trade links")
+farms = pd.read_csv("data/farms.csv").set_index("farm")
+where = {f: (farms.loc[f, "lon"], farms.loc[f, "lat"]) for f in G}
+size = [20 + 40 * G.in_degree(f) for f in G]
+fig, ax = plt.subplots(figsize=(7, 5))
+nx.draw_networkx(G, where, node_size=size, node_color="#0b5d8c", edge_color="#9fb3bf", arrowsize=7, with_labels=False, ax=ax)
+ax.set_title("Cattle trade; dot size = number of suppliers"); plt.show()
+```
+
+
+The **adjacency matrix** A has $A_{ij} = 1$ if there is an edge from i to j. And here linear algebra returns: $(\mathbf A^k)_{ij}$ is the **number of ways to walk from i to j in exactly k steps**.
+
+
+```{.python .run}
+A = np.array([[0, 1, 1, 0], [0, 0, 0, 1], [0, 0, 0, 1], [0, 0, 0, 0]])
+print(np.linalg.matrix_power(A, 2))       # from node 0 to node 3 in two steps: 2 ways
+```
+
+
+
+:::: {#q29-01 .exercise level="easy" title="Trade summary"}
+
+`degrees(edges)` gets a list of `(seller, buyer, animals)` and returns a dictionary farm → `(number of buyers, number of suppliers, net animals received)`, for every farm that appears.
+
+```{.python .starter}
+# Trade summary
+def degrees(edges):
+    pass
+```
+
+```{.python .tests}
+assert degrees([("A", "B", 5), ("A", "C", 2), ("B", "C", 1)]) == {"A": (2, 0, -7), "B": (1, 1, 4), "C": (0, 2, 3)}
+assert degrees([]) == {}
+```
+
+::: {.hint}
+Keep a list of three numbers for each farm while counting, and turn it into a tuple at the end.
+:::
+
+::: {.solution}
+```python
+def degrees(edges):
+    table = {}
+    for seller, buyer, n in edges:
+        s = table.setdefault(seller, [0, 0, 0])
+        b = table.setdefault(buyer, [0, 0, 0])
+        s[0] += 1
+        s[2] -= n
+        b[1] += 1
+        b[2] += n
+    return {farm: tuple(v) for farm, v in table.items()}
+```
+
+The number of links is called the **degree**: out-degree for buyers and in-degree for suppliers. A farm with many suppliers is at high *risk*, and a farm with many buyers is highly *dangerous*. Markets are both.
+:::
+
+::::
+
+
+## Who is important?
+
+| Measure | Question | In an epidemic |
+|---|---|---|
+| **Degree** | how many partners? | how many direct contacts? |
+| **Closeness** | how near to everybody? | how quickly could it reach all? |
+| **Betweenness** | how many shortest ways lead through me? | which farm is the bridge? |
+| **Eigenvector / PageRank** | are my partners important, too? | is my supplier a hub? |
+
+
+```{.python .run}
+table = pd.DataFrame({"in": dict(G.in_degree()), "out": dict(G.out_degree()),
+                      "between": nx.betweenness_centrality(G), "pagerank": nx.pagerank(G)})
+print(table.sort_values("pagerank", ascending=False).head(4).round(3))
+```
+
+
+One farm stands out: F07 buys from many others. It is a market, planted in the simulation. Look at the farm in second place: it has only **one** supplier, but that supplier is the market. Counting links would miss it; PageRank does not.
+
+
+:::: {#q29-02 .exercise level="medium" title="PageRank by hand"}
+
+Importance flows along the links. From a matrix `A` (A[i, j] = 1: link from i to j), let each node share its score equally among its targets; a node without targets shares with **everyone**. With damping d: $r_j \leftarrow \frac{1-d}{n} + d\sum_i r_i P_{ij}$. Start with 1/n and repeat until the largest change is below 1e-12. Return r.
+
+```{.python .setup}
+import numpy as np, networkx as nx
+```
+
+```{.python .starter}
+# PageRank by hand
+def pagerank(A, d=0.85):
+    pass
+```
+
+```{.python .tests}
+_A = np.array([[0, 1, 1, 0], [0, 0, 1, 0], [1, 0, 0, 0], [0, 0, 1, 0.0]])
+_r = pagerank(_A); _n = nx.pagerank(nx.from_numpy_array(_A, create_using=nx.DiGraph), tol=1e-12)
+assert np.allclose(_r, [_n[i] for i in range(4)], atol=1e-8)
+_e = np.zeros((3, 3)); _e[0, 1] = 1
+assert np.isclose(pagerank(_e).sum(), 1), "Dead ends lose no score"
+assert "nx." not in source
+```
+
+::: {.hint}
+Build P row by row: `A / out` for rows with links, `1/n` for the others.
+:::
+
+::: {.solution}
+```python
+def pagerank(A, d=0.85):
+    n = len(A)
+    out = A.sum(axis=1, keepdims=True)
+    P = np.where(out > 0, A / np.where(out > 0, out, 1), 1 / n)
+    r = np.full(n, 1 / n)
+    while True:
+        new = (1 - d) / n + d * r @ P
+        if np.abs(new - r).max() < 1e-12:
+            return new
+        r = new
+```
+
+This is the power method of module 18: r is an eigenvector of the transition matrix. The damping stands for a surfer who sometimes jumps to a random page. Without it the score could be trapped in a corner of the network.
+:::
+
+::::
+
+
+## Shortest paths
+
+Without weights, breadth-first search finds them (module 12). With weights, for example km of road, use **Dijkstra**: always continue from the closest node not yet finished.
+
+
+:::: {#q29-03 .exercise level="hard" title="Dijkstra"}
+
+`dijkstra(graph, start)` gets a dictionary node → {neighbour: distance ≥ 0} and returns `(dist, previous)`: the shortest distance to every reachable node, and the node before it on the way (start → `None`). `path(previous, target)` returns the list of nodes from start to target, or `[]` if it cannot be reached.
+
+```{.python .setup}
+import heapq
+```
+
+```{.python .starter}
+# Dijkstra
+def dijkstra(graph, start):
+    pass
+
+def path(previous, target):
+    pass
+```
+
+```{.python .tests}
+_g = {"A": {"B": 4, "C": 1}, "B": {"D": 1}, "C": {"B": 2, "D": 5}, "D": {}, "E": {"A": 1}}
+_d, _p = dijkstra(_g, "A")
+assert _d == {"A": 0, "C": 1, "B": 3, "D": 4}
+assert path(_p, "D") == ["A", "C", "B", "D"]
+assert path(_p, "A") == ["A"] and path(_p, "E") == []
+```
+
+::: {.hint}
+Keep a heap of `(distance, node)`. `heapq.heappop` gives the smallest. If the popped distance is larger than the best known one, skip it.
+:::
+
+::: {.solution}
+```python
+def dijkstra(graph, start):
+    dist, previous, heap = {start: 0}, {start: None}, [(0, start)]
+    while heap:
+        d, node = heapq.heappop(heap)
+        if d > dist[node]:
+            continue
+        for neighbour, length in graph.get(node, {}).items():
+            new = d + length
+            if new < dist.get(neighbour, float("inf")):
+                dist[neighbour], previous[neighbour] = new, node
+                heapq.heappush(heap, (new, neighbour))
+    return dist, previous
+
+def path(previous, target):
+    if target not in previous:
+        return []
+    way = []
+    while target is not None:
+        way.append(target)
+        target = previous[target]
+    return way[::-1]
+```
+
+The direct road A–B costs 4, but the detour over C only 3. The method is greedy *and* correct, because with non-negative distances the closest unfinished node can never be reached more cheaply later. Your car navigation uses a relative of this algorithm.
+:::
+
+::::
+
+
+## Communities
+
+A **community** is a group with many links inside and few to the outside: friends, herds, gene families. **Modularity** Q compares the links inside groups with the number expected if links were random:
+
+$$Q = \frac{1}{2m}\sum_{ij}\left(A_{ij} - \frac{k_i k_j}{2m}\right)[\text{same group}]$$
+
+
+```{.python .run}
+cows = nx.planted_partition_graph(3, 12, 0.6, 0.04, seed=5)       # three groups of friends
+groups = nx.community.greedy_modularity_communities(cows)
+print([sorted(g) for g in groups])
+print("modularity:", round(nx.community.modularity(cows, groups), 2))
+```
+
+
+
+:::: {#q29-04 .exercise level="medium" title="Modularity"}
+
+`modularity(A, labels)` for an undirected network (symmetric A without self-links) returns Q.
+
+```{.python .setup}
+import numpy as np, networkx as nx
+```
+
+```{.python .starter}
+# Modularity
+def modularity(A, labels):
+    pass
+```
+
+```{.python .tests}
+_g = nx.karate_club_graph(); _A = nx.to_numpy_array(_g, weight=None); _l = [_g.nodes[i]["club"] for i in _g]
+_c = [{i for i in _g if _l[i] == v} for v in sorted(set(_l))]
+assert np.isclose(modularity(_A, _l), nx.community.modularity(_g, _c, weight=None))
+assert np.isclose(modularity(_A, [1] * 34), 0), "One big group is no discovery"
+```
+
+::: {.hint}
+`k = A.sum(axis=1)`, `2m = k.sum()`, expected = `np.outer(k, k) / 2m`. A True/False table for "same group": `labels[:, None] == labels[None, :]`.
+:::
+
+::: {.solution}
+```python
+def modularity(A, labels):
+    labels = np.array(labels)
+    k = A.sum(axis=1)
+    two_m = k.sum()
+    same = labels[:, None] == labels[None, :]
+    return ((A - np.outer(k, k) / two_m) * same).sum() / two_m
+```
+
+Simply counting inside links would favour one huge group. Subtracting what chance would give makes the measure fair. Values above about 0.3 usually mean real structure, but even random networks can reach 0.2, so compare with shuffled ones.
+:::
+
+::::
+
+
+## Epidemics on a network
+
+In the **SIR model** each farm is **S**usceptible, **I**nfected or **R**ecovered. Each day an infected farm passes the disease along each outgoing link with probability β and recovers with probability γ.
+
+
+:::: {#q29-05 .exercise level="hard" title="Simulate SIR"}
+
+`sir(neighbours, start, beta, gamma, rng)`: `neighbours` is a list of lists (targets of each node). In each step, for every infected node **in ascending order** and each of its targets in order: if the target is susceptible at the start of the step and `rng.random() < beta`, it becomes infected in the next step. Draw a number only for targets that are susceptible at the start of the step. Then each node infected at the start of the step recovers if `rng.random() < gamma`. Return the total number of nodes that were ever infected.
+
+```{.python .setup}
+import random
+```
+
+```{.python .starter}
+# Simulate SIR
+def sir(neighbours, start, beta, gamma, rng):
+    pass
+```
+
+```{.python .tests}
+_line = [[1], [2], [3], []]
+assert sir(_line, 0, 1, 1, random.Random(1)) == 4
+assert sir(_line, 2, 1, 1, random.Random(1)) == 2
+assert sir(_line, 0, 0, 1, random.Random(1)) == 1
+_star = [[*range(1, 101)]] + [[] for _ in range(100)]
+_m = sum(sir(_star, 0, .3, 1, random.Random(s)) for s in range(300)) / 300
+assert abs(_m - 31) < 1.5
+```
+
+::: {.hint}
+Use three sets, or a list of states. Collect the new infections separately and add them only at the end of the step.
+:::
+
+::: {.solution}
+```python
+def sir(neighbours, start, beta, gamma, rng):
+    state = ["S"] * len(neighbours)
+    state[start] = "I"
+    infected, total = [start], 1
+    while infected:
+        new = set()
+        for i in infected:
+            for j in neighbours[i]:
+                if state[j] == "S" and rng.random() < beta:
+                    new.add(j)
+        still = []
+        for i in infected:
+            if rng.random() < gamma:
+                state[i] = "R"
+            else:
+                still.append(i)
+        for j in new:
+            state[j] = "I"
+        total += len(new)
+        infected = sorted(still + list(new))
+    return total
+```
+
+Letting a farm infected this morning pass on the disease the same afternoon would speed the epidemic up by accident. "Compute everything from the old state, then update" is a rule for every simulation. The average number of farms infected by the *first* one is the famous **R₀**; above 1 an outbreak can grow.
+:::
+
+::::
+
+
+## Gene networks
+
+Genes that rise and fall together over many samples probably work together. Compute all correlations of the expression values, connect pairs above a limit, and look for communities: a **co-expression network**.
+
+::: {.callout-warning title="A link is not a cause"}
+Correlated genes may both be driven by a third one, or by age, sex or the laboratory day. Correct for such factors first. A **partial correlation**, the correlation that is left after holding all other genes constant, removes many indirect links. It can be read from the inverse of the correlation matrix.
+:::
+
+## Field study in social behaviour
+
+**Observation assumptions.** An undirected edge means two animals were seen together during a common observation window. Longer watches create more opportunities for links. Equalise effort before interpreting degree as sociability.
+
+
+:::: {#field29 .exercise level="hard" title="Unique companions"}
+
+Return distinct neighbours of animal a as a set. Pairs are undirected. Exclude self contacts and duplicates.
+
+```{.python .starter}
+def companions(edges,a):
+    # Select incident pairs, flatten them and remove the focal ID.
+    pass
+```
+
+```{.python .tests}
+assert companions([("A","B"),("B","A"),("A","A"),("C","A")],"A") == {"B","C"}
+assert companions([],"Z") == set()
+```
+
+::: {.hint}
+Select incident pairs, flatten them and remove the focal ID.
+:::
+
+::: {.solution}
+```python
+def companions(edges,a):
+    return {x for pair in edges if a in pair for x in pair if x != a}
+```
+
+Repeated encounters measure intensity. Distinct partners measure reach. These answer different behavioural questions.
+:::
+
+::::
+
+
+## The maths behind it: friends have more friends
+
+Take a random *link* and look at the farm at its end. Farms with many links are reached more often, so its average degree is $\langle k^2\rangle/\langle k\rangle$, which is larger than the mean degree $\langle k\rangle$. This **friendship paradox** has a practical use: if you have few vaccine doses and no map of the network, ask random farms to name a trading partner, and vaccinate the *partner*. In networks with a few large hubs this is far better than vaccinating at random.
+
+## Practice
+
+
+:::: {#q29-06 .exercise level="easy" title="The friendship paradox"}
+
+For an undirected adjacency matrix return `(mean degree, mean degree of a farm reached by a random link)`, rounded to 3.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# The friendship paradox
+def paradox(A):
+    pass
+```
+
+```{.python .tests}
+_s = np.zeros((5, 5)); _s[0, 1:] = _s[1:, 0] = 1
+assert paradox(_s) == (1.6, 2.5)
+assert paradox(1 - np.eye(4)) == (3.0, 3.0)
+```
+
+::: {.hint}
+⟨k²⟩/⟨k⟩ = Σk² ÷ Σk.
+:::
+
+::: {.solution}
+```python
+def paradox(A):
+    k = A.sum(axis=1)
+    return round(float(k.mean()), 3), round(float((k ** 2).sum() / k.sum()), 3)
+```
+
+In a star, most farms have one link, but half of all link ends are at the centre. If all farms have the same degree, the paradox disappears.
+:::
+
+::::
+
+
+
+:::: {#q29-07 .exercise level="medium" title="Clustering: are my friends friends?"}
+
+The **clustering coefficient** of a node is the share of pairs of its neighbours that are linked to each other (0 if it has fewer than two). Return the array for all nodes of an undirected matrix A. Use the fact that $(\mathbf A^3)_{ii}$ counts each triangle at i twice.
+
+```{.python .setup}
+import numpy as np, networkx as nx
+```
+
+```{.python .starter}
+# Clustering: are my friends friends?
+def clustering(A):
+    pass
+```
+
+```{.python .tests}
+_g = nx.karate_club_graph(); _A = nx.to_numpy_array(_g, weight=None); _c = nx.clustering(_g)
+assert np.allclose(clustering(_A), [_c[i] for i in range(34)])
+assert clustering(np.zeros((3, 3))).tolist() == [0, 0, 0]
+```
+
+::: {.hint}
+Pairs of neighbours × 2 = k(k − 1). The diagonal of A³ without the whole product: `(A @ A * A).sum(axis=1)`.
+:::
+
+::: {.solution}
+```python
+def clustering(A):
+    k = A.sum(axis=1)
+    twice_triangles = (A @ A * A).sum(axis=1)
+    pairs = k * (k - 1)
+    return np.divide(twice_triangles, pairs, out=np.zeros(len(A)), where=pairs > 0)
+```
+
+Three steps that lead back home are a triangle, walked in one of two directions. Social networks have high clustering; random networks of the same size have almost none.
+:::
+
+::::
+
+
+## Projects
+
+
+:::: {#j29-1 .exercise level="project" title="Beginner project: trace an animal"}
+
+After a positive test, vets trace trade backwards (**where from?**) and forwards (**where to?**). Sales are `(day, seller, buyer)`. A path is valid only if the days **do not decrease** along the way.
+
+- `trace_forward(sales, farm, day)`: all farms that could have received the infection if `farm` is infected from `day` on; dictionary farm → earliest possible day of infection (without the farm itself).
+- `trace_back(sales, farm, day)`: the sorted list of farms from which the infection could have come to `farm` by `day`.
+
+```{.python .starter}
+# Beginner project: trace an animal
+def trace_forward(sales, farm, day):
+    pass
+
+def trace_back(sales, farm, day):
+    pass
+```
+
+```{.python .tests}
+_s = [(1, "A", "B"), (5, "B", "C"), (3, "C", "D"), (6, "C", "E"), (2, "X", "A"), (9, "D", "B")]
+assert trace_forward(_s, "A", 0) == {"B": 1, "C": 5, "E": 6}
+assert trace_forward(_s, "A", 2) == {}
+assert trace_forward(_s, "C", 0) == {"D": 3, "E": 6, "B": 9}
+assert trace_back(_s, "E", 6) == ["A", "B", "C"]
+assert trace_back(_s, "E", 5) == []
+assert trace_forward([(4, "B", "C"), (4, "A", "B")], "A", 0) == {"B": 4, "C": 4}, "Two sales on one day"
+```
+
+::: {.hint}
+Forward: sort the sales by day and go through them; if the seller is already infected on that day, the buyer becomes infected. Sales on the same day may depend on each other, so repeat until nothing changes.
+:::
+
+::: {.hint}
+Back: for every other farm, ask whether a forward trace from day −∞ reaches `farm` by `day`. Simple, and fast enough here.
+:::
+
+::: {.solution}
+```python
+def trace_forward(sales, farm, day):
+    infected, changed = {farm: day}, True
+    while changed:
+        changed = False
+        for d, seller, buyer in sorted(sales):
+            if seller in infected and infected[seller] <= d < infected.get(buyer, float("inf")):
+                infected[buyer] = d
+                changed = True
+    del infected[farm]
+    return infected
+
+def trace_back(sales, farm, day):
+    farms = {f for _, s, b in sales for f in (s, b)} - {farm}
+    return sorted(f for f in farms
+                  if trace_forward(sales, f, float("-inf")).get(farm, float("inf")) <= day)
+```
+
+C sold to D on day 3, *before* C could be infected on day 5, so D is safe. If you ignore time, you close far too many farms. Time-respecting paths are the essence of **contact tracing**.
+:::
+
+::::
+
+
+
+:::: {#j29-2 .exercise level="project" title="Intermediate project: whom to vaccinate?"}
+
+Compare strategies on the trade network.
+
+- `outbreak(targets, vaccinated, beta, runs, seed)`: `targets` is a dictionary farm → list of buyers. In each run a random farm that is **not** vaccinated is infected first (`rng.choice(sorted(...))`), then every infected farm infects each unvaccinated, not yet infected buyer once with probability beta (β per link, one try). Return the mean final size. Use one `random.Random(seed)`.
+- `choose(targets, k, strategy, seed)`: k farms by `"random"`, `"degree"` (most links, in + out; ties by name) or `"partner"` (pick a random farm, then a random one of its partners in either direction, until k different farms are found; farms without partners are skipped).
+- `compare(targets, k, beta, runs, seed)`: dictionary strategy → mean outbreak size, with `"none"`; average the random strategies over 10 different choices (seeds seed … seed + 9).
+
+```{.python .setup}
+import random
+import pandas as pd
+```
+
+```{.python .starter}
+# Intermediate project: whom to vaccinate?
+def outbreak(targets, vaccinated, beta, runs, seed):
+    pass
+
+def choose(targets, k, strategy, seed):
+    pass
+
+def compare(targets, k, beta, runs, seed):
+    pass
+```
+
+```{.python .tests}
+_star = {"hub": [f"s{i:02}" for i in range(30)], **{f"s{i:02}": ["hub"] for i in range(30)}}
+assert choose(_star, 1, "degree", 1) == {"hub"}
+assert outbreak(_star, {"hub"}, 1, 50, 1) == 1
+assert outbreak(_star, set(), 1, 50, 1) == 31
+assert sum(choose(_star, 1, "partner", s) == {"hub"} for s in range(100)) > 85, "Partners lead to the hub"
+_t = pd.read_csv("data/trade.csv"); _T = {f: [] for f in sorted(set(_t.seller) | set(_t.buyer))}
+for _a, _b in zip(_t.seller, _t.buyer): _T[_a].append(_b)
+_c = compare(_T, 6, .6, 400, 1)
+assert _c["degree"] < _c["random"] < _c["none"]
+assert _c["partner"] < _c["none"]
+```
+
+::: {.hint}
+The spread is a breadth-first search in which each link is used only with probability beta.
+:::
+
+::: {.hint}
+Partners in both directions: build a dictionary farm → set of partners first.
+:::
+
+::: {.solution}
+```python
+def outbreak(targets, vaccinated, beta, runs, seed):
+    rng, total = random.Random(seed), 0
+    candidates = sorted(f for f in targets if f not in vaccinated)
+    for _ in range(runs):
+        infected = [rng.choice(candidates)]
+        seen = set(infected)
+        for farm in infected:                      # the list grows while we walk through it
+            for buyer in targets[farm]:
+                if buyer not in seen and buyer not in vaccinated and rng.random() < beta:
+                    seen.add(buyer)
+                    infected.append(buyer)
+        total += len(infected)
+    return total / runs
+
+def partners(targets):
+    links = {f: set() for f in targets}
+    for a, buyers in targets.items():
+        for b in buyers:
+            links[a].add(b)
+            links[b].add(a)
+    return links
+
+def choose(targets, k, strategy, seed):
+    rng, farms, links = random.Random(seed), sorted(targets), partners(targets)
+    if strategy == "random":
+        return set(rng.sample(farms, k))
+    if strategy == "degree":
+        degree = {f: 0 for f in farms}
+        for a, buyers in targets.items():
+            for b in buyers:
+                degree[a] += 1
+                degree[b] += 1
+        return set(sorted(farms, key=lambda f: (-degree[f], f))[:k])
+    chosen = set()
+    while len(chosen) < k:
+        farm = rng.choice(farms)
+        if links[farm]:
+            chosen.add(rng.choice(sorted(links[farm])))
+    return chosen
+
+def compare(targets, k, beta, runs, seed):
+    result = {"none": outbreak(targets, set(), beta, runs, seed),
+              "degree": outbreak(targets, choose(targets, k, "degree", seed), beta, runs, seed)}
+    for strategy in ("random", "partner"):
+        sizes = [outbreak(targets, choose(targets, k, strategy, seed + i), beta, runs, seed + i) for i in range(10)]
+        result[strategy] = sum(sizes) / 10
+    return result
+```
+
+Choosing by degree needs the whole trade register. "Ask for a partner" needs nothing but a telephone. On small networks the difference between strategies depends on chance, so run many simulations before you give advice. (Because infected farms are only appended, looping over a growing list works like a queue.)
+:::
+
+::::
+
+
+
+:::: {#j29-3 .exercise level="project" title="Advanced project: a co-expression network"}
+
+`expression` is samples × genes. Build modules of genes that act together:
+
+- `partial_out(E, covariates)`: remove a constant and the covariates from every gene (projection).
+- `network(E, limit)`: correlations between genes; a 0/1 matrix with 1 where |r| ≥ limit, and 0 on the diagonal.
+- `modules(A, min_size)`: connected components with at least `min_size` genes, as sorted lists, largest first (ties: smallest first gene).
+- `limit_by_permutation(E, runs, seed)`: shuffle **every gene separately** (`rng.permuted(E, axis=0)`), take the largest |r| off the diagonal in each run, and return the 95% quantile.
+- `eigengene(E, module)`: the first principal component score of the module's **standardised** genes, scaled to sd 1, with the sign chosen so that it correlates positively with the mean of these genes.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Advanced project: a co-expression network
+def partial_out(E, covariates):
+    pass
+
+def network(E, limit):
+    pass
+
+def modules(A, min_size):
+    pass
+
+def limit_by_permutation(E, runs, seed):
+    pass
+
+def eigengene(E, module):
+    pass
+```
+
+```{.python .tests}
+_r = np.random.default_rng(5); _n = 120; _age = _r.normal(size=_n); _f = _r.normal(size=(_n, 2))
+_E = _r.normal(size=(_n, 60)); _E[:, :10] += 1.6 * _f[:, [0]]; _E[:, 20:28] += 1.6 * _f[:, [1]]; _E += 2 * _age[:, None]
+_raw = modules(network(_E, .5), 5); assert len(_raw) == 1 and len(_raw[0]) == 60, "Age links everything with everything"
+_C = partial_out(_E, _age); assert np.allclose(_age @ _C, 0, atol=1e-8)
+_l = limit_by_permutation(_C, 60, 1); assert .28 < _l < .42
+assert modules(network(_C, .45), 5) == [list(range(10)), list(range(20, 28))], "Both planted modules are found"
+_g = eigengene(_C, list(range(10)))
+assert _g.shape == (_n,) and np.isclose(_g.std(), 1) and np.corrcoef(_g, _f[:, 0])[0, 1] > .9
+```
+
+::: {.hint}
+Reuse old friends: projection (18, 24), connected components (12), permutation of the maximum (22) and SVD (18).
+:::
+
+::: {.solution}
+```python
+def partial_out(E, covariates):
+    Q, _ = np.linalg.qr(np.column_stack([np.ones(len(E)), covariates]))
+    return E - Q @ (Q.T @ E)
+
+def network(E, limit):
+    A = (np.abs(np.corrcoef(E.T)) >= limit).astype(int)
+    np.fill_diagonal(A, 0)
+    return A
+
+def modules(A, min_size):
+    seen, found = set(), []
+    for start in range(len(A)):
+        if start in seen:
+            continue
+        seen.add(start)
+        group = [start]
+        for i in group:
+            for j in np.flatnonzero(A[i]).tolist():
+                if j not in seen:
+                    seen.add(j)
+                    group.append(j)
+        if len(group) >= min_size:
+            found.append(sorted(group))
+    return sorted(found, key=lambda g: (-len(g), g[0]))
+
+def limit_by_permutation(E, runs, seed):
+    rng = np.random.default_rng(seed)
+    upper = np.triu_indices(E.shape[1], 1)
+    best = [np.abs(np.corrcoef(rng.permuted(E, axis=0).T))[upper].max() for _ in range(runs)]
+    return float(np.quantile(best, 0.95))
+
+def eigengene(E, module):
+    part = E[:, module]
+    Z = (part - part.mean(axis=0)) / part.std(axis=0)
+    U, _, _ = np.linalg.svd(Z, full_matrices=False)
+    score = U[:, 0] / U[:, 0].std()
+    return score if score @ Z.mean(axis=1) >= 0 else -score
+```
+
+Without the correction for age all 60 genes form one meaningless ball. After it, the two real modules appear. The eigengene squeezes a module into one number for each animal, which you can use as a trait in a GWAS: this is how the popular package WGCNA works. Every step was a tool you already had.
+:::
+
+::::
+
+
+**Read more:** [NetworkX tutorial](https://networkx.org/documentation/stable/tutorial.html); Barabási, [*Network Science*](http://networksciencebook.com/) (free online).

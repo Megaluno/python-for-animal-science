@@ -1,0 +1,12 @@
+/.quarto/
+__pycache__/
+_to_delete/
+
+**/*.quarto_ipynb
+
+/docs/
+/*.html
+/*_files/
+/site_libs/
+.venv/
+/_quarto_internal_scss_error.scss

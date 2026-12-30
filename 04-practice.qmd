@@ -1,0 +1,1078 @@
+# Practice: loops {#sec-practice-04 .unnumbered}
+
+::: {.lead}
+You learn to program by programming. Everything on this page is checked in your browser.
+:::
+
+The **warm-up set** checks the basics. The **problem set** is harder and mixes in Rosalind-style questions and games. The three **projects** at the end grow from beginner to advanced. Solve an example by hand before you type, and open the hints one at a time.
+
+## Warm-up set
+
+
+:::: {#p04-01 .exercise level="easy" title="pH classifier"}
+
+Print `acidic` if pH < 7, `neutral` if pH == 7, `basic` if pH > 7. If the input is not an int/float, print `Not a pH`.
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(3.5, "acidic"), (7, "neutral"), (7.0, "neutral"), (12, "basic"), ("seven", "Not a pH"), ([7], "Not a pH")])
+```
+
+::: {.hint}
+Check the type **first** — otherwise `"seven" < 7` crashes with `TypeError`.
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    ph = example_input
+    if type(ph) not in (int, float):   # 1. guard: reject wrong types FIRST
+        print("Not a pH")
+    elif ph < 7:
+        print("acidic")
+    elif ph == 7:
+        print("neutral")
+    else:
+        print("basic")
+```
+
+**Guard clause first**, then the real logic. Order matters: comparing a string with a number raises an error, so the type check must come before any comparison.
+:::
+
+::::
+
+
+
+
+:::: {#p04-02 .exercise level="medium" title="Count stop codons in frame"}
+
+Count how many codons in reading frame 1 (starting at position 0) are stop codons `UAA`, `UAG`, `UGA`. Ignore an incomplete codon at the end.
+
+Example: `"AUGUAAGCUUGAU"` → codons AUG UAA GCU UGA (+ leftover U) → `2`
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("AUGUAAGCUUGAU", 2), ("AUGGCU", 0), ("UAAUAGUGA", 3), ("AUAAG", 0), ("", 0)])
+```
+
+::: {.hint}
+`range(0, len(seq) - 2, 3)` gives start positions of full codons. Slice `seq[i:i+3]`.
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    seq = example_input
+    stops = ["UAA", "UAG", "UGA"]
+    count = 0
+    for i in range(0, len(seq) - 2, 3):   # last start that still has 3 letters is len-3
+        if seq[i:i+3] in stops:
+            count += 1
+    print(count)
+```
+
+Why not `seq.count("UAA")`? Because `count` searches **every** position, not only codon boundaries: in `"AUAAG"` it finds `UAA` at position 1, which is out of frame. **Reading frames require stepping by 3.**
+:::
+
+::::
+
+
+
+
+:::: {#p04-03 .exercise level="easy" title="Sum of odd numbers in a range"}
+
+Given integers `a ≤ b`, print the sum of all **odd** integers from `a` to `b` **inclusive**. (Rosalind INI4)
+
+Example: `100, 200` → `7500`
+
+```{.python .starter}
+def solve(a, b):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [((100, 200), 7500), ((1, 1), 1), ((2, 2), 0), ((1, 10), 25), ((-3, 3), 0)], multi=True)
+```
+
+::: {.hint}
+"Inclusive" → `range(a, b + 1)`. Accumulator starts at 0.
+:::
+
+::: {.solution}
+```python
+def solve(a, b):
+    total = 0
+    for n in range(a, b + 1):      # +1 because stop is excluded and we need b included
+        if n % 2 != 0:             # works for negatives too: -3 % 2 == 1
+            total += n
+    print(total)
+```
+
+Off-by-one errors are the #1 loop bug. Always ask: "is the end included?" If yes, `stop = end + 1`.
+:::
+
+::::
+
+
+
+
+:::: {#p04-04 .exercise level="easy" title="Hamming distance"}
+
+Two DNA strings of equal length: print the number of positions where they differ. (Rosalind HAMM)
+
+Example: `"GAGCCTACTAACGGGAT", "CATCGTAATGACGGCCT"` → `7`
+
+```{.python .starter}
+def solve(s, t):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(("GAGCCTACTAACGGGAT", "CATCGTAATGACGGCCT"), 7), (("AAA", "AAA"), 0), (("A", "T"), 1)], multi=True)
+```
+
+::: {.hint}
+`zip(s, t)` gives pairs of letters at the same position. Or loop `for i in range(len(s))` and compare `s[i]` with `t[i]`.
+:::
+
+::: {.solution}
+```python
+def solve(s, t):
+    diff = 0
+    for x, y in zip(s, t):     # walk both strings in parallel
+        if x != y:
+            diff += 1
+    print(diff)
+```
+
+When two sequences must be processed **position by position**, use `zip` (or one index for both).
+:::
+
+::::
+
+
+
+
+:::: {#p04-05 .exercise level="medium" title="Collatz steps"}
+
+Start from a positive integer n. If even, halve it; if odd, do `3n + 1`. Print how many steps it takes to reach 1.
+
+Example: `6` → 6,3,10,5,16,8,4,2,1 → `8`
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(6, 8), (1, 0), (2, 1), (27, 111), (7, 16)])
+```
+
+::: {.hint}
+Unknown number of steps → `while n != 1:`. Count each step.
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    n = example_input
+    steps = 0
+    while n != 1:          # we don't know how many steps -> while
+        if n % 2 == 0:
+            n = n // 2     # // keeps it an int (n / 2 would give a float)
+        else:
+            n = 3 * n + 1
+        steps += 1
+    print(steps)
+```
+
+Use `//` not `/`: `6 / 2` is `3.0` (float); the comparison still works, but printing would show `3.0` — a classic checker failure.
+:::
+
+::::
+
+
+
+
+:::: {#p04-06 .exercise level="medium" title="Find all motif positions"}
+
+Print all **1-based** start positions of motif `t` in sequence `s`, space-separated, **overlaps allowed**. (Rosalind SUBS)
+
+Example: `"GATATATGCATATACTT", "ATAT"` → `2 4 10`
+
+```{.python .starter}
+def solve(s, t):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(("GATATATGCATATACTT", "ATAT"), "2 4 10"), (("AAAA", "AA"), "1 2 3"), (("ACGT", "GG"), ""), (("ATG", "ATG"), "1")], multi=True)
+```
+
+::: {.hint}
+Slide a window of length `len(t)` over `s`. Why does `s.count("AA")` on `"AAAA"` give 2, not 3?
+:::
+
+::: {.solution}
+```python
+def solve(s, t):
+    positions = []
+    for i in range(len(s) - len(t) + 1):    # every possible start
+        if s[i:i + len(t)] == t:            # does the window match?
+            positions.append(str(i + 1))    # +1 -> biologists count from 1
+    print(" ".join(positions))
+```
+
+`.count()` and `.find()` don't report overlaps. A **sliding window** checks every start. Biology positions are 1-based; Python's are 0-based → `i + 1`.
+:::
+
+::::
+
+
+
+
+:::: {#p04-07 .exercise level="medium" title="Is it prime?"}
+
+For an integer n ≥ 2, print `True` if it is prime, else `False`.
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(2, True), (3, True), (4, False), (17, True), (1567, True), (91, False), (100, False)])
+```
+
+::: {.hint}
+Assume `True`, then try divisors 2, 3, ... If any divides evenly (`n % d == 0`), it's not prime — `break`.
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    n = example_input
+    is_prime = True                  # assume prime until proven otherwise
+    d = 2
+    while d * d <= n:                # a divisor > sqrt(n) would pair with one < sqrt(n)
+        if n % d == 0:
+            is_prime = False
+            break                    # one divisor is enough
+        d += 1
+    print(is_prime)
+```
+
+**"Flag" pattern**: set a boolean before the loop, flip it when you find a counter-example. Checking only up to √n is the same trick used to find prime factors.
+:::
+
+::::
+
+
+
+
+:::: {#p04-08 .exercise level="hard" title="Longest homopolymer run"}
+
+Print the base and the length of the **longest run** of identical consecutive bases (first one wins on ties), separated by a space.
+
+Example: `"AAGGGGTCAA"` → `G 4`
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("AAGGGGTCAA", "G 4"), ("A", "A 1"), ("ATGC", "A 1"), ("TTTCCCC", "C 4"), ("GGGAAA", "G 3")])
+```
+
+::: {.hint}
+Keep two things: the current run length and the best seen so far. Compare each letter with the previous one `seq[i-1]`.
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    seq = example_input
+    best_base, best_len = seq[0], 1
+    cur_len = 1
+    for i in range(1, len(seq)):
+        if seq[i] == seq[i - 1]:     # run continues
+            cur_len += 1
+        else:                        # run broken -> restart
+            cur_len = 1
+        if cur_len > best_len:       # strictly greater -> first one wins ties
+            best_len = cur_len
+            best_base = seq[i]
+    print(best_base, best_len)
+```
+
+**"Running best" pattern** — track current state + best state. Using `>` (not `>=`) keeps the first maximum. Tracing this on "AAGGGGTCAA" in Python Tutor is very instructive.
+:::
+
+::::
+
+
+
+## Problem set
+
+
+:::: {#s04-01 .exercise level="medium" title="All knight moves"}
+
+*Source: Game (chess)*
+
+Print the **sorted** list of all squares a knight can reach from `start` on an 8×8 board (columns `a`–`h`, rows `1`–`8`).
+
+`"e4"` → `['c3', 'c5', 'd2', 'd6', 'f2', 'f6', 'g3', 'g5']`
+
+```{.python .starter}
+def solve(start):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("e4", ['c3', 'c5', 'd2', 'd6', 'f2', 'f6', 'g3', 'g5']), ("a1", ['b3', 'c2']), ("h8", ['f7', 'g6']), ("b1", ['a3', 'c3', 'd2'])])
+```
+
+::: {.hint}
+Convert the square to numbers, try every possible jump, keep the ones that stay on the board, convert back to text.
+:::
+
+::: {.hint}
+A knight jump is (±1, ±2) or (±2, ±1). Write those 8 pairs in a list and loop over it.
+:::
+
+::: {.hint}
+`"abcdefgh"[col] + str(row)`.
+:::
+
+::: {.solution}
+```python
+def solve(start):
+    cols = "abcdefgh"
+    c = cols.index(start[0])          # column as 0..7
+    r = int(start[1])                 # row as 1..8
+    jumps = [(1, 2), (2, 1), (2, -1), (1, -2), (-1, -2), (-2, -1), (-2, 1), (-1, 2)]
+    moves = []
+    for dc, dr in jumps:
+        nc, nr = c + dc, r + dr
+        if 0 <= nc < 8 and 1 <= nr <= 8:          # stay on the board
+            moves.append(cols[nc] + str(nr))
+    print(sorted(moves))
+```
+
+**Direction vectors** are the standard trick for any grid game (chess, Sudoku, cellular automata, image pixels): list the moves as (dx, dy) pairs and loop, filtering by "inside the board".
+:::
+
+::::
+
+
+
+
+:::: {#s04-02 .exercise level="medium" title="Rabbits and recurrence relations"}
+
+*Source: [Rosalind FIB](https://rosalind.info/problems/fib/)*
+
+Start with 1 pair of newborn rabbits. Each month, every **reproduction-age** pair (at least 1 month old) produces `k` new pairs. Rabbits never die. Print the number of pairs after `n` months.
+
+`n=5, k=3` → `19`
+
+```{.python .starter}
+def solve(n, k):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [((5, 3), 19), ((1, 3), 1), ((2, 3), 1), ((3, 1), 2), ((10, 1), 55), ((33, 4), 7334743797805)], multi=True)
+```
+
+::: {.hint}
+Write months 1..6 on paper for k=3: 1, 1, 4, 7, 19, … Find the rule.
+:::
+
+::: {.hint}
+This month's pairs = last month's pairs (nobody dies) + k × pairs that existed two months ago (they're now old enough to breed).
+:::
+
+::: {.solution}
+```python
+def solve(n, k):
+    prev, cur = 1, 1                     # F(1), F(2)
+    for _ in range(n - 2):
+        prev, cur = cur, cur + k * prev  # F(n) = F(n-1) + k * F(n-2)
+    print(cur)
+```
+
+F(n) = F(n−1) + k·F(n−2). With k=1 it's Fibonacci. Two variables updated together (`prev, cur = cur, ...`) — no list needed.
+:::
+
+::::
+
+
+
+
+:::: {#s04-03 .exercise level="hard" title="Highest GC content"}
+
+*Source: [Rosalind GC](https://rosalind.info/problems/gc/)*
+
+`fasta` is a multi-line FASTA **string** (sequences may span several lines). Print the ID of the record with the highest GC content, then (on the next line) its GC % with 6 decimals.
+
+```{.python .starter}
+def solve(fasta):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+fa = """>Bunaji_01
+CCTGCGGAAGATCGGCACTAGAATAGCCAGAACCGTTTCTCTGAGGCTTCCGGCCTTCCC
+TCCCACTAATAATTCTGAGG
+>Holstein_07
+CCATCGGTAGCGCATCCTTAGTCCAATTAAGTCCCTATCCAGGCGCTCCGCCGAAGGTCT
+ATATCCATTTGTCAGCAGACACGC
+>NDama_33
+CCACCCTCGTGGTATGGCTAGGCATTCAGGAACCGGAGAACGCTTCAGACCAGCCCGGAC
+TGGGAACCTGCGGGCAGTAGGTGGAAT"""
+check(solve, [(fa, "NDama_33\n60.919540"), (">a\nAT\n>b\nGC\n>c\nGA", "b\n100.000000")])
+```
+
+::: {.hint}
+Two steps: (1) parse the text into two parallel lists `ids` and `seqs`; (2) find the max GC.
+:::
+
+::: {.hint}
+When you see a header, append a new empty string to `seqs`; for any other line, add it to `seqs[-1]`.
+:::
+
+::: {.solution}
+```python
+def solve(fasta):
+    ids, seqs = [], []
+    for line in fasta.strip().split("\n"):
+        line = line.strip()
+        if line.startswith(">"):
+            ids.append(line[1:])
+            seqs.append("")
+        else:
+            seqs[-1] += line                       # glue onto the LAST record
+    best_i, best_gc = 0, -1
+    for i in range(len(seqs)):
+        s = seqs[i]
+        gc = (s.count("G") + s.count("C")) / len(s) * 100
+        if gc > best_gc:
+            best_i, best_gc = i, gc
+    print(ids[best_i])
+    print(f"{best_gc:.6f}")
+```
+
+**Parallel lists** (same index = same record) are the pre-dict way of storing records. `seqs[-1] += line` is the key trick for multi-line FASTA.
+:::
+
+::::
+
+
+
+
+:::: {#s04-04 .exercise level="hard" title="Locating restriction sites"}
+
+*Source: [Rosalind REVP](https://rosalind.info/problems/revp/)*
+
+A **reverse palindrome** equals its own reverse complement (e.g. `GAATTC`). Print the position (**1-based**) and length of every reverse palindrome of length 4 to 12 in the DNA string, one `pos len` per line, ordered by position then length.
+
+```{.python .starter}
+def solve(dna):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("TCAATGCATGCGGGTCTATATGCAT", "4 6\n5 4\n6 6\n7 4\n17 4\n18 4\n20 6\n21 4"),
+              ("GAATTC", "1 6\n2 4"), ("AAAA", "")])
+```
+
+::: {.hint}
+Two nested loops: every start position × every length 4..12. Compare the window with its reverse complement.
+:::
+
+::: {.hint}
+Stop the inner loop when `i + L > len(dna)`.
+:::
+
+::: {.solution}
+```python
+def solve(dna):
+    comp = {"A": "T", "T": "A", "G": "C", "C": "G"}   # tiny lookup (a str.replace chain also works)
+    out = []
+    for i in range(len(dna)):
+        for L in range(4, 13):
+            if i + L > len(dna):
+                break                                    # window would run past the end
+            w = dna[i:i + L]
+            rc = "".join(comp[b] for b in reversed(w))
+            if w == rc:
+                out.append(f"{i + 1} {L}")
+    print("\n".join(out))
+```
+
+Brute force over (start, length) pairs is fine: at most 11 lengths per position. The inner `break` is safe because longer windows would also run off the end.
+:::
+
+::::
+
+
+
+
+:::: {#s04-05 .exercise level="hard" title="Consensus and profile"}
+
+*Source: [Rosalind CONS](https://rosalind.info/problems/cons/)*
+
+Given a list of equal-length DNA strings, build the **profile** (count of A, C, G, T at every column) and the **consensus** (most common base per column; on ties take the first in the order A, C, G, T). Print the consensus, then 4 lines `A: ...`, `C: ...`, `G: ...`, `T: ...` with space-separated counts.
+
+```{.python .starter}
+def solve(seqs):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+seqs = ["ATCCAGCT", "GGGCAACT", "ATGGATCT", "AAGCAACC", "TTGGAACT", "ATGCCATT", "ATGGCACT"]
+check(solve, [(seqs, "ATGCAACT\nA: 5 1 0 0 5 5 0 0\nC: 0 0 1 4 2 0 6 1\nG: 1 1 6 3 0 1 0 0\nT: 1 5 0 0 0 1 1 6"),
+              (["AC", "GC"], "AC\nA: 1 0\nC: 0 2\nG: 1 0\nT: 0 0")])
+```
+
+::: {.hint}
+Make a 4 × L table of zeros (list of lists), fill it by looping over every sequence and column.
+:::
+
+::: {.hint}
+`[[0]*L]*4` creates 4 references to the **same** list. Use `[[0]*L for _ in range(4)]`.
+:::
+
+::: {.hint}
+For column j, collect the 4 counts and take `bases[counts.index(max(counts))]`.
+:::
+
+::: {.solution}
+```python
+def solve(seqs):
+    bases = "ACGT"
+    L = len(seqs[0])
+    profile = [[0] * L for _ in bases]           # 4 rows x L columns (NOT [[0]*L]*4 !)
+    for s in seqs:
+        for j in range(L):
+            profile[bases.index(s[j])][j] += 1
+    consensus = ""
+    for j in range(L):
+        column = [profile[b][j] for b in range(4)]
+        consensus += bases[column.index(max(column))]   # index() returns the FIRST max -> tie rule
+    print(consensus)
+    for b in range(4):
+        print(bases[b] + ": " + " ".join(str(x) for x in profile[b]))
+```
+
+The list-of-lists aliasing bug (`[[0]*L]*4`) is a classic exam trap — changing one row changes all. `list.index(max(...))` gives the first maximum, implementing the tie rule for free.
+:::
+
+::::
+
+
+
+
+:::: {#s04-06 .exercise level="hard" title="Bulls & cows with DNA"}
+
+*Source: Game (Mastermind)*
+
+In this code-breaking game the secret and the guess are DNA words of equal length. A **bull** is a correct base in the correct position. A **cow** is a base present in the secret but in the wrong position (each secret base can be matched only once; bulls are counted first). Print `B bulls C cows`.
+
+`"ATGC", "AGTC"` → `2 bulls 2 cows`
+
+```{.python .starter}
+def solve(secret, guess):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(("ATGC", "AGTC"), "2 bulls 2 cows"), (("AAAA", "AAAA"), "4 bulls 0 cows"), (("AATT", "TTAA"), "0 bulls 4 cows"),
+              (("AACG", "ATAA"), "1 bulls 1 cows"), (("GGGG", "CCCC"), "0 bulls 0 cows")], multi=True)
+```
+
+::: {.hint}
+First pass: count bulls and set those positions aside. Second pass: match the leftovers.
+:::
+
+::: {.hint}
+After the bull at position 0, the secret leftovers are A, C, G and the guess leftovers are T, A, A. Only one A can be matched, because `remove()` uses it up.
+:::
+
+::: {.solution}
+```python
+def solve(secret, guess):
+    bulls = 0
+    rest_s, rest_g = [], []
+    for s, g in zip(secret, guess):
+        if s == g:
+            bulls += 1
+        else:                      # only unmatched positions can make cows
+            rest_s.append(s)
+            rest_g.append(g)
+    cows = 0
+    for g in rest_g:
+        if g in rest_s:
+            cows += 1
+            rest_s.remove(g)       # each secret base can be used once
+    print(f"{bulls} bulls {cows} cows")
+```
+
+"Count once" problems need you to **consume** what you matched (`remove`). Without it, `AATT` vs `TTAA` would be fine, but repeated bases would be over-counted.
+:::
+
+::::
+
+
+
+
+:::: {#s04-07 .exercise level="hard" title="Mortal Fibonacci rabbits"}
+
+*Source: [Rosalind FIBD](https://rosalind.info/problems/fibd/)*
+
+Every pair produces **1** new pair per month from age 1 month onwards, and every rabbit **dies after `m` months**. Starting from 1 newborn pair, print the number of pairs alive after `n` months.
+
+`n=6, m=3` → `4`
+
+```{.python .starter}
+def solve(n, m):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [((6, 3), 4), ((1, 3), 1), ((5, 100), 5), ((10, 4), 28), ((80, 20), 23373970137148875)], multi=True)
+```
+
+::: {.hint}
+A single number per month isn't enough any more — you need to know how old each pair is.
+:::
+
+::: {.hint}
+A list `ages` of length m: `ages[0]` newborns, `ages[1]` one-month-olds, … Each month shift everyone one place to the right; the last group falls off (dies).
+:::
+
+::: {.hint}
+Everyone except the current newborns: `sum(ages[1:])`.
+:::
+
+::: {.solution}
+```python
+def solve(n, m):
+    ages = [0] * m          # ages[i] = number of pairs that are i months old
+    ages[0] = 1
+    for _ in range(n - 1):
+        newborns = sum(ages[1:])          # everyone aged >= 1 breeds
+        ages = [newborns] + ages[:-1]     # everyone gets 1 month older; the oldest group dies
+    print(sum(ages))
+```
+
+**Age-structured population model** — a Leslie-matrix-style idea used in real population ecology. The list shift `[newborns] + ages[:-1]` both ages and kills in one line. Python ints never overflow, so n=80 is fine.
+:::
+
+::::
+
+
+
+
+:::: {#s04-08 .exercise level="hard" title="Finding a shared motif"}
+
+*Source: [Rosalind LCSM](https://rosalind.info/problems/lcsm/)*
+
+Print the **longest** substring shared by all DNA strings. If several have the same maximal length, print the alphabetically first one.
+
+`["GATTACA", "TAGACCA", "ATACA"]` → `AC`
+
+```{.python .starter}
+def solve(seqs):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(["GATTACA", "TAGACCA", "ATACA"], "AC"), (["ATGCATGC", "CATGCA", "GCATG"], "CATG"),
+              (["AAAA", "AAAA"], "AAAA"), (["ACGT", "TTTT"], "T")])
+```
+
+::: {.hint}
+Every common substring is a substring of the shortest sequence. Generate its substrings from longest to shortest.
+:::
+
+::: {.hint}
+Loop lengths downward; the first length where some candidate is in **all** strings is the answer length — collect those candidates, sort, print, `return`.
+:::
+
+::: {.solution}
+```python
+def solve(seqs):
+    shortest = min(seqs, key=len)          # the motif must fit in the shortest string
+    for L in range(len(shortest), 0, -1):  # try long motifs first
+        found = []
+        for i in range(len(shortest) - L + 1):
+            cand = shortest[i:i + L]
+            if all(cand in s for s in seqs):
+                found.append(cand)
+        if found:                          # first length that works is the longest
+            print(sorted(found)[0])
+            return
+    print("")
+```
+
+**Search from the best answer downward and stop at the first success** — much faster than collecting everything. `all(cand in s for s in seqs)` reads like the English sentence.
+:::
+
+::::
+
+
+
+
+:::: {#s04-09 .exercise level="hard" title="Tic-tac-toe referee"}
+
+*Source: Game*
+
+`board` is a list of 3 strings of length 3 with `X`, `O` or `.`. Print `X wins`, `O wins`, `Draw` (board full, no winner) or `Unfinished`. You may assume at most one player has a line.
+
+```{.python .starter}
+def solve(board):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(["XXX", "OO.", "..."], "X wins"), (["XO.", "XO.", ".O."], "O wins"), (["XOX", "XOO", "OXX"], "Draw"),
+              (["X..", ".X.", "..X"], "X wins"), (["..O", ".O.", "O.."], "O wins"), (["XO.", "...", "..."], "Unfinished")])
+```
+
+::: {.hint}
+Collect all 8 lines (3 rows, 3 columns, 2 diagonals) as 3-letter strings, then check whether `"XXX"` or `"OOO"` is among them.
+:::
+
+::: {.hint}
+Column i = `board[0][i] + board[1][i] + board[2][i]`.
+:::
+
+::: {.solution}
+```python
+def solve(board):
+    lines = []
+    for i in range(3):
+        lines.append(board[i])                                  # rows
+        lines.append(board[0][i] + board[1][i] + board[2][i])   # columns
+    lines.append(board[0][0] + board[1][1] + board[2][2])       # diagonals
+    lines.append(board[0][2] + board[1][1] + board[2][0])
+    for p in "XO":
+        if p * 3 in lines:
+            print(f"{p} wins")
+            return
+    if "." in "".join(board):
+        print("Unfinished")
+    else:
+        print("Draw")
+```
+
+Turning a 2-D check into a **list of strings** makes the win test a single `in`. Order of checks matters: a full board with a line is a win, not a draw.
+:::
+
+::::
+
+
+
+
+:::: {#s04-10 .exercise level="extreme" title="RNA splicing"}
+
+*Source: [Rosalind SPLC](https://rosalind.info/problems/splc/)*
+
+Given a DNA string and a list of intron sequences, remove every intron (each occurs once), then transcribe and translate the exons to a protein, stopping at (and excluding) the stop codon. Use the 64-letter code string from set 01.
+
+```{.python .starter}
+def solve(dna, introns):
+    aas = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+dna = "ATGGTCTACATAGCTGACAAACAGCACGTAGCAATCGGTCGAATCTCGAGAGGCATATGGTCACATGATCGGTCGAGCGTGTTTCAAAGTTTGCGCCTAG"
+check(solve, [((dna, ["ATCGGTCGAA", "ATCGGTCGAGCGTGT"]), "MVYIADKQHVASREAYGHMFKVCA"),
+              (("ATGCCCAAATAA", ["CCC"]), "MK")], multi=True)
+```
+
+::: {.hint}
+Three stages you've already written separately: remove introns → transcribe → translate.
+:::
+
+::: {.hint}
+`dna.replace(intron, "")`.
+:::
+
+::: {.hint}
+Reuse the base-4 index trick from set 01, problem *Translate one codon*.
+:::
+
+::: {.solution}
+```python
+def solve(dna, introns):
+    aas = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+    for intron in introns:
+        dna = dna.replace(intron, "", 1)          # cut each intron out once
+    rna = dna.replace("T", "U")
+    b = "UCAG"
+    protein = ""
+    for i in range(0, len(rna) - 2, 3):
+        c = rna[i:i + 3]
+        aa = aas[16 * b.index(c[0]) + 4 * b.index(c[1]) + b.index(c[2])]   # set 01 trick
+        if aa == "*":
+            break
+        protein += aa
+    print(protein)
+```
+
+Extreme problems are usually **easy problems chained together**. Write and test each stage separately; then the composition is trivial.
+:::
+
+::::
+
+
+
+
+:::: {#s04-11 .exercise level="extreme" title="Longest increasing & decreasing subsequence"}
+
+*Source: [Rosalind LGIS](https://rosalind.info/problems/lgis/)*
+
+Given a permutation of 1..n (as a list), print the **length** of the longest increasing subsequence and the length of the longest decreasing subsequence (elements need not be adjacent), separated by a space.
+
+`[5, 1, 4, 2, 3]` → `3 3` (e.g. 1 2 3 and 5 4 2)
+
+```{.python .starter}
+def solve(perm):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [([5, 1, 4, 2, 3], "3 3"), ([1, 2, 3, 4], "4 1"), ([4, 3, 2, 1], "1 4"), ([1], "1 1"),
+              ([8, 2, 10, 1, 9, 3, 7, 4, 6, 5], "4 5")])
+```
+
+::: {.hint}
+Don't try all subsequences (2ⁿ of them!). Ask a smaller question for each position.
+:::
+
+::: {.hint}
+Let `inc[i]` = length of the best increasing subsequence that **ends** at position i. It is 1 + the best `inc[j]` among earlier j with `perm[j] < perm[i]`.
+:::
+
+::: {.hint}
+`max(inc)` — the best one can end anywhere.
+:::
+
+::: {.solution}
+```python
+def solve(perm):
+    n = len(perm)
+    inc = [1] * n        # inc[i] = longest increasing subsequence ENDING at position i
+    dec = [1] * n
+    for i in range(n):
+        for j in range(i):
+            if perm[j] < perm[i] and inc[j] + 1 > inc[i]:
+                inc[i] = inc[j] + 1
+            if perm[j] > perm[i] and dec[j] + 1 > dec[i]:
+                dec[i] = dec[j] + 1
+    print(max(inc), max(dec))
+```
+
+This is **dynamic programming**: store answers to smaller sub-problems in a list and build bigger answers from them. Same family as sequence alignment (set 08). O(n²) — fine for n ≤ a few thousand.
+:::
+
+::::
+
+
+
+## Projects
+
+
+:::: {#j04-1 .exercise level="project" title="Beginner project: a week of milk"}
+
+`week_report(litres)` gets seven daily yields (a list) and returns a tuple: total, mean (rounded to 1), the number of the best day (1 to 7, the first one if tied), and the number of days below the mean. Use loops, not `sum`, `max` or `index`.
+
+```{.python .starter}
+# Beginner project: a week of milk
+def week_report(litres):
+    pass
+```
+
+```{.python .tests}
+assert week_report([20, 22, 21, 25, 19, 25, 22]) == (154, 22.0, 4, 3)
+assert week_report([10, 10, 10, 10, 10, 10, 10]) == (70, 10.0, 1, 0)
+assert not any(w + "(" in source for w in ("sum", "max")), "Loops only"
+```
+
+::: {.hint}
+The first loop finds the total and the best day. The mean is known only afterwards, so counting the days below it needs a second loop.
+:::
+
+::: {.solution}
+```python
+def week_report(litres):
+    total = 0
+    best, best_day = litres[0], 1
+    for day, x in enumerate(litres, start=1):
+        total += x
+        if x > best:
+            best, best_day = x, day
+    mean = total / len(litres)
+    below = 0
+    for x in litres:
+        if x < mean:
+            below += 1
+    return total, round(mean, 1), best_day, below
+```
+
+Some questions need two passes, because the second depends on the full answer of the first. Using `>` and not `>=` keeps the first best day in a tie.
+:::
+
+::::
+
+
+
+:::: {#j04-2 .exercise level="project" title="Intermediate project: a gene finder"}
+
+`find_orfs(dna, min_codons)` finds open reading frames in the three forward frames. An ORF starts with `ATG` and runs to the first stop codon in the same frame. Return a list of `(start, end, codons)`: `start` and `end` as slice positions with the stop included, and `codons` as the number of codons **without** the stop. Continue searching after the stop. Sort by start.
+
+```{.python .starter}
+# Intermediate project: a gene finder
+def find_orfs(dna, min_codons):
+    pass
+```
+
+```{.python .tests}
+assert find_orfs("ATGAAATAG", 1) == [(0, 9, 2)]
+assert find_orfs("CATGAAATAGG", 1) == [(1, 10, 2)]
+assert find_orfs("ATGAAATAG", 3) == []
+assert find_orfs("ATGAAA", 1) == []
+assert find_orfs("ATGTAAATGCCCTGA", 1) == [(0, 6, 1), (6, 15, 2)]
+assert find_orfs("ATGATGTAA", 1) == [(0, 9, 2)]
+```
+
+::: {.hint}
+Outer loop: `for frame in range(3)`. Inside, walk codon by codon from `frame`.
+:::
+
+::: {.hint}
+Remember `start = None`. At an ATG with `start is None`, store the position. At a stop with a start stored, save the ORF and set `start` back to `None`.
+:::
+
+::: {.solution}
+```python
+def find_orfs(dna, min_codons):
+    orfs = []
+    for frame in range(3):
+        start = None
+        for i in range(frame, len(dna) - 2, 3):
+            codon = dna[i:i + 3]
+            if start is None:
+                if codon == "ATG":
+                    start = i
+            elif codon in ("TAA", "TAG", "TGA"):
+                codons = (i - start) // 3
+                if codons >= min_codons:
+                    orfs.append((start, i + 3, codons))
+                start = None
+    return sorted(orfs)
+```
+
+The variable `start` works like a switch with two states: outside a gene or inside one. Programs built from states are called **state machines**, and real gene finders are state machines with probabilities (hidden Markov models, in Part III).
+:::
+
+::::
+
+
+
+:::: {#j04-3 .exercise level="project" title="Advanced project: genetic drift"}
+
+In a small herd, allele frequencies wander by chance. This is **genetic drift**. In the Wright-Fisher model each new generation draws `2N` alleles, each being A with probability p, the current frequency.
+
+`drift(n, p, generations, rng)` returns the list of frequencies, beginning with p (length `generations + 1`). For each allele call `rng.random() < p` once. `lost_or_fixed(n, p, generations, runs, seed)` makes **one** `random.Random(seed)`, repeats the simulation `runs` times, and returns the share of runs that end at 0 or 1.
+
+```{.python .starter}
+# Advanced project: genetic drift
+import random
+
+def drift(n, p, generations, rng):
+    pass
+
+def lost_or_fixed(n, p, generations, runs, seed):
+    pass
+```
+
+```{.python .tests}
+_d = drift(10, 0.5, 5, random.Random(1))
+assert len(_d) == 6 and _d[0] == 0.5
+assert all(abs(x * 20 - round(x * 20)) < 1e-9 for x in _d), "Every frequency is a multiple of 1/(2N)"
+assert drift(5, 0, 3, random.Random(1)) == [0, 0, 0, 0]
+assert drift(5, 1, 3, random.Random(1)) == [1, 1, 1, 1]
+_small, _big = lost_or_fixed(5, 0.5, 30, 300, 2), lost_or_fixed(100, 0.5, 30, 60, 2)
+assert _small > 0.85, "A herd of 5 almost always loses one allele"
+assert _big < 0.05, "A herd of 100 almost never does"
+```
+
+::: {.hint}
+One generation: count the successes among 2n draws, then divide by 2n to get the new p.
+:::
+
+::: {.hint}
+In the second function look only at the last value of each run.
+:::
+
+::: {.solution}
+```python
+import random
+
+def drift(n, p, generations, rng):
+    path = [p]
+    for _ in range(generations):
+        copies = 0
+        for _ in range(2 * n):
+            if rng.random() < p:
+                copies += 1
+        p = copies / (2 * n)
+        path.append(p)
+    return path
+
+def lost_or_fixed(n, p, generations, runs, seed):
+    rng = random.Random(seed)
+    ended = 0
+    for _ in range(runs):
+        if drift(n, p, generations, rng)[-1] in (0, 1):
+            ended += 1
+    return ended / runs
+```
+
+Once an allele is lost (0) it never comes back, because nobody can pass it on. The expected heterozygosity falls by the factor 1 − 1/(2N) each generation, the formula from the lesson. For N = 5 and 30 generations that is 0.9³⁰ ≈ 0.04. This is why rare breeds need many breeding animals. (Related Rosalind problem: WFMD.)
+:::
+
+::::
+

@@ -1,0 +1,34 @@
+# Practice data {.unnumbered}
+
+::: {.lead}
+Explore a simulated herd, feeding trial, milk time series, farm network and sensor records. The same animals recur across lessons so you can check how a change in method changes a conclusion.
+:::
+
+The files lie in the folder `data/` of every page. For work outside the book, [download them all](downloads/practice_data.zip).
+
+| File | One row is | Used in |
+|---|---|---|
+| `herd.csv` | one animal: breed, sex, parents, birth date, birth and weaning weight, milk | modules 9, 14, 15 |
+| `herd_messy.csv` | the same kind of data with typical mistakes | module 14 |
+| `genotypes.csv` | one animal with 60 SNPs (0, 1, 2 copies of allele 2; empty = missing) | modules 13 to 15 |
+| `snps.csv` | one SNP: chromosome, position, alleles | your own projects |
+| `milk_tests.csv` | one monthly milk measurement | module 14 |
+| `small.vcf` | one variant, for six animals | module 9 |
+| `genes.fasta` | five invented genes | modules 9 and 16 |
+| `insulin.fasta` | the real insulin protein of cattle (UniProt P01317) | module 16 |
+| `field_notes.txt` | one event on the farm | modules 9 and 10 |
+| `feeding_trial.csv` | one calf in a trial with 4 feeds in 12 pens (blocks) | module 23 |
+| `herd_milk_daily.csv` | one day: total milk of a herd and temperature, 2023 to 2025 | module 27 |
+| `farms.csv` | one farm: place, animals tested, disease cases | modules 28 and 29 |
+| `trade.csv` | one trade link between two farms | module 29 |
+
+There are 120 animals: 40 Holstein (`BT001` to `BT040`), 40 Angus and 40 N'Dama. Each breed has 4 bulls, 12 cows and their 24 calves. The calves really inherit their genotypes from their parents, by Mendel's rules.
+
+```{.python .run}
+import pandas as pd
+pd.read_csv("data/herd.csv").tail(4)
+```
+
+**Hidden in the data** are a few SNPs that affect the weaning weight. Module 14 finds the strongest one. Can you find the others?
+
+The program that made the herd is `scripts/make_data.py` in the repository. The breed names are used only as labels: the weights and genotypes say nothing about real breeds. The farms and their disease are invented, too.

@@ -1,0 +1,480 @@
+# Time series and forecasting {#sec-time}
+
+::: {.lead}
+Milk today resembles milk yesterday. In a time series the order of the data carries information, and that lets us do something no other method can: look into the future, with honest error bars.
+:::
+
+**In this module you will** handle dates in pandas, split a series into trend, season and rest, measure memory with autocorrelation, forecast with smoothing and ARIMA, and test a forecast fairly.
+
+## Dates as an index
+
+@run
+import numpy as np, pandas as pd
+import matplotlib.pyplot as plt
+milk = pd.read_csv("data/herd_milk_daily.csv", parse_dates=["date"], index_col="date")
+print(milk.head(3), "\n", milk.isna().sum().to_dict())
+print(milk.loc["2024-02", "milk_kg"].mean().round(1), "kg per day in February 2024")
+milk = milk.interpolate(limit=3)                 # fill short gaps from the neighbours
+monthly = milk.resample("MS").mean()             # MS = month start
+fig, ax = plt.subplots(figsize=(9, 3))
+ax.plot(milk["milk_kg"], lw=.5, color="#8fb3c7"); ax.plot(monthly["milk_kg"], color="#0b5d8c", marker="o", ms=3)
+ax.set_ylabel("Herd milk (kg per day)"); plt.show()
+@end
+
+With a date index you select a month by writing `"2024-02"`. **Resampling** changes the rhythm: daily → monthly. Common codes: `"D"` day, `"W"` week, `"MS"` month start, `"QS"` quarter, `"YE"` year end. (Older texts write `"M"` and `"Y"`; new versions of pandas want `"ME"` and `"YE"`.)
+
+::: {.callout-tip title="Is every day there?"}
+A missing row is worse than a missing value, because nobody sees it. `series.asfreq("D")` inserts the lost days as `NaN`.
+:::
+
+@ex q27-01 | easy | Find the lost days
+`gaps(s)` gets a daily series (date index, in order) in which days may be missing. Return `(full, lost)`: the series with every day present (`NaN` where unknown), and the list of missing dates as text `"YYYY-MM-DD"`, including days whose value was already `NaN`.
+@setup
+import pandas as pd
+@code
+def gaps(s):
+    pass
+@test
+_s = pd.Series([1.0, 2, None, 5], index=pd.to_datetime(["2024-02-27", "2024-02-28", "2024-03-01", "2024-03-02"]))
+_f, _l = gaps(_s)
+assert len(_f) == 5
+assert _l == ["2024-02-29", "2024-03-01"]
+@hint
+`full.index[full.isna()].strftime("%Y-%m-%d").tolist()`.
+@sol
+def gaps(s):
+    full = s.asfreq("D")
+    return full, full.index[full.isna()].strftime("%Y-%m-%d").tolist()
+@why
+2024 is a leap year, and pandas knows it. Before you fill gaps, ask why they exist: if the meter fails on the hottest days, interpolation hides exactly the days you care about.
+@end
+
+## Three ingredients
+
+$$y_t = \text{trend}_t + \text{season}_t + \text{rest}_t$$
+
+If the seasonal swing grows with the level, multiply instead of adding; that is the same as adding logs.
+
+A **centred moving average** over one full season removes the season, because every part of the season is included once. What remains is the trend.
+
+@run
+from statsmodels.tsa.seasonal import seasonal_decompose
+parts = seasonal_decompose(monthly["milk_kg"], period=12)
+print(pd.DataFrame({"trend": parts.trend, "season": parts.seasonal, "rest": parts.resid}).iloc[6:10].round(1))
+fig, axes = plt.subplots(3, 1, figsize=(9, 4.5), sharex=True)
+for ax, s, name in zip(axes, (parts.trend, parts.seasonal, parts.resid), ("trend", "season", "rest")):
+    ax.plot(s, color="#0b5d8c"); ax.set_ylabel(name)
+fig.tight_layout(); plt.show()
+@end
+
+The herd's milk rises over the years, is highest in early summer and lowest in late autumn. The rest is small: trend and season explain almost everything in the monthly means.
+
+@ex q27-02 | medium | Decompose by hand
+For a series `y` (array) with an **odd** period m: `decompose(y, m)` returns `(trend, season)`. Trend: the mean of the m values centred at t, `nan` at the ends. Season: average (y − trend) for each position t mod m, then subtract the mean of these m numbers so that they add up to 0; return an array as long as y.
+@setup
+import numpy as np
+@code
+def decompose(y, m):
+    pass
+@test
+_t = np.arange(35.0); _w = np.array([3, -1, 0, 2, -2, -1, -1.0])
+_T, _S = decompose(10 + .5 * _t + np.tile(_w, 5), 7)
+assert np.isnan(_T[:3]).all() and np.isnan(_T[-3:]).all()
+assert np.allclose(_T[3:-3], 10 + .5 * _t[3:-3])
+assert np.allclose(_S, np.tile(_w, 5))
+@hint
+`np.convolve(y, np.ones(m) / m, mode="valid")` gives the moving mean; it belongs to the positions h … n − h − 1 with h = m // 2.
+@hint
+`np.nanmean(rest[i::m])` averages every m-th value starting at i.
+@sol
+def decompose(y, m):
+    h = m // 2
+    trend = np.full(len(y), np.nan)
+    trend[h:len(y) - h] = np.convolve(y, np.ones(m) / m, mode="valid")
+    rest = y - trend
+    season = np.array([np.nanmean(rest[i::m]) for i in range(m)])
+    season -= season.mean()
+    return trend, np.resize(season, len(y))
+@why
+Over any 7 days in a row the weekly pattern adds up to zero, so it vanishes from the mean. For an even period, such as 12 months, the two end months get half a weight.
+@end
+
+## Memory: autocorrelation
+
+The **autocorrelation** at lag k is the correlation of the series with itself k steps earlier. White noise has none. If deviations last for days, the autocorrelation falls slowly.
+
+@run
+rest = milk["milk_kg"] - milk["milk_kg"].rolling(31, center=True).mean()
+rest = rest.dropna()
+for lag in (1, 2, 3, 7, 14):
+    print(f"lag {lag:2}: {rest.autocorr(lag):.2f}")
+@end
+
+This is why you must **not** use ordinary regression or a t-test on daily data as if the days were independent: 1000 days may hold the information of only 100. The effective size for a mean with lag-1 autocorrelation φ is about $n\frac{1-\varphi}{1+\varphi}$.
+
+### Stationary series
+
+A series is **stationary** if its mean, spread and memory stay the same over time. Most methods need that. A trend is removed by **differencing**: $y_t - y_{t-1}$; a season by $y_t - y_{t-12}$.
+
+@ex q27-03 | medium | The autocorrelation function
+`acf(y, lags)` returns the array of autocorrelations for lags 0 … `lags`, with the usual definition $r_k = \frac{\sum_{t=k}^{n-1} (y_t - \bar y)(y_{t-k} - \bar y)}{\sum_t (y_t - \bar y)^2}$. `memory(y)` returns the first lag at which |r| falls below $1.96/\sqrt n$, the limit for pure noise, or `None`.
+@setup
+import numpy as np
+@code
+def acf(y, lags):
+    pass
+
+def memory(y):
+    pass
+@test
+from statsmodels.tsa.stattools import acf as _acf
+_r = np.random.default_rng(1); _y = np.zeros(600)
+for _t in range(1, 600): _y[_t] = .8 * _y[_t - 1] + _r.normal()
+assert np.allclose(acf(_y, 10), _acf(_y, nlags=10))
+assert 5 < memory(_y) < 40
+assert memory(np.tile([1.0, -1], 20)) is None
+@hint
+With `d = y - y.mean()`: `(d[k:] * d[:len(d) - k]).sum()`.
+@sol
+def acf(y, lags):
+    d = y - y.mean()
+    n = len(d)
+    return np.array([(d[k:] * d[:n - k]).sum() for k in range(lags + 1)]) / (d ** 2).sum()
+
+def memory(y):
+    r = acf(y, len(y) // 2)
+    small = np.flatnonzero(np.abs(r) < 1.96 / np.sqrt(len(y)))
+    return int(small[0]) if len(small) else None
+@why
+A peak in the autocorrelation at lag 7 or 12 reveals a season you did not know about. The series +1, −1, +1 … has r = −1, +1, −1 …: a perfect memory that never fades in the range we look at.
+@end
+
+## Forecasting 1: exponential smoothing
+
+The simplest sensible forecast: a weighted mean of the past, with weights that fade: $\ell_t = \alpha y_t + (1-\alpha)\ell_{t-1}$. Large α: nervous. Small α: calm. **Holt** adds a trend, **Holt-Winters** a season.
+
+@run
+from statsmodels.tsa.holtwinters import ExponentialSmoothing
+train, test = monthly["milk_kg"][:"2025-06"], monthly["milk_kg"]["2025-07":"2025-12"]
+fit = ExponentialSmoothing(train, trend="add", seasonal="add", seasonal_periods=12, initialization_method="estimated").fit()
+future = fit.forecast(6)
+last_year = monthly["milk_kg"].shift(12)[test.index]
+print("mean error Holt-Winters:", (future - test).abs().mean().round(1), " same month last year:", (last_year - test).abs().mean().round(1))
+@end
+
+::: {.callout-warning title="Always beat the naive forecast"}
+"Tomorrow is like today" and "this July is like last July" cost nothing. A complicated model that does not beat them is worthless, and that happens surprisingly often.
+:::
+
+@ex q27-04 | medium | Holt's method
+`holt(y, alpha, beta, h)`: start with level = y[0] and trend = y[1] − y[0]. For each later value: $\ell' = \alpha y_t + (1-\alpha)(\ell + b)$, $b' = \beta(\ell' - \ell) + (1-\beta) b$. Return the list of the next h forecasts, $\ell + i\,b$, rounded to 4.
+@code
+def holt(y, alpha, beta, h):
+    pass
+@test
+assert holt([10, 12, 14, 16], .5, .5, 3) == [18, 20, 22]
+assert holt([10, 12, 11, 15], .6, .3, 2) == [16.1652, 17.8664]
+assert holt([5, 5, 5], .2, .2, 1) == [5]
+@hint
+Keep the old level until the new trend is computed. The loop starts at the second value.
+@sol
+def holt(y, alpha, beta, h):
+    level, trend = y[0], y[1] - y[0]
+    for value in y[1:]:
+        old = level
+        level = alpha * value + (1 - alpha) * (level + trend)
+        trend = beta * (level - old) + (1 - beta) * trend
+    return [round(level + i * trend, 4) for i in range(1, h + 1)]
+@why
+A perfect line is continued perfectly, whatever α and β are. Choose α and β by minimising the one-step errors on past data (module 20).
+@end
+
+## Forecasting 2: ARIMA
+
+- **AR(p)**, autoregressive: today depends on the last p days: $y_t = c + \varphi_1 y_{t-1} + \dots + e_t$
+- **I(d)**, integrated: difference d times first
+- **MA(q)**, moving average: today depends on the last q *surprises*
+
+**SARIMAX** adds a season and outside variables, such as temperature.
+
+@run
+import warnings; warnings.filterwarnings("ignore")
+from statsmodels.tsa.statespace.sarimax import SARIMAX
+heat = (milk["temp_c"] - 20).clip(lower=0).rename("heat")
+model = SARIMAX(milk["milk_kg"][:"2025-07"], exog=heat[:"2025-07"], order=(1, 1, 1)).fit(disp=0)
+print(model.params.round(2).to_dict())
+f = model.get_forecast(14, exog=heat["2025-08-01":"2025-08-14"])
+band = f.conf_int()
+truth = milk["milk_kg"]["2025-08-01":"2025-08-14"]
+print("days inside the 95% band:", ((truth >= band.iloc[:, 0]) & (truth <= band.iloc[:, 1])).sum(), "of 14")
+print("half width on day 1 and day 14:", ((band.iloc[[0, 13], 1] - band.iloc[[0, 13], 0]) / 2).round(0).tolist())
+@end
+
+The heat effect was built into the data as −5 kg for each degree above 20 °C, and the model recovers it approximately. The band gets wider with time: the future is less and less certain, and a good forecast *says so*.
+
+@ex q27-05 | hard | Fit and forecast an AR(1)
+`ar1(y)` estimates $y_t = c + \varphi y_{t-1} + e_t$ by least squares and returns `(c, phi, sigma)` (sigma: residual sd with n − 1 − 2 degrees of freedom, n = length of y). `forecast(y, h)` returns `(mean, half)`, two arrays of length h: repeat the equation for the mean; the 95% half width at step i is $1.96\,\sigma\sqrt{1 + \varphi^2 + \dots + \varphi^{2(i-1)}}$.
+@setup
+import numpy as np
+@code
+def ar1(y):
+    pass
+
+def forecast(y, h):
+    pass
+@test
+_r = np.random.default_rng(2); _y = np.full(3000, 50.0)
+for _t in range(1, 3000): _y[_t] = 10 + .8 * _y[_t - 1] + _r.normal(0, 2)
+_c, _p, _s = ar1(_y)
+assert abs(_p - .8) < .04 and abs(_c / (1 - _p) - 50) < 1 and abs(_s - 2) < .1
+_m, _h = forecast(_y, 60)
+assert np.isclose(_m[0], _c + _p * _y[-1]) and np.isclose(_h[0], 1.96 * _s)
+assert np.isclose(_m[-1], _c / (1 - _p), atol=.01), "Far ahead the forecast is the long-run mean"
+assert np.isclose(_h[-1], 1.96 * _s / np.sqrt(1 - _p ** 2), atol=1e-3)
+@hint
+Regression of `y[1:]` on `y[:-1]`.
+@hint
+`np.cumsum(phi ** (2 * np.arange(h)))` gives the growing sum.
+@sol
+def ar1(y):
+    X = np.column_stack([np.ones(len(y) - 1), y[:-1]])
+    (c, phi), *_ = np.linalg.lstsq(X, y[1:], rcond=None)
+    error = y[1:] - c - phi * y[:-1]
+    return c, phi, np.sqrt((error ** 2).sum() / (len(y) - 3))
+
+def forecast(y, h):
+    c, phi, sigma = ar1(y)
+    mean, value = [], y[-1]
+    for _ in range(h):
+        value = c + phi * value
+        mean.append(value)
+    return np.array(mean), 1.96 * sigma * np.sqrt(np.cumsum(phi ** (2 * np.arange(h))))
+@why
+A stationary series forgets: after a while the best forecast is simply the mean, with the normal spread of the series. With φ = 1 (a random walk) the band would grow for ever, like √h.
+@end
+
+## Test a forecast fairly
+
+Random cross-validation is **cheating** here: it uses tomorrow to predict yesterday. Use a **rolling origin**: fit on the past, predict the next piece, move forward, repeat. Useful measures: MAE (mean absolute error, in kg) and MASE (MAE divided by the MAE of the naive forecast; below 1 is good).
+
+## Field study in precision feeding
+
+**Forecast origin.** At the start of day t only earlier intakes are known. A trailing mean assumes the recent level remains informative. A centred mean leaks future observations. Evaluate in time order and compare errors before and after ration changes.
+
+@ex field27 | hard | A forecast without tomorrow
+For each day return the mean of the previous k days, using None until a full window exists. Assume positive k.
+@code
+def forecast(xs,k):
+    # Stop the slice at the day being predicted.
+    pass
+@test
+assert forecast([2,4,100,6],2) == [None,None,3,52]
+assert forecast([7],1) == [None]
+@hint
+Stop the slice at the day being predicted.
+@sol
+def forecast(xs,k):
+    return [None if i < k else sum(xs[i-k:i])/k for i in range(len(xs))]
+@why
+Changing 100 cannot affect its own forecast. This simple test catches an accidental inclusion of the current day.
+@end
+
+## The maths behind it: why shocks fade
+
+In an AR(1) a shock of size 1 becomes φ, φ², φ³ … With φ = 0.8 half of it is gone after $\ln 0.5/\ln 0.8 \approx 3.1$ days. This **half-life** is a useful measure of resilience: cows that return quickly to their curve after a hot day or an illness have small φ. Breeders now select for it, using exactly these deviations from the expected lactation curve.
+
+## Practice
+
+@ex q27-06 | easy | Half-life
+Return the half-life in days for a given φ between 0 and 1, rounded to 1 decimal, and `None` for φ ≥ 1 (never) and `0` for φ ≤ 0.
+@setup
+import math
+@code
+def half_life(phi):
+    pass
+@test
+assert half_life(.8) == 3.1
+assert half_life(.5) == 1
+assert half_life(1) is None and half_life(0) == 0
+@hint
+φ^d = 0.5 → d = ln 0.5 / ln φ.
+@sol
+def half_life(phi):
+    if phi >= 1:
+        return None
+    if phi <= 0:
+        return 0
+    return round(math.log(0.5) / math.log(phi), 1)
+@why
+The special cases come first, because the logarithm fails there.
+@end
+
+@ex q27-07 | medium | Alarm: something is wrong with the cow
+`alarms(y, window, limit)`: for each day t ≥ window, compare y[t] with the mean and sd (ddof=1) of the `window` days **before** it. Return the list of days with z = (y − mean)/sd below −limit.
+@setup
+import numpy as np
+@code
+def alarms(y, window, limit):
+    pass
+@test
+_y = np.array([30, 31, 29, 30, 30, 31, 30, 22, 30, 31.0])
+assert alarms(_y, 5, 3) == [7]
+_r = np.random.default_rng(3).normal(30, 1, 2000)
+assert len(alarms(_r, 30, 3)) < 15
+_c = _y.copy(); _c[9] = 0; assert alarms(_c, 5, 3)[0] == 7, "The future does not influence earlier alarms"
+@hint
+`y[t - window:t]` ends just before day t.
+@sol
+def alarms(y, window, limit):
+    found = []
+    for t in range(window, len(y)):
+        past = y[t - window:t]
+        if (y[t] - past.mean()) / past.std(ddof=1) < -limit:
+            found.append(t)
+    return found
+@why
+If day t were part of its own window, the drop would hide itself. Milking robots use such rules to detect mastitis. After an alarm, the bad day inflates the sd of the following windows; real systems use the median and leave out days with alarms.
+@end
+
+## Projects
+
+@ex j27-1 | project | Beginner project: a monthly milk report
+`monthly_report(daily)` gets a daily Series with a date index and some `NaN`. Return a DataFrame with a month-start index and the columns `mean` (1 decimal, ignoring NaN), `days` (number of days with data), `change` (percent change of the mean against the previous month, 1 decimal) and `complete` (True if at most 2 days of the month are missing; use the true length of the month).
+@setup
+import pandas as pd, numpy as np
+@code
+def monthly_report(daily):
+    pass
+@test
+_s = pd.Series(100.0, index=pd.date_range("2024-01-01", "2024-03-10")); _s["2024-02"] = 110; _s.iloc[[3, 4, 5]] = np.nan
+_r = monthly_report(_s)
+assert _r.index.strftime("%Y-%m-%d").tolist() == ["2024-01-01", "2024-02-01", "2024-03-01"]
+assert _r["days"].tolist() == [28, 29, 10]
+assert _r["change"].fillna(0).tolist() == [0, 10.0, -9.1]
+assert _r["complete"].tolist() == [False, True, False]
+@hint
+`resample("MS").agg(["mean", "count"])` does most of the work. `index.days_in_month` knows the calendar.
+@sol
+def monthly_report(daily):
+    table = daily.resample("MS").agg(["mean", "count"])
+    out = pd.DataFrame(index=table.index)
+    out["mean"] = table["mean"].round(1)
+    out["days"] = table["count"]
+    out["change"] = (table["mean"].pct_change() * 100).round(1)
+    out["complete"] = table.index.days_in_month - table["count"] <= 2
+    return out
+@why
+The column `complete` protects the reader from comparing ten days of March with a full February. Compute the change from the unrounded means and round only the result.
+@end
+
+@ex j27-2 | project | Intermediate project: a forecasting contest
+Forecast functions take `(train, h)` and return an array of h values.
+
+- `naive(train, h)`: repeats the last value.
+- `seasonal_naive(train, h, m=12)`: repeats the last m values as often as needed.
+- `rolling(y, forecaster, start, h)`: for each origin t = start, start + 1, … with t + h ≤ len(y), fit on `y[:t]` and predict the next h. Return the mean absolute error over all predictions.
+- `contest(y, forecasters, start, h)`: a list of `(name, MAE, MASE)`, best first, rounded to 3; MASE = MAE ÷ MAE of `naive`.
+@setup
+import numpy as np
+@code
+def naive(train, h):
+    pass
+
+def seasonal_naive(train, h, m=12):
+    pass
+
+def rolling(y, forecaster, start, h):
+    pass
+
+def contest(y, forecasters, start, h):
+    pass
+@test
+assert naive(np.array([1, 2, 3.0]), 2).tolist() == [3, 3]
+assert seasonal_naive(np.arange(24.0), 14).tolist() == [*range(12, 24), 12, 13]
+assert rolling(np.array([1, 2, 4, 7.0]), naive, 2, 1) == 2.5
+_t = np.arange(72); _y = 100 + 20 * np.sin(2 * np.pi * _t / 12) + np.random.default_rng(1).normal(0, 1, 72)
+_o = contest(_y, {"naive": naive, "seasonal": seasonal_naive, "mean": lambda a, h: np.full(h, a.mean())}, 36, 6)
+assert _o[0][0] == "seasonal" and _o[0][2] < .15
+assert [r for r in _o if r[0] == "naive"][0][2] == 1
+_seen = []; rolling(_y, lambda a, h: (_seen.append(len(a)), np.zeros(h))[1], 60, 6); assert _seen == list(range(60, 67)), "Only the past is used"
+@hint
+`np.resize(train[-m:], h)` repeats a piece until the length is h.
+@sol
+def naive(train, h):
+    return np.full(h, train[-1])
+
+def seasonal_naive(train, h, m=12):
+    return np.resize(train[-m:], h)
+
+def rolling(y, forecaster, start, h):
+    errors = [np.abs(forecaster(y[:t], h) - y[t:t + h]).mean() for t in range(start, len(y) - h + 1)]
+    return float(np.mean(errors))
+
+def contest(y, forecasters, start, h):
+    base = rolling(y, naive, start, h)
+    results = []
+    for name, f in forecasters.items():
+        mae = rolling(y, f, start, h)
+        results.append((name, round(mae, 3), round(mae / base, 3)))
+    return sorted(results, key=lambda r: r[1])
+@why
+Because every forecaster is a function with the same shape, you can add ARIMA or a neural network later without touching the contest. Fixing the rules first and letting the methods compete afterwards is how the famous forecasting competitions (M1 to M6) work.
+@end
+
+@ex j27-3 | project | Advanced project: heat stress with delayed effects
+Milk may fall one or two days *after* a hot day. Model: $y_t = a + b\,t + \sum_{k=1}^{2}(s_k\sin\frac{2\pi k t}{365.25} + c_k\cos\frac{2\pi k t}{365.25}) + \sum_{j=0}^{J}\beta_j\,\text{heat}_{t-j} + u_t$ with AR(1) errors $u_t = \varphi u_{t-1} + e_t$ and heat = max(0, temp − 20).
+
+`heat_model(y, temp, J)` returns a dictionary with `beta` (array of the J + 1 heat effects), `se`, `phi`, and `total` (their sum). Drop the first J days. Method (**Cochrane-Orcutt**): ordinary least squares → φ = lag-1 regression of the residuals (without intercept) → transform $y_t - \varphi y_{t-1}$ and every column of X in the same way (this loses one more day) → least squares again; repeat 20 times from the **original** data.
+@setup
+import numpy as np
+@code
+def heat_model(y, temp, J):
+    pass
+@test
+def _sim(seed, n=1100):
+    r = np.random.default_rng(seed); t = np.arange(n); temp = 12 - 14 * np.cos(2 * np.pi * t / 365.25) + r.normal(0, 4, n)
+    h = np.maximum(0, temp - 20); u = np.zeros(n)
+    for i in range(1, n): u[i] = .7 * u[i - 1] + r.normal(0, 5)
+    return 1000 + .05 * t + 40 * np.sin(2 * np.pi * t / 365.25) - 1 * h - 4 * np.r_[0, h[:-1]] - 2 * np.r_[0, 0, h[:-2]] + u, temp
+_o = [heat_model(*_sim(s), 3) for s in range(12)]
+assert np.allclose(np.mean([o["beta"] for o in _o], axis=0), [-1, -4, -2, 0], atol=.35)
+assert abs(np.mean([o["phi"] for o in _o]) - .7) < .05
+_B = np.array([o["beta"] for o in _o]); _E = np.array([o["se"] for o in _o])
+assert .5 < _B.std(0, ddof=1).mean() / _E.mean() < 1.6, "The standard errors tell the truth"
+assert np.isclose(_o[0]["total"], _o[0]["beta"].sum())
+@hint
+Lagged heat: column j is `heat[J - j : n - j]`, which matches the days J … n − 1.
+@hint
+A helper `fit(X, y)` that returns b, residuals and standard errors is used twice in each round.
+@hint
+Scale the time column (for example t/1000), so that XᵀX is well conditioned.
+@sol
+def heat_model(y, temp, J):
+    n = len(y)
+    t, heat = np.arange(J, n), np.maximum(0, temp - 20)
+    columns = [np.ones(n - J), t / 1000]
+    for k in (1, 2):
+        angle = 2 * np.pi * k * t / 365.25
+        columns += [np.sin(angle), np.cos(angle)]
+    first = len(columns)
+    columns += [heat[J - j:n - j] for j in range(J + 1)]
+    X, Y = np.column_stack(columns), y[J:]
+
+    def fit(A, z):
+        b = np.linalg.lstsq(A, z, rcond=None)[0]
+        e = z - A @ b
+        cov = np.linalg.inv(A.T @ A) * (e @ e) / (len(z) - A.shape[1])
+        return b, np.sqrt(np.diag(cov))
+
+    b, _ = fit(X, Y)
+    for _ in range(20):
+        u = Y - X @ b
+        phi = (u[1:] @ u[:-1]) / (u[:-1] @ u[:-1])
+        b, se = fit(X[1:] - phi * X[:-1], Y[1:] - phi * Y[:-1])
+    beta = b[first:]
+    return {"beta": beta, "se": se[first:], "phi": float(phi), "total": float(beta.sum())}
+@why
+The worst day is the day *after* the heat. An analysis with today's temperature only would find −1 and miss most of the loss of −7 kg per degree. Ignoring the autocorrelation would leave the estimates roughly right but the standard errors wrong. Transforming the data until the errors are independent is the same idea as rotating them in module 26.
+@end
+
+**Read more:** Hyndman and Athanasopoulos, [*Forecasting: Principles and Practice*](https://otexts.com/fpp3/) (free); [pandas: time series](https://pandas.pydata.org/docs/user_guide/timeseries.html); [statsmodels: time series](https://www.statsmodels.org/stable/tsa.html).

@@ -1,0 +1,330 @@
+# Testing, monitoring and responsible deployment {#sec-operations}
+
+::: {.lead}
+A feed forecast passed its test in March. In June, one farm switches from kilograms to grams. A prediction service needs a way to notice, pause and explain what changed.
+:::
+
+## Reproduce the result
+
+Keep the analysis code under Git. Record the data version, unit definitions, split IDs, package versions, seed and metrics for every run. MLflow can track these together. A Docker image captures a software environment. Neither tool can reconstruct an undocumented change in sensor calibration.
+
+
+```{.python .run}
+records=[("A",2,"kg"),("B",2500,"g")]
+print([tag for tag,x,unit in records if unit!="kg"])
+```
+
+
+
+:::: {#q45-1 .exercise level="easy" title="Check the contract"}
+
+Accept only finite nonnegative numeric measurements labelled kg. Exclude booleans.
+
+```{.python .starter}
+def valid(x,unit):
+    # Check the contract
+    pass
+```
+
+```{.python .tests}
+assert valid(0,"kg") is True
+assert not valid(True,"kg")
+assert not valid(float("inf"),"kg")
+assert not valid(4,"g")
+```
+
+::: {.hint}
+Check type and unit before range.
+:::
+
+::: {.solution}
+```python
+def valid(x,unit):
+    import math
+    return unit=="kg" and type(x) in (float,int) and math.isfinite(x) and x>=0
+```
+
+Silent conversion hides a changed instrument contract.
+:::
+
+::::
+
+
+## Monitor the right quantity
+
+Data drift means inputs change distribution. Concept drift means the relationship between inputs and outcome changes. A shift in the input mean can flag a unit problem, but a stable mean cannot guarantee stable predictions. When labels arrive, compare errors by farm and season. Permuting a feature and measuring a loss increase probes model reliance, with caution when predictors are correlated.
+
+
+:::: {#q45-2 .exercise level="medium" title="Size a shift"}
+
+Return the signed mean shift in units of baseline population standard deviation. Return None if the baseline is constant.
+
+```{.python .starter}
+def shift(old,new):
+    # Size a shift
+    pass
+```
+
+```{.python .tests}
+assert shift([1,3],[5])==3
+assert shift([2,2],[3]) is None
+```
+
+::: {.hint}
+Use only old observations for the reference scale.
+:::
+
+::: {.solution}
+```python
+def shift(old,new):
+    from statistics import mean,pstdev
+    s=pstdev(old)
+    return (mean(new)-mean(old))/s if s else None
+```
+
+A zero spread gives no unit for measuring a shift.
+:::
+
+::::
+
+
+## Decide when to pause
+
+Continuous integration runs tests on each change. Before release, score a candidate beside the current model without changing decisions. Define a rollback rule, an owner for reviews and a manual fallback. Record the intended population and known failures in a model card. Keep private records out of public notebooks and logs.
+
+
+:::: {#q45-3 .exercise level="hard" title="An error budget"}
+
+For nonempty signed errors return the fraction with magnitude strictly above limit.
+
+```{.python .starter}
+def breaches(errors,limit):
+    # An error budget
+    pass
+```
+
+```{.python .tests}
+assert breaches([-3,2],2)==.5
+assert breaches([0],1)==0
+```
+
+::: {.hint}
+Compare absolute values to the limit.
+:::
+
+::: {.solution}
+```python
+def breaches(errors,limit):
+    return sum(abs(x)>limit for x in errors)/len(errors)
+```
+
+The strict inequality includes equality in the acceptable range.
+:::
+
+::::
+
+
+## Independent practice
+
+
+:::: {#q45-4 .exercise level="medium" title="Predict · Check the contract"}
+
+How many records pass among (0,kg), (1,g) and (−1,kg)? Store your result in `answer`.
+
+```{.python .starter}
+# Work from the inputs in the question.
+answer = None
+```
+
+```{.python .tests}
+assert answer == 1
+```
+
+::: {.hint}
+Check type and unit before range.
+:::
+
+::: {.solution}
+```python
+answer = 1
+```
+
+Zero is allowed and the other two violate the contract.
+:::
+
+::::
+
+
+
+:::: {#q45-5 .exercise level="medium" title="Predict · Size a shift"}
+
+Baseline mean is 4 with spread 2. What is the standardised shift to mean 10? Store your result in `answer`.
+
+```{.python .starter}
+# Work from the inputs in the question.
+answer = None
+```
+
+```{.python .tests}
+assert answer == 3
+```
+
+::: {.hint}
+Use only old observations for the reference scale.
+:::
+
+::: {.solution}
+```python
+answer = 3
+```
+
+A six-unit difference is three spreads.
+:::
+
+::::
+
+
+
+:::: {#q45-6 .exercise level="medium" title="Predict · An error budget"}
+
+What fraction exceed 2 in magnitude among −2, 1, 3 and 0? Store your result in `answer`.
+
+```{.python .starter}
+# Work from the inputs in the question.
+answer = None
+```
+
+```{.python .tests}
+assert answer == 0.25
+```
+
+::: {.hint}
+Compare absolute values to the limit.
+:::
+
+::: {.solution}
+```python
+answer = 0.25
+```
+
+Only 3 lies outside the interval.
+:::
+
+::::
+
+
+## Projects
+
+
+:::: {#j45-1 .exercise level="project" title="Beginner project · Break down performance"}
+
+From (farm, observed, predicted) rows return a dictionary of (count, MAE) per farm. Identify how a large farm can hide a failure.
+
+```{.python .starter}
+def report(rows):
+    # Break down performance
+    pass
+```
+
+```{.python .tests}
+assert report([("A",1,2),("A",4,1),("B",0,0)])=={"A":(2,2),"B":(1,0)}
+assert report([])=={}
+```
+
+::: {.hint}
+Store absolute misses by farm.
+:::
+
+::: {.solution}
+```python
+def report(rows):
+    d={}
+    for k,y,p in rows:
+        d.setdefault(k,[]).append(abs(y-p))
+    return {k:(len(v),sum(v)/len(v)) for k,v in d.items()}
+```
+
+Reporting counts makes a single-case result visible.
+:::
+
+::::
+
+
+
+:::: {#j45-2 .exercise level="project" title="Intermediate project · Build a release gate"}
+
+Given baseline and candidate farm MAE dictionaries, return sorted farm IDs that are missing, have invalid candidate values (negative or nonfinite), or exceed baseline plus tolerance. Include unexpected farms for review.
+
+```{.python .starter}
+def gate(old,new,tol):
+    # Build a release gate
+    pass
+```
+
+```{.python .tests}
+assert gate({"a":2,"b":3},{"a":3,"c":1},1)==["b","c"]
+assert gate({"A":1},{"A":float("nan")},0)==["A"]
+assert gate({"A":1},{"A":2},0)==["A"]
+```
+
+::: {.hint}
+Compare the union of keys, checking membership first.
+:::
+
+::: {.solution}
+```python
+def gate(old,new,tol):
+    import math
+    return sorted(k for k in old.keys()|new.keys() if k not in old or k not in new or not math.isfinite(new[k]) or not 0<=new[k]<=old[k]+tol)
+```
+
+A missing farm cannot silently pass. A new farm needs its own evidence.
+:::
+
+::::
+
+
+
+:::: {#j45-3 .exercise level="project" title="Advanced project · Monitor a live stream"}
+
+For signed daily errors return the first zero-based end index where the trailing k-day MAE exceeds limit for m consecutive full windows, or None. Assume positive k and m. Use linear time and test recovery after a quiet day.
+
+```{.python .starter}
+def alarm(errors,k,m,limit):
+    # Monitor a live stream
+    pass
+```
+
+```{.python .tests}
+assert alarm([3,-3,3],2,2,2)==2
+assert alarm([5,0,5,5],1,2,3)==3
+assert alarm([9],2,1,1) is None
+assert alarm([2,2],1,1,2) is None
+```
+
+::: {.hint}
+Maintain a running total and reset the streak on any acceptable full window.
+:::
+
+::: {.solution}
+```python
+def alarm(errors,k,m,limit):
+    total=streak=0
+    for i,e in enumerate(errors):
+        total+=abs(e)
+        if i>=k:
+            total-=abs(errors[i-k])
+        if i>=k-1:
+            streak=streak+1 if total>k*limit else 0
+            if streak>=m:
+                return i
+    return None
+```
+
+Each reading enters and leaves once. Overlapping windows are dependent. Treat an alarm as a review request and measure false alarms on historical data.
+:::
+
+::::
+
+
+**Further reading** · [MLflow tracking](https://mlflow.org/docs/latest/ml/tracking/) · [Model evaluation](https://scikit-learn.org/stable/modules/model_evaluation.html)

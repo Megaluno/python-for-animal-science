@@ -1,0 +1,529 @@
+# Optimization: finding the best answer {#sec-optimization}
+
+::: {.lead}
+Learning from data means choosing the numbers that make the errors as small as possible. This module is about the search itself: which error to measure, which way to walk, and how large a step to take.
+:::
+
+**In this module you will** compare loss functions, program gradient descent and its faster relatives, see what the step size does, add penalties and limits, and fit a lactation curve.
+
+## Loss functions: what counts as bad?
+
+A **loss** turns "how wrong am I?" into one number. The choice decides what the model cares about. Which single number describes the weights 200, 210, 220 and 600 best?
+
+@run
+import numpy as np
+y = np.array([200.0, 210, 220, 600])
+guess = np.linspace(180, 620, 4401)
+squared = ((y[:, None] - guess) ** 2).mean(axis=0)
+absolute = np.abs(y[:, None] - guess).mean(axis=0)
+print("squared error likes ", guess[squared.argmin()], " (the mean is", y.mean(), ")")
+print("absolute error likes", guess[absolute.argmin()], "to 220 (the median is", np.median(y), ")")
+@end
+
+| Loss | Formula for an error *e* | Character |
+|---|---|---|
+| Squared | $e^2$ | large errors hurt a lot; pulled by outliers; leads to the mean |
+| Absolute | $\lvert e\rvert$ | outliers count little; leads to the median |
+| Huber | squared when small, absolute when large | a compromise |
+| Log loss | $-\ln(\text{probability of what happened})$ | for yes/no questions; punishes false certainty |
+| Hinge | $\max(0, 1 - \text{margin})$ | for classifying with a safety margin (Part III) |
+
+@ex q20-01 | easy | The Huber loss
+`huber(e, d)`: for $|e| \le d$ return $\frac12 e^2$, otherwise $d\,(|e| - \frac12 d)$. It must work on whole arrays.
+@setup
+import numpy as np
+@code
+def huber(e, d=1.0):
+    pass
+@test
+assert np.allclose(huber(np.array([0, .5, 1, 3, -3])), [0, .125, .5, 2.5, 2.5])
+assert np.allclose(huber(np.array([4.0]), d=2), [6])
+assert np.isclose(huber(np.array([1.0 + 1e-9]))[0], .5), "No jump at the border"
+@hint
+`np.where(condition, small, large)` picks one of two formulas for each item.
+@sol
+def huber(e, d=1.0):
+    size = np.abs(e)
+    return np.where(size <= d, 0.5 * e ** 2, d * (size - 0.5 * d))
+@why
+The strange $-\frac12 d$ makes both pieces meet with the same height **and** the same slope. Without it gradient methods would stumble at the border.
+@end
+
+## Gradient descent
+
+The gradient points uphill, so walk the other way:
+
+$$\boldsymbol\theta \leftarrow \boldsymbol\theta - \eta\,\nabla L(\boldsymbol\theta)$$
+
+θ ("theta") stands for all the numbers we may choose. η ("eta") is the **step size** or **learning rate**.
+
+@run
+def descend(gradient, start, eta, steps):
+    x, path = start, [start]
+    for _ in range(steps):
+        x = x - eta * gradient(x)
+        path.append(x)
+    return np.array(path)
+grad = lambda x: 2 * (x - 3)                 # the slope of (x - 3)²
+for eta in (0.05, 0.4, 0.95, 1.05):
+    print(f"eta {eta:<5}", descend(grad, 0.0, eta, 25)[[1, 2, 3, 10, 25]].round(3))
+@end
+
+Read the rows. Small: safe but slow. Medium: quick. Almost too large: it jumps from side to side but arrives. Too large: each jump lands further away, and the numbers explode. **If your loss turns into `nan`, make the step smaller.**
+
+### How large may the step be?
+
+For a bowl $\frac12 L x^2$ the error is multiplied by $(1 - \eta L)$ in every step. It shrinks only if $\eta < 2/L$, where $L$ is the largest curvature. In several dimensions the *steepest* direction limits the step and the *flattest* one decides how long you wait. Their ratio is the **condition number**. A long narrow valley has a large one.
+
+@run
+import matplotlib.pyplot as plt
+A = np.diag([1.0, 20.0])                      # flat in x, steep in y
+f = lambda X, Y: 0.5 * (X ** 2 + 20 * Y ** 2)
+X, Y = np.meshgrid(np.linspace(-1, 10, 80), np.linspace(-1.3, 1.3, 80))
+fig, ax = plt.subplots(figsize=(8, 2.8))
+ax.contour(X, Y, f(X, Y), levels=np.geomspace(.1, 60, 12), cmap="Greys")
+p = descend(lambda v: A @ v, np.array([9.0, 1.0]), 0.095, 40)
+ax.plot(p[:, 0], p[:, 1], "o-", ms=3, color="#c1440e")
+ax.set_title("Zigzag in a narrow valley"); plt.show()
+@end
+
+**Scaling the features** makes the valley round. That is why you standardise data before gradient methods.
+
+@ex q20-02 | medium | Linear regression by gradient descent
+`fit_gd(X, y, eta, steps)`: start with zeros and minimise the mean squared error of $\hat y = Xb$. The gradient is $\frac{2}{n} X^\top (Xb - y)$. Return `(b, losses)`, with the loss **before** each step in the list.
+@setup
+import numpy as np
+@code
+def fit_gd(X, y, eta, steps):
+    pass
+@test
+_r = np.random.default_rng(1); _X = np.column_stack([np.ones(80), _r.normal(size=80)]); _y = _X @ [5, 2] + _r.normal(size=80) * .1
+_b, _l = fit_gd(_X, _y, 0.1, 300)
+assert np.allclose(_b, np.linalg.lstsq(_X, _y, rcond=None)[0], atol=1e-6)
+assert len(_l) == 300 and np.isclose(_l[0], (_y ** 2).mean())
+assert all(a >= b - 1e-12 for a, b in zip(_l, _l[1:])), "The loss never goes up"
+@hint
+Compute `error = X @ b - y` once per round and use it for the loss and for the gradient.
+@sol
+def fit_gd(X, y, eta, steps):
+    b, losses = np.zeros(X.shape[1]), []
+    for _ in range(steps):
+        error = X @ b - y
+        losses.append((error ** 2).mean())
+        b = b - eta * 2 / len(y) * X.T @ error
+    return b, losses
+@why
+Always look at the list of losses. Falling and flattening is good, rising means that the step is too large, and still falling at the end means that you stopped too early. For plain regression an exact formula exists (module 24), but this loop also works when there is none.
+@end
+
+## Stochastic gradient descent: learn from a handful
+
+With a million animals each step is expensive. **SGD** uses a small random **batch** for each step. The direction is noisy but right on average, and you can take thousands of steps in the time of one full pass. One pass over all the data is called an **epoch**.
+
+@run
+rng = np.random.default_rng(0)
+n = 20_000
+X = np.column_stack([np.ones(n), rng.normal(size=n)])
+y = X @ np.array([5.0, 2.0]) + rng.normal(size=n)
+b = np.zeros(2)
+for step in range(400):
+    batch = rng.integers(0, n, 32)
+    error = X[batch] @ b - y[batch]
+    eta = 0.1 / (1 + step / 50)               # large steps first, small steps later
+    b -= eta * 2 / 32 * X[batch].T @ error
+print(b.round(3), "after touching", 400 * 32, "of", n, "rows")
+@end
+
+Because of the noise, a constant step never settles. A **decreasing** step does.
+
+### Faster walkers
+
+- **Momentum**: keep part of the last movement, like a heavy ball that rolls through small bumps.
+- **Adam**: give each parameter its own step size, based on its recent gradients. It is the usual first choice for neural networks.
+
+@ex q20-03 | medium | Momentum
+`momentum(gradient, x, eta, beta, steps)`: with speed v starting at 0, repeat $v \leftarrow \beta v + \nabla f(x)$, then $x \leftarrow x - \eta v$. Return the last x.
+@setup
+import numpy as np
+@code
+def momentum(gradient, x, eta, beta, steps):
+    pass
+@test
+_g = lambda v: np.array([1.0, 50.0]) * v
+_s = np.array([10.0, 1.0])
+assert np.allclose(momentum(_g, _s, 0.02, 0, 1), [9.8, 0.0])
+_plain, _fast = momentum(_g, _s, 0.03, 0.0, 100), momentum(_g, _s, 0.03, 0.8, 100)
+assert np.linalg.norm(_fast) < 0.05 * np.linalg.norm(_plain), "Much closer to the minimum in the same time"
+assert np.allclose(_s, [10, 1]), "The start point is unchanged"
+@hint
+`x = x - eta * v` makes a new array; `x -= ...` would change the array of the caller.
+@sol
+def momentum(gradient, x, eta, beta, steps):
+    v = np.zeros_like(x)
+    for _ in range(steps):
+        v = beta * v + gradient(x)
+        x = x - eta * v
+    return x
+@why
+Across the valley the gradients change sign and cancel out; along the valley they all point the same way and add up. The result behaves like a step 1/(1 − β) times larger in the direction that matters.
+@end
+
+## Newton and BFGS: use the curvature
+
+Newton's method divides the gradient by the curvature: $\boldsymbol\theta \leftarrow \boldsymbol\theta - \mathbf H^{-1}\nabla L$. In a bowl it lands on the bottom in **one** step. But the Hessian of a million parameters has 10¹² entries. **BFGS** builds a cheap estimate of the curvature from the gradients it has already seen, and **L-BFGS** remembers only the last few. For small and medium problems use SciPy:
+
+@run
+from scipy.optimize import minimize
+def valley(v): return (1 - v[0]) ** 2 + 100 * (v[1] - v[0] ** 2) ** 2     # Rosenbrock's banana valley
+for method in ("Nelder-Mead", "BFGS", "L-BFGS-B"):
+    r = minimize(valley, x0=[-1.5, 2], method=method)
+    print(f"{method:12} {r.x.round(4)}  function calls: {r.nfev}")
+@end
+
+## Convex or not?
+
+A function is **convex** if a straight line between any two of its points never runs below the curve, like a bowl. Then every local minimum is *the* minimum, and the start does not matter. Linear and logistic regression are convex. Neural networks and mixture models are not: try several starts and keep the best.
+
+@run
+bumpy = lambda x: np.sin(3 * x[0]) + 0.1 * x[0] ** 2
+for start in (-4, -1, 0, 2, 5):
+    r = minimize(bumpy, [start]); print(start, "->", r.x.round(2), round(r.fun, 3))
+@end
+
+## Penalties: pay for large numbers
+
+Adding a penalty keeps the parameters small and the model calm. This is called **regularization**.
+
+- **Ridge** adds $\lambda\sum\beta^2$: everything shrinks, nothing becomes exactly zero.
+- **Lasso** adds $\lambda\sum|\beta|$: unimportant effects become **exactly zero**, so the model is **sparse**, which means mostly zeros.
+
+For one value *z* the lasso answer is called **soft thresholding**: move z towards 0 by λ, and stop at 0.
+
+@ex q20-04 | hard | The lasso by coordinate descent
+Minimise $\frac{1}{2n}\|y - X\beta\|^2 + \lambda\sum|\beta_j|$, changing one β at a time. The columns of X have mean 0 and $\frac1n\sum x_{ij}^2 = 1$, and y has mean 0. For each j: let r be the residual **without** feature j, $z = \frac1n x_j^\top r$, and set $\beta_j$ = soft(z, λ). Go through all features `rounds` times.
+@setup
+import numpy as np
+@code
+def soft(z, lam):
+    pass
+
+def lasso(X, y, lam, rounds=100):
+    pass
+@test
+assert [soft(3, 1), soft(-3, 1), soft(.5, 1)] == [2, -2, 0]
+_r = np.random.default_rng(4); _X = _r.normal(size=(200, 30)); _X = (_X - _X.mean(0)) / _X.std(0)
+_t = np.zeros(30); _t[[2, 7, 20]] = [1.5, -1, .8]
+_y = _X @ _t + _r.normal(size=200) * .5; _y -= _y.mean()
+_b = lasso(_X, _y, 0.15)
+assert np.flatnonzero(_b).tolist() == [2, 7, 20], "Exactly the three real effects are found"
+assert np.allclose(lasso(_X, _y, 0, 500), np.linalg.lstsq(_X, _y, rcond=None)[0], atol=1e-6), "No penalty: ordinary regression"
+assert (lasso(_X, _y, 10) == 0).all(), "A huge penalty: nothing is left"
+@hint
+`soft(z, lam) = np.sign(z) * max(abs(z) - lam, 0)`.
+@hint
+Keep the full residual `r = y - X @ b`. For feature j: `z = X[:, j] @ r / n + b[j]` (this adds its own part back). After changing b[j], correct r by `X[:, j] * (old - new)`.
+@sol
+def soft(z, lam):
+    return np.sign(z) * max(abs(z) - lam, 0)
+
+def lasso(X, y, lam, rounds=100):
+    n, k = X.shape
+    b, r = np.zeros(k), y.copy()
+    for _ in range(rounds):
+        for j in range(k):
+            z = X[:, j] @ r / n + b[j]
+            new = soft(z, lam)
+            r += X[:, j] * (b[j] - new)
+            b[j] = new
+    return b
+@why
+Updating the residual instead of recalculating it makes each step cheap. This is how the famous package `glmnet` works. The lasso chooses SNPs for you, but it also shrinks the ones it keeps, and among strongly linked SNPs it picks one more or less by chance.
+@end
+
+## Limits: optimization with constraints
+
+You want the highest total breeding value, but not too much inbreeding. A **Lagrange multiplier** turns the limit into a price: maximise *value − price × inbreeding* and raise the price until the limit is respected. SciPy handles limits directly:
+
+@run
+ebv = np.array([10.0, 8, 6]); K = np.array([[1, .6, 0], [.6, 1, 0], [0, 0, 1.0]])   # relationships
+result = minimize(lambda c: -c @ ebv, x0=[1/3] * 3, bounds=[(0, 1)] * 3,
+                  constraints=[{"type": "eq", "fun": lambda c: c.sum() - 1},
+                               {"type": "ineq", "fun": lambda c: 0.55 - c @ K @ c}])
+print("share of each bull:", result.x.round(3), " mean value:", round(-result.fun, 2))
+@end
+
+The best bull is not used alone, and the unrelated third bull gets a share although his value is lowest. This method, **optimal contribution selection**, is used in real breeding programmes.
+
+## Field study in energy modelling
+
+**Why a step size matters.** For loss (x−a)² the gradient is 2(x−a). A step of length η multiplies the error by 1−2η. Repeated steps converge from every start only when its absolute value is below one. This argument depends on the curvature of this particular loss.
+
+@ex field20 | hard | Avoid an oscillating estimate
+Return the new estimate after n gradient steps. Reject rates outside the open interval (0,1) with ValueError.
+@code
+def fit_level(x,a,rate,n):
+    # Start by tracing one step with x above the target.
+    pass
+@test
+assert fit_level(8,4,0.5,1) == 4
+assert fit_level(8,4,0.75,2) == 5
+assert raises(ValueError,fit_level,1,2,1,2)
+@hint
+Start by tracing one step with x above the target.
+@sol
+def fit_level(x,a,rate,n):
+    if not 0 < rate < 1:
+        raise ValueError()
+    for _ in range(n):
+        x -= rate * 2 * (x-a)
+    return x
+@why
+At 0.75 the sign reverses but distance halves. At 1 it reverses without shrinking. Convergence requires a shrinking error.
+@end
+
+## The maths behind it: how fast does gradient descent converge?
+
+For a bowl with curvatures between $\mu$ (flattest) and $L$ (steepest), and step $1/L$, the error shrinks at least by the factor $1 - \mu/L$ in each round. With condition number $\kappa = L/\mu = 1000$ that is 0.999, and you need about 7,000 rounds to shrink the error by a factor of 1,000. Momentum changes κ to about √κ, so around 220 rounds are enough. **Good scaling is worth more than a faster computer.**
+
+## Practice
+
+@ex q20-05 | easy | Standardise first
+`standardise(X)` returns `(Z, mean, sd)` with columns of mean 0 and standard deviation 1. A constant column becomes 0 and its `sd` is reported as 1.
+@setup
+import numpy as np
+@code
+def standardise(X):
+    pass
+@test
+_Z, _m, _s = standardise(np.array([[1.0, 7, 200], [3, 7, 300]]))
+assert np.allclose(_Z, [[-1, 0, -1], [1, 0, 1]])
+assert _m.tolist() == [2, 7, 250] and _s.tolist() == [1, 1, 50]
+@hint
+`sd = np.where(sd == 0, 1, sd)` avoids dividing by zero.
+@sol
+def standardise(X):
+    mean, sd = X.mean(axis=0), X.std(axis=0)
+    sd = np.where(sd == 0, 1, sd)
+    return (X - mean) / sd, mean, sd
+@why
+Return the mean and sd as well: new animals must be scaled with the **old** numbers. Scaling them with their own mean is a hidden form of cheating called data leakage.
+@end
+
+@ex q20-06 | medium | Golden section search
+Without any derivative: find the minimum of a function with a single valley between `a` and `b`. Keep two inner points at the golden ratio, throw away the part that cannot contain the minimum, and repeat until the interval is shorter than `tol`. Return the middle.
+@code
+def golden(f, a, b, tol=1e-6):
+    ratio = (5 ** 0.5 - 1) / 2          # 0.618...
+@test
+assert abs(golden(lambda x: (x - 2) ** 2, 0, 10) - 2) < 1e-5
+assert abs(golden(lambda x: abs(x + 1), -5, 3) + 1) < 1e-5
+_n = []
+golden(lambda x: _n.append(1) or (x - 1) ** 2, 0, 4)
+assert len(_n) < 80, "It needs few function calls"
+@hint
+`c = b - ratio * (b - a)` and `d = a + ratio * (b - a)`. If f(c) < f(d), the minimum lies in [a, d]; otherwise in [c, b].
+@sol
+def golden(f, a, b, tol=1e-6):
+    ratio = (5 ** 0.5 - 1) / 2
+    while b - a > tol:
+        c, d = b - ratio * (b - a), a + ratio * (b - a)
+        if f(c) < f(d):
+            b = d
+        else:
+            a = c
+    return (a + b) / 2
+@why
+Like binary search, but for a valley: each round keeps 62% of the interval. It works even where the function has a sharp corner. With the golden ratio one of the two points can be reused in the next round, which halves the calls; try to add that.
+@end
+
+@ex q20-07 | hard | Adam
+Program Adam. With m = v = 0, for t = 1, 2, …: $m \leftarrow .9m + .1g$, $v \leftarrow .999v + .001g^2$, $\hat m = m/(1 - .9^t)$, $\hat v = v/(1 - .999^t)$, $x \leftarrow x - \eta\,\hat m/(\sqrt{\hat v} + 10^{-8})$. Return the last x.
+@setup
+import numpy as np
+@code
+def adam(gradient, x, eta, steps):
+    pass
+@test
+_g = lambda v: np.array([1.0, 10000.0]) * v
+assert np.allclose(adam(_g, np.array([1.0, 1.0]), 0.1, 1), [.9, .9]), "The first step has size eta for every parameter"
+assert np.abs(adam(_g, np.array([1.0, 1.0]), 0.02, 1500)).max() < 1e-2
+@hint
+The hats repair the start: m and v begin at zero and are too small at first.
+@sol
+def adam(gradient, x, eta, steps):
+    m, v = np.zeros_like(x), np.zeros_like(x)
+    for t in range(1, steps + 1):
+        g = gradient(x)
+        m = 0.9 * m + 0.1 * g
+        v = 0.999 * v + 0.001 * g ** 2
+        x = x - eta * (m / (1 - 0.9 ** t)) / (np.sqrt(v / (1 - 0.999 ** t)) + 1e-8)
+    return x
+@why
+One direction is 10,000 times steeper than the other, and still both parameters move at the same speed. Adam brings its own scaling, which explains its popularity when features cannot be scaled by hand.
+@end
+
+## Projects
+
+@ex j20-1 | project | Beginner project: a step size detective
+`explore(gradient, loss, start, etas, steps)` runs gradient descent once for each step size and returns a list of `(eta, final_loss, verdict)`:
+
+- `"diverged"` if the final loss is not finite or larger than the first loss;
+- `"slow"` if the final loss is more than 1% of the first loss;
+- `"good"` otherwise.
+
+`best_eta(...)` with the same arguments returns the step size with the lowest final loss among the good ones, or `None`.
+@setup
+import numpy as np
+@code
+def explore(gradient, loss, start, etas, steps):
+    pass
+
+def best_eta(gradient, loss, start, etas, steps):
+    pass
+@test
+_L = lambda v: float(.5 * (v[0] ** 2 + 20 * v[1] ** 2)); _G = lambda v: np.array([v[0], 20 * v[1]])
+_o = explore(_G, _L, [9.0, 1.0], [.0001, .05, .09, .2, 50], 100)
+assert [x[2] for x in _o] == ["slow", "good", "good", "diverged", "diverged"]
+assert best_eta(_G, _L, [9.0, 1.0], [.0001, .05, .09, .2], 100) == .09
+assert best_eta(_G, _L, [9.0, 1.0], [5], 100) is None
+@hint
+`np.isfinite(value)` is False for `nan` and `inf`. Wrap the loop in `with np.errstate(all="ignore"):` to silence overflow warnings.
+@sol
+def explore(gradient, loss, start, etas, steps):
+    first, report = loss(np.array(start, dtype=float)), []
+    for eta in etas:
+        x = np.array(start, dtype=float)
+        with np.errstate(all="ignore"):
+            for _ in range(steps):
+                x = x - eta * gradient(x)
+            final = loss(x)
+        if not np.isfinite(final) or final > first:
+            verdict = "diverged"
+        elif final > 0.01 * first:
+            verdict = "slow"
+        else:
+            verdict = "good"
+        report.append((eta, final, verdict))
+    return report
+
+def best_eta(gradient, loss, start, etas, steps):
+    good = [(final, eta) for eta, final, v in explore(gradient, loss, start, etas, steps) if v == "good"]
+    return min(good)[1] if good else None
+@why
+Trying step sizes on a logarithmic grid (0.0001, 0.001, 0.01 …) is the first thing professionals do with a new model. The largest step that does not explode is usually close to the best one.
+@end
+
+@ex j20-2 | project | Intermediate project: fit Wood's lactation curve
+Fit $y = a\,t^b e^{-ct}$ to milk records.
+
+- `start_values(t, y)`: the log makes it a straight-line problem: $\ln y = \ln a + b\ln t - ct$. Solve it with `np.linalg.lstsq` and return `(a, b, c)`.
+- `fit_wood(t, y)`: from there, minimise the **sum of squared errors of y itself** with `scipy.optimize.minimize` (or `least_squares`); return `(a, b, c)`.
+- `summary(params)`: a dictionary with `peak_day`, `peak_kg` and `total_305` (sum of the curve for days 1 to 305), each rounded to 1.
+@setup
+import numpy as np
+from scipy.optimize import least_squares, minimize
+@code
+def start_values(t, y):
+    pass
+
+def fit_wood(t, y):
+    pass
+
+def summary(params):
+    pass
+@test
+_t = np.arange(10, 300, 10.0); _w = lambda t, a, b, c: a * t ** b * np.exp(-c * t)
+assert np.allclose(start_values(_t, _w(_t, 18, .2, .004)), [18, .2, .004])
+_y = _w(_t, 18, .2, .004) + np.random.default_rng(2).normal(0, 1.5, len(_t))
+_p = fit_wood(_t, _y); _sse = lambda p: ((_y - _w(_t, *p)) ** 2).sum()
+assert _sse(_p) <= _sse(start_values(_t, _y)) + 1e-9
+assert _sse(_p) <= min(_sse(np.array(_p) * f) for f in ([1.01, 1, 1], [1, 1.02, 1], [1, 1, .98])), "No small change makes it better"
+assert summary((18, .2, .004)) == {"peak_day": 50.0, "peak_kg": 32.2, "total_305": 7826.5}
+@hint
+The matrix has the columns 1, ln t and −t. The first answer is ln a, so take `np.exp` of it.
+@hint
+`least_squares(lambda p: y - curve(t, p), start, x_scale=np.abs(start)).x`. Scaling matters: a is about 18 and c about 0.004.
+@sol
+def curve(t, params):
+    a, b, c = params
+    return a * t ** b * np.exp(-c * t)
+
+def start_values(t, y):
+    X = np.column_stack([np.ones_like(t), np.log(t), -t])
+    (log_a, b, c), *_ = np.linalg.lstsq(X, np.log(y), rcond=None)
+    return np.array([np.exp(log_a), b, c])
+
+def fit_wood(t, y):
+    start = start_values(t, y)
+    return least_squares(lambda p: y - curve(t, p), start, x_scale=np.abs(start)).x
+
+def summary(params):
+    a, b, c = params
+    peak = b / c
+    total = curve(np.arange(1, 306, dtype=float), params).sum()
+    return {"peak_day": round(peak, 1), "peak_kg": round(float(curve(peak, params)), 1), "total_305": round(float(total), 1)}
+@why
+Working with logs is easy, but it weighs errors differently: 1 kg at a low yield counts more than 1 kg at the peak. So the log answer is used only as a **good start** for the real problem. "Simplify for the start, then solve the true problem" is a strategy worth remembering.
+@end
+
+@ex j20-3 | project | Advanced project: optimal contributions
+Choose how much each candidate contributes to the next generation. Contributions `c` are ≥ 0 and add up to 1. Maximise the mean value `c @ ebv`, while the mean relationship `c @ K @ c` stays at or below `limit`.
+
+`contributions(ebv, K, limit)` returns the array c, or raises `ValueError` if even the most careful plan breaks the limit. `frontier(ebv, K, limits)` returns a list of `(limit, best mean value)`, leaving out impossible limits.
+
+Use `scipy.optimize.minimize` with `method="SLSQP"`, giving it gradients so that it is exact.
+@setup
+import numpy as np
+from scipy.optimize import minimize
+@code
+def contributions(ebv, K, limit):
+    pass
+
+def frontier(ebv, K, limits):
+    pass
+@test
+_e = np.array([10.0, 8, 6]); _K = np.array([[1, .6, 0], [.6, 1, 0], [0, 0, 1.0]])
+_c = contributions(_e, _K, 1.0)
+assert np.allclose(_c, [1, 0, 0], atol=1e-4), "Without a real limit the best animal is used alone"
+_c = contributions(_e, _K, .55)
+assert np.isclose(_c.sum(), 1) and _c.min() > -1e-8 and _c @ _K @ _c < .55 + 1e-6
+assert _c @ _e > 8.6
+assert raises(ValueError, contributions, _e, _K, .3)
+_r = np.random.default_rng(1); _G = _r.normal(size=(30, 60)); _G = _G @ _G.T / 60; _v = _r.normal(size=30) * 5
+_f = frontier(_v, _G, [.001, .05, .1, .3, .8])
+assert [x[0] for x in _f][-3:] == [.1, .3, .8]
+assert all(a[1] <= b[1] + 1e-6 for a, b in zip(_f, _f[1:])), "More freedom never hurts"
+@hint
+First minimise `c @ K @ c` alone. If its smallest value is above the limit, raise the error. Otherwise use this safe plan as the start of the main problem.
+@hint
+Gradients: of `-c @ ebv` it is `-ebv`; of `c @ K @ c` it is `2 * K @ c`. Pass them as `jac=` in `minimize` and in each constraint.
+@hint
+Clean up at the end: tiny negative numbers to 0, then divide by the sum.
+@sol
+def contributions(ebv, K, limit):
+    n = len(ebv)
+    total = {"type": "eq", "fun": lambda c: c.sum() - 1, "jac": lambda c: np.ones(n)}
+    options = {"maxiter": 1000, "ftol": 1e-12}
+    safe = minimize(lambda c: c @ K @ c, np.full(n, 1 / n), jac=lambda c: 2 * K @ c, method="SLSQP",
+                    bounds=[(0, 1)] * n, constraints=[total], options=options)
+    if safe.fun > limit + 1e-9:
+        raise ValueError(f"the lowest possible relationship is {safe.fun:.4f}")
+    related = {"type": "ineq", "fun": lambda c: limit - c @ K @ c, "jac": lambda c: -2 * K @ c}
+    best = minimize(lambda c: -c @ ebv, safe.x, jac=lambda c: -ebv, method="SLSQP",
+                    bounds=[(0, 1)] * n, constraints=[total, related], options=options)
+    c = np.clip(best.x, 0, None)
+    return c / c.sum()
+
+def frontier(ebv, K, limits):
+    points = []
+    for limit in limits:
+        try:
+            points.append((limit, float(contributions(ebv, K, limit) @ ebv)))
+        except ValueError:
+            continue
+    return points
+@why
+The frontier shows the price of diversity: every point is a sensible plan, and people, not the program, must choose one. Investment managers solve the same equation with money in place of bulls and risk in place of relationship (Markowitz, 1952). The problem is convex, so the solver cannot be trapped in a false optimum.
+@end
+
+**Read more:** *Mathematics for Machine Learning*, chapter 7; [SciPy optimization](https://docs.scipy.org/doc/scipy/tutorial/optimize.html).

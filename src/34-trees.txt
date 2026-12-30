@@ -1,0 +1,222 @@
+# Trees, forests and boosting {#sec-trees}
+
+::: {.lead}
+A poultry unit logs feeder visits and camera outages. Can we predict which intervals need a human check? A decision tree asks a series of yes or no questions and assigns one prediction to each final group, called a leaf.
+:::
+
+## Learn a split
+
+A pure leaf has one class. If fraction p needs review, two independent labels drawn from the leaf disagree with probability p(1−p)+(1−p)p. This is Gini impurity. Compare a parent with the size-weighted impurity of its children. Weighting prevents a tiny perfect leaf from drowning out a large messy one.
+
+@run
+for p in [0,.25,.5,.75,1]:
+    print(p,2*p*(1-p))
+@end
+
+@ex q34-1 | easy | Impurity
+Return binary Gini impurity given a positive-class proportion.
+@code
+def gini(p):
+    # Impurity
+    pass
+@test
+assert gini(0)==0
+assert gini(.25)==.375
+assert gini(.5)==.5
+@hint
+Imagine two draws with replacement.
+@sol
+def gini(p):
+    return 2*p*(1-p)
+@why
+The two orders of disagreement count equally.
+@end
+
+## Control depth
+
+A deep tree can memorise equipment noise. Limit depth or require several training examples per leaf. A **bootstrap** sample draws with replacement. Bagging averages trees trained on different bootstrap samples. A random forest also limits candidate features at a split. The benefit comes from cancelling different errors. Trees making identical mistakes cannot help each other.
+
+@run
+from sklearn.tree import DecisionTreeClassifier, export_text
+m=DecisionTreeClassifier(max_depth=1,random_state=0).fit([[1],[2],[6],[7]],[1,1,0,0])
+print(export_text(m,feature_names=["visits"]))
+@end
+
+The midpoint is 4. Values between 2 and 6 were never observed. The learned split gives a rule for that gap, with no direct evidence of a biological threshold.
+
+@ex q34-2 | medium | Find unused pens
+Return sorted indices absent from a bootstrap draw of indices from 0 to n−1.
+@code
+def unused(n,draw):
+    # Find unused pens
+    pass
+@test
+assert unused(4,[1,1,2,2])==[0,3]
+assert unused(2,[1,0])==[]
+@hint
+Remove any index used at least once.
+@sol
+def unused(n,draw):
+    return sorted(set(range(n))-set(draw))
+@why
+Out-of-bag rows can be scored by trees that missed them. Related records may remain in training.
+@end
+
+## Correct mistakes in sequence
+
+For squared loss, the negative gradient of half the squared error is observed minus predicted. Boosting fits a small tree to these residuals, adds a fraction of its prediction and repeats. XGBoost also uses curvature and penalties to control tree complexity. Choose the stopping round with validation data.
+
+@ex q34-3 | hard | Correction
+Return prediction p after a learning-rate r step towards observation y.
+@code
+def step(p,y,r):
+    # Correction
+    pass
+@test
+assert step(6,2,.25)==5
+assert step(2,8,.5)==5
+@hint
+Keep the sign of the residual.
+@sol
+def step(p,y,r):
+    return p+r*(y-p)
+@why
+A correction can decrease a prediction.
+@end
+
+## Independent practice
+
+@ex q34-4 | medium | Trace · Impurity
+Which leaf is most mixed? Set `choice` to the number of the best answer.
+
+1. All clear
+2. Half flagged
+3. All flagged
+@code
+# Trace · Impurity
+
+@test
+assert choice == 2
+@hint
+Imagine two draws with replacement.
+@sol
+choice = 2
+@why
+Half flagged The two orders of disagreement count equally.
+@end
+
+@ex q34-5 | hard | Diagnose · Find unused pens
+Why can an index occur twice? Set `choice` to the number of the best answer.
+
+1. Sampling with replacement
+2. A larger tree depth
+3. Gini impurity
+@code
+# Diagnose · Find unused pens
+
+@test
+assert choice == 1
+@hint
+Remove any index used at least once.
+@sol
+choice = 1
+@why
+Sampling with replacement Out-of-bag rows can be scored by trees that missed them. Related records may remain in training.
+@end
+
+@ex q34-6 | extreme | Challenge · Correction
+At rate 0.1 how much of a perfect residual correction remains? Set `choice` to the number of the best answer.
+
+1. 10%
+2. 90%
+3. None
+@code
+# Challenge · Correction
+
+@test
+assert choice == 2
+@hint
+Keep the sign of the residual.
+@sol
+choice = 2
+@why
+90% A correction can decrease a prediction.
+@end
+
+## Projects
+
+@ex j34-1 | project | Beginner project · Score a candidate split
+Given two nonempty lists of binary review flags, return the reduction in Gini impurity. Compare a perfect split to a balanced one.
+@code
+def gain(a,b):
+    # Score a candidate split
+    pass
+@test
+assert gain([1,1],[0,0])==.5
+assert gain([1,0],[1,0])==0
+assert abs(gain([1],[0,0,1])-1/6)<1e-8
+@hint
+Compute the parent on the combined labels.
+@sol
+def gain(a,b):
+    def g(v):
+        p=sum(v)/len(v)
+        return 2*p*(1-p)
+    return g(a+b)-(len(a)*g(a)+len(b)*g(b))/len(a+b)
+@why
+Removing one pure case can still leave uncertainty in the larger child.
+@end
+
+@ex j34-2 | project | Intermediate project · Train a regression stump
+From at least two distinct scalar inputs x and paired outcomes y, choose the midpoint between successive distinct values minimising total squared error around each side’s mean. Return the smallest best midpoint.
+@code
+def stump(x,y):
+    # Train a regression stump
+    pass
+@test
+assert stump([6,1,2,7],[9,1,1,9])==4
+assert stump([1,2,3],[2,2,2])==1.5
+@hint
+Try each boundary once and keep inputs paired with responses.
+@sol
+def stump(x,y):
+    from statistics import mean
+    v=sorted(set(x))
+    def loss(t):
+        groups=[[a for z,a in zip(x,y) if (z<=t)==k] for k in (True,False)]
+        return sum((a-mean(g))**2 for g in groups for a in g)
+    return min([(a+b)/2 for a,b in zip(v,v[1:])],key=loss)
+@why
+A mean is optimal within each leaf under squared loss. Equal input values must stay together.
+@end
+
+@ex j34-3 | project | Advanced project · Track every boosting round
+Start at mean y. For each of n rounds fit a depth-one DecisionTreeRegressor with random_state=0 to residuals on 2D X. Update by rate r. Return training MSE history including the start. Explain how to choose n on new farms.
+@code
+def boost(X,y,r,n):
+    # Track every boosting round
+    pass
+@test
+import numpy as np
+assert np.allclose(boost([[1],[2]],[0,4],.5,2),[4,1,.25])
+assert np.allclose(boost([[0],[0]],[1,3],.3,1),[1,1])
+@hint
+Save loss before updating and once at the end.
+@sol
+def boost(X,y,r,n):
+    import numpy as np
+    from sklearn.tree import DecisionTreeRegressor
+    y=np.array(y,dtype=float)
+    p=np.full(y.shape,y.mean())
+    hist=[]
+    for i in range(n+1):
+        hist.append(np.mean((y-p)**2))
+        if i<n:
+            tree=DecisionTreeRegressor(max_depth=1,random_state=0).fit(X,y-p)
+            p+=r*tree.predict(X)
+    return hist
+@why
+With a perfect residual tree, halving error quarters MSE. Identical inputs cannot be separated. Use a held-out farm curve for early stopping.
+@end
+
+**Further reading** · [Ensemble methods](https://scikit-learn.org/stable/modules/ensemble.html) · [XGBoost](https://xgboost.readthedocs.io/en/stable/tutorials/model.html)

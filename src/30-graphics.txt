@@ -1,0 +1,579 @@
+# Programs with a face: SVG, games and tkinter {#sec-graphics}
+
+::: {.lead}
+Your analysis is only useful if people use it. This module turns code into pictures, animations and small programs with buttons, and closes Part II with some fun.
+:::
+
+**In this module you will** draw with SVG, turn data into pictures without a plotting library, separate a program's logic from its looks, and build a desktop tool with tkinter.
+
+## SVG: drawing with text
+
+**SVG** (scalable vector graphics) is an image format made of plain text. Instead of pixels it stores shapes, so it stays sharp at any size, and Python can write it with f-strings. The origin (0, 0) is the **top left** corner, and **y grows downwards**.
+
+| Shape | Code |
+|---|---|
+| Rectangle | `<rect x="10" y="20" width="50" height="30" fill="steelblue"/>` |
+| Circle | `<circle cx="40" cy="40" r="15"/>` |
+| Line | `<line x1="0" y1="0" x2="50" y2="50" stroke="black"/>` |
+| Text | `<text x="10" y="20" font-size="12">Cow</text>` |
+| Path | `<path d="M0 0 L50 20 Z"/>` (M = move, L = line, Z = close) |
+
+@run
+def bar_chart(data, width=360, bar=24):
+    top = max(data.values())
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{len(data) * (bar + 8)}">']
+    for i, (name, value) in enumerate(data.items()):
+        y = i * (bar + 8)
+        w = value / top * (width - 150)
+        parts.append(f'<text x="0" y="{y + 17}" font-size="13">{name}</text>')
+        parts.append(f'<rect x="80" y="{y}" width="{w:.1f}" height="{bar}" fill="#0b5d8c"/>')
+        parts.append(f'<text x="{85 + w:.1f}" y="{y + 17}" font-size="13">{value}</text>')
+    return "\n".join(parts + ["</svg>"])
+svg = bar_chart({"Holstein": 240, "Angus": 243, "N'Dama": 117})
+print(svg[:330])
+with open("bars.svg", "w") as f: f.write(svg)       # open this file in any browser
+@end
+
+On your own computer, open `bars.svg` in a browser. In a notebook, `IPython.display.SVG(svg)` shows it.
+
+### From data to pixels: a scale
+
+Every plotting library is built on one small function, the **linear scale**, which maps a data range to a pixel range:
+
+$$\text{pixel} = p_0 + \frac{x - d_0}{d_1 - d_0}(p_1 - p_0)$$
+
+For the y axis simply swap the pixels, because "up" means a smaller number.
+
+@ex q30-01 | easy | A scale and its inverse
+`scale(domain, pixels)` returns a **function** that maps data to pixels. The function has an attribute `.invert` that maps back.
+@code
+def scale(domain, pixels):
+    pass
+@test
+_x = scale((0, 100), (50, 250))
+assert _x(0) == 50 and _x(100) == 250 and _x(25) == 100
+assert _x.invert(100) == 25
+_y = scale((0, 10), (200, 0))
+assert _y(0) == 200 and _y(10) == 0 and _y(2.5) == 150
+@hint
+Define the inner function, then attach the second one: `forward.invert = backward`.
+@sol
+def scale(domain, pixels):
+    (d0, d1), (p0, p1) = domain, pixels
+    def forward(x):
+        return p0 + (x - d0) / (d1 - d0) * (p1 - p0)
+    def backward(p):
+        return d0 + (p - p0) / (p1 - p0) * (d1 - d0)
+    forward.invert = backward
+    return forward
+@why
+`invert` answers "which animal did the user click on?". The inner functions remember d0, d1, p0 and p1 after `scale` has ended; this is called a **closure**, the same trick as in decorators.
+@end
+
+@ex q30-02 | medium | A sparkline
+`sparkline(values, width=100, height=20)` returns an SVG text with exactly one `<polyline>` that shows the series: x runs evenly from 0 to width; the largest value is at y = 0 and the smallest at y = height. Coordinates have 1 decimal, written as `"x,y"` and separated by spaces. If all values are equal, draw the line at half height.
+@setup
+import xml.etree.ElementTree as ET
+@code
+def sparkline(values, width=100, height=20):
+    pass
+@test
+_r = ET.fromstring(sparkline([1, 3, 2])); _n = "{http://www.w3.org/2000/svg}"
+assert _r.tag == _n + "svg" and _r.get("width") == "100"
+assert _r.find(_n + "polyline").get("points") == "0.0,20.0 50.0,0.0 100.0,10.0"
+assert ET.fromstring(sparkline([5, 5])).find(_n + "polyline").get("points") == "0.0,10.0 100.0,10.0"
+@hint
+x of point i: `i / (len(values) - 1) * width`. Use `fill="none"` and a `stroke`, otherwise the area is filled with black.
+@sol
+def sparkline(values, width=100, height=20):
+    low, high = min(values), max(values)
+    points = []
+    for i, v in enumerate(values):
+        x = i / (len(values) - 1) * width
+        y = height / 2 if high == low else (high - v) / (high - low) * height
+        points.append(f"{x:.1f},{y:.1f}")
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">'
+            f'<polyline points="{" ".join(points)}" fill="none" stroke="#0b5d8c"/></svg>')
+@why
+Sparklines, invented by Edward Tufte, are word-sized plots. One for each cow in a herd list shows at a glance who is dropping. The `xmlns` part tells programs that this XML is an SVG.
+@end
+
+## Animation: a picture per time step
+
+@run
+import numpy as np
+import matplotlib.pyplot as plt
+rng = np.random.default_rng(3)
+fig, axes = plt.subplots(1, 4, figsize=(11, 2.8))
+state = np.zeros((40, 40), int); state[20, 20] = 1           # 0 healthy, 1 sick, 2 recovered
+for step in range(31):
+    if step % 10 == 0:
+        axes[step // 10].imshow(state, cmap="viridis", vmin=0, vmax=2); axes[step // 10].set(title=f"day {step}", xticks=[], yticks=[])
+    sick = state == 1
+    near = sum(np.roll(sick, s, a) for s in (-1, 1) for a in (0, 1))
+    new = (state == 0) & (rng.random(state.shape) < 1 - 0.75 ** near)
+    state[sick & (rng.random(state.shape) < 0.15)] = 2
+    state[new] = 1
+fig.tight_layout(); plt.show()
+@end
+
+A disease spreads over a pasture of 40 × 40 animals. In a notebook, `matplotlib.animation.FuncAnimation` joins such pictures into a film. (`np.roll` wraps around the edges, so the pasture is really a ring.)
+
+@ex q30-03 | medium | One step of the spread
+Write the rule as a function **without** wrapping around: `step(state, p, q, u, v)`. State 0/1/2 as above. u and v are tables of uniform random numbers. A healthy cell with k sick neighbours (up, down, left, right) becomes sick if u < 1 − (1 − p)ᵏ; a cell that is sick at the start recovers if v < q. Return a **new** array.
+@setup
+import numpy as np
+@code
+def step(state, p, q, u, v):
+    pass
+@test
+_s = np.zeros((3, 4), int); _s[0, 0] = 1; _z, _o = np.zeros((3, 4)), np.ones((3, 4))
+assert step(_s, 1, 1, _z, _z).tolist() == [[2, 1, 0, 0], [1, 0, 0, 0], [0, 0, 0, 0]]
+assert step(_s, .5, .5, _o, _o).tolist() == _s.tolist()
+assert _s.sum() == 1, "The old state is unchanged"
+_t = np.array([[1, 0, 1]]); assert step(_t, .5, 0, np.full((1, 3), .7), np.ones((1, 3))).tolist() == [[1, 1, 1]], "Two sick neighbours: 75%"
+@hint
+Pad the table of sick cells with zeros: `P = np.pad(sick, 1)`; the neighbours above are `P[:-2, 1:-1]`.
+@sol
+def step(state, p, q, u, v):
+    sick = (state == 1).astype(int)
+    P = np.pad(sick, 1)
+    k = P[:-2, 1:-1] + P[2:, 1:-1] + P[1:-1, :-2] + P[1:-1, 2:]
+    new = state.copy()
+    new[(state == 0) & (u < 1 - (1 - p) ** k)] = 1
+    new[(state == 1) & (v < q)] = 2
+    return new
+@why
+Handing in the random numbers makes the function pure and easy to test: the tests choose them. Such grid worlds are called **cellular automata**; Conway's Game of Life is the most famous.
+@end
+
+## Logic first, looks later
+
+The most important rule for programs with a face: **keep the model apart from the view.** The model knows the facts and the rules and has never heard of buttons. The view shows the model and passes on clicks. Then you can test the model without a screen, and give it a desktop window today and a web page tomorrow.
+
+A game shows it well. In **Breeder's Choice** you run a herd for ten years. Every year you choose two parents, and the calf replaces the weakest animal.
+
+@run
+import random
+class BreedersChoice:
+    """The model: no print, no buttons, only rules."""
+    def __init__(self, seed=1, genes=12, herd=6):
+        self.rng = random.Random(seed)
+        self.herd = [[self.rng.choice([0, 0, 1]) + self.rng.choice([0, 0, 1]) for _ in range(genes)] for _ in range(herd)]
+        self.year = 0
+    def value(self, i): return sum(self.herd[i])
+    def gamete(self, genes): return [self.rng.random() < g / 2 for g in genes]
+    def mate(self, i, j):
+        if i == j: raise ValueError("choose two different animals")
+        calf = [a + b for a, b in zip(self.gamete(self.herd[i]), self.gamete(self.herd[j]))]
+        weakest = min(range(len(self.herd)), key=self.value)
+        self.herd[weakest] = calf
+        self.year += 1
+        return sum(calf)
+    @property
+    def over(self): return self.year >= 10
+
+game = BreedersChoice()
+while not game.over:                                    # a very simple "player"
+    best = sorted(range(6), key=game.value, reverse=True)
+    game.mate(best[0], best[1])
+print("final values:", sorted((game.value(i) for i in range(6)), reverse=True), "of 24 possible")
+@end
+
+Play it: change the strategy in the loop. Is it always best to mate the two best animals?
+
+## A desktop window with tkinter
+
+**tkinter** comes with Python. It does not run inside a web page, so save this as `daily_gain.py` and start it on your computer:
+
+```python
+import tkinter as tk
+from tkinter import ttk
+
+def daily_gain(birth, weaning, days):          # the model: easy to test
+    if days <= 0 or weaning < birth:
+        raise ValueError("please check the numbers")
+    return (weaning - birth) / days
+
+window = tk.Tk()
+window.title("Daily gain")
+fields = {}
+for row, (name, start) in enumerate({"Birth weight (kg)": 40, "Weaning weight (kg)": 240, "Days": 205}.items()):
+    ttk.Label(window, text=name).grid(row=row, column=0, sticky="w", padx=8, pady=4)
+    fields[name] = tk.StringVar(value=start)
+    ttk.Entry(window, textvariable=fields[name], width=10).grid(row=row, column=1, padx=8)
+answer = tk.StringVar(value="Press the button")
+
+def calculate():                               # the view asks the model
+    try:
+        numbers = [float(v.get().replace(",", ".")) for v in fields.values()]
+        answer.set(f"{daily_gain(*numbers):.3f} kg per day")
+    except ValueError as problem:
+        answer.set(f"Error: {problem}")
+
+ttk.Button(window, text="Calculate", command=calculate).grid(row=3, column=0, pady=8)
+ttk.Label(window, textvariable=answer).grid(row=3, column=1)
+window.bind("<Return>", lambda event: calculate())
+window.mainloop()                              # wait for clicks until the window is closed
+```
+
+Three ideas run every graphical program:
+
+1. **Widgets** (labels, entries, buttons) are placed with a layout manager, here `grid`.
+2. **Callbacks**: you hand over a function (`command=calculate`, *without* brackets), and the program calls it on a click.
+3. The **main loop** waits for events. A long calculation inside a callback freezes the window; run it in a separate thread.
+
+@ex q30-04 | hard | The model of an undo button
+A herd editor needs undo and redo. Write `Editor` with `weights` (a dictionary), `set(animal, kg)`, `undo()` and `redo()` (both return `False` if there is nothing to do, otherwise `True`). A new `set` after an undo clears everything that could be redone. Undoing the first entry of an animal removes the animal.
+@code
+class Editor:
+    pass
+@test
+_e = Editor()
+assert _e.undo() is False
+_e.set("A", 200); _e.set("A", 210); _e.set("B", 180)
+assert _e.weights == {"A": 210, "B": 180}
+assert _e.undo() and _e.weights == {"A": 210}
+assert _e.undo() and _e.weights == {"A": 200}
+assert _e.redo() and _e.weights == {"A": 210}
+_e.set("C", 1)
+assert _e.redo() is False and _e.weights == {"A": 210, "C": 1}
+assert _e.undo() and _e.undo() and _e.undo() and _e.weights == {} and _e.undo() is False
+@hint
+Two stacks (module 12). For each change store `(animal, old value, new value)`, with `None` for "was not there".
+@sol
+class Editor:
+    def __init__(self):
+        self.weights, self.done, self.undone = {}, [], []
+
+    def _write(self, animal, kg):
+        if kg is None:
+            self.weights.pop(animal, None)
+        else:
+            self.weights[animal] = kg
+
+    def set(self, animal, kg):
+        self.done.append((animal, self.weights.get(animal), kg))
+        self.undone.clear()
+        self._write(animal, kg)
+
+    def undo(self):
+        if not self.done:
+            return False
+        animal, old, new = self.done.pop()
+        self.undone.append((animal, old, new))
+        self._write(animal, old)
+        return True
+
+    def redo(self):
+        if not self.undone:
+            return False
+        animal, old, new = self.undone.pop()
+        self.done.append((animal, old, new))
+        self._write(animal, new)
+        return True
+@why
+Every change is an object that knows how to go forwards and backwards. Because the model is separate, all rules were tested without opening a window. Text editors, drawing programs and databases work with the same two stacks.
+@end
+
+## Field study in farm dashboards
+
+A display maps quantities onto screen positions. In SVG, y increases downwards. A larger measured value must map to a smaller y if the chart is to read upwards.
+
+@ex field30 | hard | A calibrated gauge
+Map x between low and high to screen height h, clamping values beyond the scale. Raise ValueError for high at or below low.
+@code
+def gauge(x,low,high,h):
+    # First find a fraction, then flip it vertically.
+    pass
+@test
+assert gauge(3,2,6,100) == 75
+assert gauge(8,0,6,100) == 0
+assert gauge(-1,0,6,100) == 100
+assert raises(ValueError,gauge,1,2,2,50)
+@hint
+First find a fraction, then flip it vertically.
+@sol
+def gauge(x,low,high,h):
+    if high <= low:
+        raise ValueError()
+    fraction = (x-low)/(high-low)
+    return h*(1-max(0,min(1,fraction)))
+@why
+Clamping protects the layout. Label off-scale values separately so an extreme observation remains visible.
+@end
+
+## The maths behind it: rotating a shape
+
+To turn a point around the origin by the angle θ, multiply by the rotation matrix of module 18:
+
+$$\begin{bmatrix} x' \\ y' \end{bmatrix} = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}\begin{bmatrix} x \\ y \end{bmatrix}$$
+
+To turn around another centre: subtract the centre, rotate, add it again. Pie charts, clock hands and the circular genome plots of publications use nothing else.
+
+## Practice
+
+@ex q30-05 | easy | Safe text in SVG
+Names such as `N'Dama & <Boran>` would destroy the file, because `<` and `&` have a meaning in SVG. `label(x, y, text)` returns `<text x="…" y="…">…</text>` with the text made safe by `html.escape(text, quote=False)`.
+@setup
+import html
+import xml.etree.ElementTree as ET
+@code
+def label(x, y, text):
+    pass
+@test
+assert ET.fromstring(label(1, 2, "N'Dama & <Boran>")).text == "N'Dama & <Boran>"
+assert label(1, 2, "Angus") == '<text x="1" y="2">Angus</text>'
+@hint
+Escape first, then put the result into the f-string.
+@sol
+def label(x, y, text):
+    return f'<text x="{x}" y="{y}">{html.escape(text, quote=False)}</text>'
+@why
+The same rule as `?` in SQL (module 17): never put foreign text unprotected into a language that a computer will read.
+@end
+
+@ex q30-06 | medium | Nice axis ticks
+Axes should show 0, 50, 100 and not 0, 43.7, 87.4. `ticks(low, high, about=5)`: choose the step from 1, 2, 5, 10, 20, 50 … (and 0.1, 0.2, 0.5 …): the smallest one that is at least (high − low)/about. Return all multiples of the step inside [low, high], as a list rounded to 10 decimals.
+@setup
+import math
+@code
+def ticks(low, high, about=5):
+    pass
+@test
+assert ticks(0, 218.5) == [0, 50, 100, 150, 200]
+assert ticks(0, 1) == [0, .2, .4, .6, .8, 1]
+assert ticks(97, 143) == [100, 110, 120, 130, 140]
+assert ticks(-3, 3, 3) == [-2, 0, 2]
+@hint
+`power = 10 ** math.floor(math.log10(raw))` with raw = (high − low)/about; then try 1, 2, 5 and 10 times this power.
+@hint
+The first tick is `math.ceil(low / step)` times the step. Allow a tiny tolerance (1e-9) for decimal errors.
+@sol
+def ticks(low, high, about=5):
+    raw = (high - low) / about
+    power = 10 ** math.floor(math.log10(raw))
+    step = next(m * power for m in (1, 2, 5, 10) if m * power >= raw * (1 - 1e-9))
+    first, last = math.ceil(low / step - 1e-9), math.floor(high / step + 1e-9)
+    return [round(i * step, 10) for i in range(first, last + 1)]
+@why
+Counting with whole numbers i and multiplying at the end avoids the drift that you get by adding 0.2 again and again.
+@end
+
+## Projects
+
+@ex j30-1 | project | Beginner project: draw a pedigree
+`pedigree_svg(ped, animal)` draws three generations as SVG: the animal, 2 parents, 4 grandparents. `ped` maps animal → `(sire, dam)`; unknown animals are shown as `"?"`. Canvas 480 × 240. Column g (0, 1, 2) has its boxes at x = 10 + 160·g; the 2ᵍ boxes are 130 wide and 24 high and centred at y = 240·(i + ½)/2ᵍ, for i = 0, 1, …; the sire is above the dam. Each box is a `<rect>` followed by a `<text>` with the name, and a `<line>` joins the middle of the right side of each child to the middle of the left side of each parent. Males (every sire) are `fill="#dbe9f1"`, all other boxes `fill="#f6e3da"`.
+@setup
+import xml.etree.ElementTree as ET
+@code
+def pedigree_svg(ped, animal):
+    pass
+@test
+_s = pedigree_svg({"C": ("S", "D"), "S": ("SS", None)}, "C"); _r = ET.fromstring(_s); _n = "{http://www.w3.org/2000/svg}"
+assert [t.text for t in _r.iter(_n + "text")] == ["C", "S", "D", "SS", "?", "?", "?"]
+_b = [(float(x.get("x")), float(x.get("y")), x.get("fill")) for x in _r.iter(_n + "rect")]
+assert _b[0] == (10, 108, "#f6e3da") and _b[1] == (170, 48, "#dbe9f1") and _b[2] == (170, 168, "#f6e3da")
+_l = [tuple(float(x.get(k)) for k in ("x1", "y1", "x2", "y2")) for x in _r.iter(_n + "line")]
+assert len(_l) == 6 and (140, 120, 170, 60) in _l
+assert "&amp;" in pedigree_svg({}, "A & B"), "Names are escaped"
+@hint
+Make the list of names for each generation first: `[animal]`, then both parents of each, and so on. The parents of number i are numbers 2i and 2i + 1.
+@sol
+from html import escape
+
+def pedigree_svg(ped, animal):
+    generations = [[animal]]
+    for _ in range(2):
+        parents = []
+        for name in generations[-1]:
+            parents += [p or "?" for p in ped.get(name, (None, None))]
+        generations.append(parents)
+
+    def middle(g, i):
+        return 240 * (i + 0.5) / 2 ** g
+
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240">']
+    for g, names in enumerate(generations):
+        x = 10 + 160 * g
+        for i, name in enumerate(names):
+            y = middle(g, i)
+            male = g > 0 and i % 2 == 0
+            if g > 0:
+                out.append(f'<line x1="{x - 30}" y1="{middle(g - 1, i // 2)}" x2="{x}" y2="{y}" stroke="grey"/>')
+            out.append(f'<rect x="{x}" y="{y - 12}" width="130" height="24" fill="{"#dbe9f1" if male else "#f6e3da"}"/>')
+            out.append(f'<text x="{x + 6}" y="{y + 5}" font-size="13">{escape(name, quote=False)}</text>')
+    return "\n".join(out + ["</svg>"])
+@why
+A binary tree fits perfectly into a list: the parents of i are 2i and 2i + 1, and the child of i is i // 2. No recursion and no search are needed. Save the text as a file, and you have a figure for the sale catalogue.
+@end
+
+@ex j30-2 | project | Intermediate project: the memory game
+Write the model of a memory game for learning breeds. `Memory(pairs, seed)`: `pairs` is a list of `(a, b)` that belong together, for example breed and home country. The cards are shuffled with `random.Random(seed)`. `flip(i)` turns a card and returns one of:
+
+- `"open"`: the first card of a turn;
+- `"match"`: the second card belongs to the first; both stay open;
+- `"no match"`: both cards are hidden again **at the next flip**;
+- `"ignored"`: the card is already open or matched (nothing changes).
+
+`view()` returns the list of what the player sees: the text of open cards and `"#"` for hidden ones. `turns` counts finished turns, and `won` is a property.
+@setup
+import random
+@code
+class Memory:
+    pass
+@test
+_p = [("Boran", "Kenya"), ("Angus", "Scotland"), ("N'Dama", "Guinea")]
+_m = Memory(_p, 4); assert _m.view() == ["#"] * 6
+_c = Memory(_p, 4); _all = _c.cards; assert sorted(_all) == sorted(x for q in _p for x in q)
+_i = {t: _all.index(t) for t in _all}
+assert _m.flip(_i["Boran"]) == "open" and _m.flip(_i["Boran"]) == "ignored"
+assert _m.flip(_i["Angus"]) == "no match" and _m.view().count("#") == 4 and _m.turns == 1
+assert _m.flip(_i["Kenya"]) == "open" and _m.view().count("#") == 5
+assert _m.flip(_i["Boran"]) == "match" and _m.turns == 2 and _m.won is False
+assert _m.flip(_i["Kenya"]) == "ignored"
+for _a, _b in _p[1:]: _m.flip(_i[_b]); assert _m.flip(_i[_a]) == "match"
+assert _m.won is True and _m.turns == 4 and "#" not in _m.view()
+@hint
+Keep a set of matched positions and a list of the currently open ones (0, 1 or 2). If two are open at the start of a flip, clear the list first.
+@hint
+A dictionary partner text → partner text, in both directions, tells you whether two cards belong together.
+@hint
+After a "no match", flipping one of the two open cards again starts a new turn with it.
+@sol
+class Memory:
+    def __init__(self, pairs, seed):
+        self.partner = {}
+        for a, b in pairs:
+            self.partner[a], self.partner[b] = b, a
+        self.cards = [x for pair in pairs for x in pair]
+        random.Random(seed).shuffle(self.cards)
+        self.matched, self.open, self.turns = set(), [], 0
+
+    def flip(self, i):
+        if len(self.open) == 2:
+            self.open = []
+        if i in self.matched or i in self.open:
+            return "ignored"
+        self.open.append(i)
+        if len(self.open) == 1:
+            return "open"
+        self.turns += 1
+        a, b = self.open
+        if self.partner[self.cards[a]] == self.cards[b]:
+            self.matched |= {a, b}
+            self.open = []
+            return "match"
+        return "no match"
+
+    def view(self):
+        return [card if i in self.matched or i in self.open else "#" for i, card in enumerate(self.cards)]
+
+    @property
+    def won(self):
+        return len(self.matched) == len(self.cards)
+@why
+The class never prints and has no buttons. A text version needs ten more lines; a tkinter version makes one button for each card, calls `flip`, and shows `view()`. Try it on your computer: `ttk.Button(window, text="#", command=lambda i=i: click(i))`. The `i=i` is needed because otherwise all buttons would use the last value of i.
+@end
+
+@ex j30-3 | project | Advanced project: your own plotting library
+Build a small library that makes complete SVG plots. A class `Plot(width=400, height=300, margin=40)` with
+
+- `scatter(x, y, color="steelblue")` and `line(x, y, color="black")`: store a layer; return `self`, so that calls can be chained;
+- `labels(x="", y="", title="")`, which also returns `self`;
+- `svg()`: the finished text. The data range covers **all** layers, exactly from the smallest to the largest value. The plot area runs from `margin` to `width − margin` (x) and from `height − margin` (smallest y) to `margin` (largest y).
+
+Each point of a scatter is a `<circle>` with r = 3, each line one `<polyline>`; coordinates have 2 decimals. Draw ticks with the function `ticks` (given): each tick is a `<line class="tick">` and a `<text class="tick">` with the number formatted by `f"{t:g}"`. The labels are `<text class="label">`, only if they are not empty, and escaped. An SVG without data raises `ValueError`.
+@setup
+import math, html
+import xml.etree.ElementTree as ET
+def ticks(low, high, about=5):
+    raw = (high - low) / about
+    power = 10 ** math.floor(math.log10(raw))
+    step = next(m * power for m in (1, 2, 5, 10) if m * power >= raw * (1 - 1e-9))
+    first, last = math.ceil(low / step - 1e-9), math.floor(high / step + 1e-9)
+    return [round(i * step, 10) for i in range(first, last + 1)]
+@code
+class Plot:
+    pass
+@test
+_p = Plot().scatter([0, 10], [100, 200]).line([0, 5, 10], [100, 150, 300], color="red").labels(x="Age & time", title="T")
+_r = ET.fromstring(_p.svg()); _n = "{http://www.w3.org/2000/svg}"
+_c = [(float(c.get("cx")), float(c.get("cy")), c.get("r")) for c in _r.iter(_n + "circle")]
+assert _c == [(40, 260, "3"), (360, 150, "3")], "The range covers both layers"
+assert [l.get("points") for l in _r.iter(_n + "polyline")] == ["40.00,260.00 200.00,205.00 360.00,40.00"]
+_t = [e.text for e in _r.iter(_n + "text") if e.get("class") == "tick"]
+assert _t == ["0", "2", "4", "6", "8", "10", "100", "150", "200", "250", "300"]
+assert [e.text for e in _r.iter(_n + "text") if e.get("class") == "label"] == ["Age & time", "T"]
+assert raises(ValueError, Plot().svg)
+assert ET.fromstring(Plot().scatter([5], [7]).svg()) is not None, "A single point also works"
+@hint
+Collect the drawing instructions as layers: `(kind, x, y, color)`. Work out the ranges only in `svg()`, when all layers are known.
+@hint
+If the smallest and the largest value are equal, widen the range by 0.5 on both sides.
+@hint
+Order in the file: x ticks, y ticks, layers, then the labels x, y and title.
+@sol
+class Plot:
+    def __init__(self, width=400, height=300, margin=40):
+        self.width, self.height, self.margin = width, height, margin
+        self.layers, self.texts = [], {"x": "", "y": "", "title": ""}
+
+    def _add(self, kind, x, y, color):
+        self.layers.append((kind, list(x), list(y), color))
+        return self
+
+    def scatter(self, x, y, color="steelblue"):
+        return self._add("scatter", x, y, color)
+
+    def line(self, x, y, color="black"):
+        return self._add("line", x, y, color)
+
+    def labels(self, x="", y="", title=""):
+        self.texts = {"x": x, "y": y, "title": title}
+        return self
+
+    @staticmethod
+    def _range(values):
+        low, high = min(values), max(values)
+        return (low - 0.5, high + 0.5) if low == high else (low, high)
+
+    def svg(self):
+        xs = [v for _, x, _, _ in self.layers for v in x]
+        ys = [v for _, _, y, _ in self.layers for v in y]
+        if not xs:
+            raise ValueError("nothing to plot")
+        (x0, x1), (y0, y1) = self._range(xs), self._range(ys)
+        w, h, m = self.width, self.height, self.margin
+
+        def px(v):
+            return m + (v - x0) / (x1 - x0) * (w - 2 * m)
+
+        def py(v):
+            return h - m - (v - y0) / (y1 - y0) * (h - 2 * m)
+
+        out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" font-family="sans-serif" font-size="11">']
+        for t in ticks(x0, x1):
+            out.append(f'<line class="tick" x1="{px(t):.2f}" x2="{px(t):.2f}" y1="{h - m}" y2="{h - m + 5}" stroke="grey"/>')
+            out.append(f'<text class="tick" x="{px(t):.2f}" y="{h - m + 17}" text-anchor="middle">{t:g}</text>')
+        for t in ticks(y0, y1):
+            out.append(f'<line class="tick" x1="{m - 5}" x2="{m}" y1="{py(t):.2f}" y2="{py(t):.2f}" stroke="grey"/>')
+            out.append(f'<text class="tick" x="{m - 8}" y="{py(t) + 4:.2f}" text-anchor="end">{t:g}</text>')
+        for kind, x, y, color in self.layers:
+            points = [(f"{px(a):.2f}", f"{py(b):.2f}") for a, b in zip(x, y)]
+            if kind == "scatter":
+                out += [f'<circle cx="{a}" cy="{b}" r="3" fill="{color}"/>' for a, b in points]
+            else:
+                out.append(f'<polyline points="{" ".join(a + "," + b for a, b in points)}" fill="none" stroke="{color}"/>')
+        spots = {"x": f'x="{w / 2}" y="{h - 6}"', "y": f'x="12" y="{h / 2}" transform="rotate(-90 12 {h / 2})"', "title": f'x="{w / 2}" y="18"'}
+        for name, text in self.texts.items():
+            if text:
+                out.append(f'<text class="label" {spots[name]} text-anchor="middle">{html.escape(text, quote=False)}</text>')
+        return "\n".join(out + ["</svg>"])
+@why
+You have built the core of Matplotlib: layers, scales, ticks, drawing. Waiting with all decisions until `svg()` is called lets a later layer extend the axes of an earlier one. Returning `self` allows the chained style used by pandas and Altair. Everything beyond this, such as colours, legends and other plot types, is patient work on the same skeleton.
+@end
+
+**You have finished Part II.** You can now describe data with mathematics, measure uncertainty, design an experiment, evaluate animals with BLUP, and show the result. Part III uses all of it to let machines learn.
+
+**Read more:** [SVG tutorial (MDN)](https://developer.mozilla.org/en-US/docs/Web/SVG/Tutorials/SVG_from_scratch); [tkinter documentation](https://docs.python.org/3/library/tkinter.html).

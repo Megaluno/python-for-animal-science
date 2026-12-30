@@ -1,0 +1,208 @@
+# Clustering, mixtures and density {#sec-clusters}
+
+::: {.lead}
+A flock produces thousands of daily grazing durations without labels. Grouping similar days may reveal routines. It may also reveal which device was used. Keep device IDs for an audit.
+:::
+
+## Hard groups
+
+K-means alternates two jobs. Assign each point to the nearest centre, then move each centre to the mean of its members. Each job can only reduce or preserve the sum of squared distances. Starting points matter because the final answer can be a local minimum. Euclidean distance favours compact groups on comparable scales.
+
+@run
+from sklearn.cluster import KMeans
+model=KMeans(n_clusters=2,n_init=5,random_state=0).fit([[1],[3],[8],[10]])
+print(sorted(model.cluster_centers_.ravel()))
+@end
+
+@ex q35-1 | easy | Choose a code
+Return the zero-based nearest centre index for x, preferring the first tie.
+@code
+def encode(x,c):
+    # Choose a code
+    pass
+@test
+assert encode(6,[2,9])==1
+assert encode(5,[3,7])==0
+@hint
+Minimise distance over positions.
+@sol
+def encode(x,c):
+    return min(range(len(c)),key=lambda i:abs(x-c[i]))
+@why
+Keeping the index instead of the full record is vector quantisation.
+@end
+
+## How many groups?
+
+Hierarchical clustering starts with individual observations and merges groups. Single linkage uses the nearest pair between groups. Complete linkage uses the farthest pair. A chain of intermediate observations can join very different endpoints under single linkage. A dendrogram draws the merging history as a tree. Inspect several cut heights and repeat on different farms.
+
+@ex q35-2 | medium | Two linkages
+Return single and complete linkage distances between two nonempty lists of durations.
+@code
+def links(a,b):
+    # Two linkages
+    pass
+@test
+assert links([1,4],[5,7])==(1,6)
+assert links([2],[2])==(0,0)
+@hint
+Compare all cross-group pairs.
+@sol
+def links(a,b):
+    d=[abs(x-y) for x in a for y in b]
+    return min(d),max(d)
+@why
+The closest pair alone creates a bridge under single linkage.
+@end
+
+## Allow uncertainty
+
+A Gaussian mixture treats a record as coming from one of several bell curves. Density describes concentration per unit on the horizontal axis. Probability is area under a curve. Multiply each component density at x by its prior share and normalise. The result is a **responsibility**, a fractional assignment. Expectation-maximisation (EM) alternates this calculation with re-estimating parameters from the fractions. Constrain tiny variances to avoid a component collapsing onto one point.
+
+@ex q35-3 | hard | Responsibility
+Two components contribute nonnegative weighted densities a and b. Return the first share, or None for zero total.
+@code
+def share(a,b):
+    # Responsibility
+    pass
+@test
+assert share(3,1)==.75
+assert share(0,0) is None
+@hint
+Divide by total density.
+@sol
+def share(a,b):
+    return a/(a+b) if a+b else None
+@why
+Raw density depends on measurement units. The share is dimensionless.
+@end
+
+## Independent practice
+
+@ex q35-4 | medium | Trace · Choose a code
+Switching cluster IDs while keeping members fixed changes what? Set `choice` to the number of the best answer.
+
+1. Group names
+2. Within-group error
+3. Distances
+@code
+# Trace · Choose a code
+
+@test
+assert choice == 1
+@hint
+Minimise distance over positions.
+@sol
+choice = 1
+@why
+Group names Keeping the index instead of the full record is vector quantisation.
+@end
+
+@ex q35-5 | hard | Diagnose · Two linkages
+Which method is most vulnerable to chaining? Set `choice` to the number of the best answer.
+
+1. Complete
+2. Single
+3. Neither
+@code
+# Diagnose · Two linkages
+
+@test
+assert choice == 2
+@hint
+Compare all cross-group pairs.
+@sol
+choice = 2
+@why
+Single The closest pair alone creates a bridge under single linkage.
+@end
+
+@ex q35-6 | extreme | Challenge · Responsibility
+What can a valid density exceed? Set `choice` to the number of the best answer.
+
+1. One
+2. Its own maximum
+3. Positive infinity
+@code
+# Challenge · Responsibility
+
+@test
+assert choice == 1
+@hint
+Divide by total density.
+@sol
+choice = 1
+@why
+One Raw density depends on measurement units. The share is dimensionless.
+@end
+
+## Projects
+
+@ex j35-1 | project | Beginner project · Compress daily behaviour
+Return (centre indices, total squared reconstruction error) for durations and fixed centres. Break ties by first position. Compare two choices of centres.
+@code
+def compress(xs,c):
+    # Compress daily behaviour
+    pass
+@test
+assert compress([1,5,8],[2,8])==([0,0,1],10)
+assert compress([],[4])==([],0)
+@hint
+Rebuild every value by looking up its code.
+@sol
+def compress(xs,c):
+    codes=[min(range(len(c)),key=lambda i:abs(x-c[i])) for x in xs]
+    return codes,sum((x-c[i])**2 for x,i in zip(xs,codes))
+@why
+The error measures information lost on compression.
+@end
+
+@ex j35-2 | project | Intermediate project · Reposition a flock map
+Run one 1D K-means iteration, retaining positions for empty groups and taking first ties. Return updated centres in original order.
+@code
+def move(xs,c):
+    # Reposition a flock map
+    pass
+@test
+assert move([1,3,9],[0,8,50])==[2,9,50]
+assert move([5],[4,6])==[5,6]
+@hint
+Finish assignments before moving any centre.
+@sol
+def move(xs,c):
+    from statistics import mean
+    groups=[[] for _ in c]
+    for x in xs:
+        i=min(range(len(c)),key=lambda j:abs(x-c[j]))
+        groups[i].append(x)
+    return [mean(g) if g else v for g,v in zip(groups,c)]
+@why
+Moving a centre during assignment would make this batch result depend on row order.
+@end
+
+@ex j35-3 | project | Advanced project · Fit overlapping routines
+Implement one EM update for two unit-variance normal components with equal fixed prior shares and means a,b. Return both updated means. Use a stable sigmoid for very unequal densities. Test on a symmetric sample and discuss identifiability.
+@code
+def em(xs,a,b):
+    # Fit overlapping routines
+    pass
+@test
+import numpy as np
+assert np.allclose(em([0,2],0,2),[.23840584,1.76159416])
+assert np.allclose(em([1,3],2,2),[2,2])
+assert np.allclose(em([-100,100],-100,100),[-100,100])
+@hint
+Take the log ratio of densities. The shared normalising constants cancel.
+@sol
+def em(xs,a,b):
+    import numpy as np
+    from scipy.special import expit
+    x=np.asarray(xs,dtype=float)
+    d=((x-b)**2-(x-a)**2)/2
+    p,q=expit(d),expit(-d)
+    return np.average(x,weights=p),np.average(x,weights=q)
+@why
+Opposite logits avoid subtracting from one. Identical initial means cannot separate by this symmetric update. If all observations give a component zero numerical mass, restart that component.
+@end
+
+**Further reading** · [Clustering](https://scikit-learn.org/stable/modules/clustering.html) · [Gaussian mixtures](https://scikit-learn.org/stable/modules/mixture.html)

@@ -1,0 +1,193 @@
+# Recommendations and ranking {#sec-ranking}
+
+::: {.lead}
+Which training resources might a livestock adviser find useful? We will rank field guides from past ratings. Never interpret a predicted preference as evidence that an intervention works.
+:::
+
+## Start with a baseline
+
+A ratings matrix has one row per reader and one column per guide. Most entries are missing. An unread guide has no rating. Estimate a guide’s appeal by averaging observed ratings and count them so readers can judge the evidence.
+
+@run
+ratings=[5,None,1,3]
+seen=[x for x in ratings if x is not None]
+print(sum(seen)/len(seen),len(seen))
+@end
+
+@ex q43-1 | easy | Known ratings
+Return the mean of present ratings or None if absent.
+@code
+def average(xs):
+    # Known ratings
+    pass
+@test
+assert average([0,None,4])==2
+assert average([None]) is None
+@hint
+Filter on identity with None.
+@sol
+def average(xs):
+    v=[x for x in xs if x is not None]
+    return sum(v)/len(v) if v else None
+@why
+A true zero still contributes to the denominator.
+@end
+
+## Learn hidden interests
+
+Matrix factorisation gives each reader and guide a short vector. Their dot product estimates compatibility. Fit only observed entries and penalise large weights. Alternating least squares fixes guide vectors while fitting readers, then switches. Each half is a regression. The whole problem is generally nonconvex.
+
+@ex q43-2 | medium | Affinity
+Return the dot product of two matching vectors.
+@code
+def affinity(u,v):
+    # Affinity
+    pass
+@test
+assert affinity([1,2],[3,4])==11
+assert affinity([0],[3])==0
+@hint
+Multiply matching coordinates.
+@sol
+def affinity(u,v):
+    return sum(x*y for x,y in zip(u,v))
+@why
+The score grows when strong interests match.
+@end
+
+## Evaluate the shortlist
+
+Hide later interactions and produce the list using only earlier ones. Precision at k is the share of k suggestions judged relevant. Recall at k is the share of all relevant guides retrieved. Exposure influences ratings, so missing feedback does not guarantee irrelevance. Offer a popularity baseline to new users with no ratings, the cold-start problem.
+
+@ex q43-3 | hard | Precision
+For a distinct ranked list of at least k items and a relevant set, return precision at positive k.
+@code
+def precision(order,relevant,k):
+    # Precision
+    pass
+@test
+assert precision("ABC","BC",2)==.5
+assert precision("AB","B",1)==0
+@hint
+Cut the list before counting hits.
+@sol
+def precision(order,relevant,k):
+    return len(set(order[:k])&set(relevant))/k
+@why
+Late results cannot improve early precision.
+@end
+
+## Independent practice
+
+@ex q43-4 | medium | Predict · Known ratings
+What is the mean of [5,None,3]? Store your result in `answer`.
+@code
+# Work from the inputs in the question.
+answer = None
+@test
+assert answer == 4
+@hint
+Filter on identity with None.
+@sol
+answer = 4
+@why
+Only two values were observed.
+@end
+
+@ex q43-5 | medium | Predict · Affinity
+What is the affinity of [2,0] and [1,9]? Store your result in `answer`.
+@code
+# Work from the inputs in the question.
+answer = None
+@test
+assert answer == 2
+@hint
+Multiply matching coordinates.
+@sol
+answer = 2
+@why
+The second coordinate receives zero weight.
+@end
+
+@ex q43-6 | medium | Predict · Precision
+Two of four suggestions are relevant. What is precision? Store your result in `answer`.
+@code
+# Work from the inputs in the question.
+answer = None
+@test
+assert answer == 0.5
+@hint
+Cut the list before counting hits.
+@sol
+answer = 0.5
+@why
+Divide hits by list length.
+@end
+
+## Projects
+
+@ex j43-1 | project | Beginner project · Prepare a shortlist
+For a dictionary of guide scores exclude seen IDs. Return up to k remaining IDs by descending score then ascending name.
+@code
+def shortlist(scores,seen,k):
+    # Prepare a shortlist
+    pass
+@test
+assert shortlist({"a":3,"b":3,"c":4},["c"],2)==["a","b"]
+assert shortlist({"a":1},["a"],1)==[]
+@hint
+Filter before truncating.
+@sol
+def shortlist(scores,seen,k):
+    return sorted(set(scores)-set(seen),key=lambda x:(-scores[x],x))[:k]
+@why
+Removing seen items afterwards can leave avoidable gaps.
+@end
+
+@ex j43-2 | project | Intermediate project · Compare two readers
+Use dictionaries of ratings. Return cosine similarity on common guides, or None for zero norm or no overlap. Explain why one shared rating is weak evidence.
+@code
+def similar(a,b):
+    # Compare two readers
+    pass
+@test
+assert similar({"a":1,"b":9},{"a":5})==1
+assert similar({},{"a":1}) is None
+assert similar({"a":0},{"a":1}) is None
+@hint
+Restrict both lengths to shared keys.
+@sol
+def similar(a,b):
+    from math import sqrt
+    keys=a.keys()&b.keys()
+    den=sqrt(sum(a[k]**2 for k in keys)*sum(b[k]**2 for k in keys))
+    return sum(a[k]*b[k] for k in keys)/den if den else None
+@why
+One positive pair gives perfect direction agreement regardless of magnitude.
+@end
+
+@ex j43-3 | project | Advanced project · Update a reader profile
+For a 2D array of guide vectors X and aligned ratings y with None gaps, fit ridge coefficients without intercept and positive penalty a. Return zeros for a new reader. Compare recommendations as a increases.
+@code
+def profile(X,y,a):
+    # Update a reader profile
+    pass
+@test
+import numpy as np
+assert np.allclose(profile([[1,0],[0,2]],[4,None],1),[2,0])
+assert np.allclose(profile([[1],[2]],[None,None],2),[0])
+assert np.allclose(profile([[1],[2]],[2,5],1),[2])
+@hint
+Select observed rows and add a times the identity to the normal equations.
+@sol
+def profile(X,y,a):
+    import numpy as np
+    mask=np.array([v is not None for v in y])
+    A=np.asarray(X)[mask]
+    b=np.asarray(y,dtype=float)[mask]
+    return np.linalg.solve(A.T@A+a*np.eye(A.shape[1]),A.T@b)
+@why
+The positive penalty makes the system invertible even with no ratings. Then every item ties, calling for a fallback.
+@end
+
+**Further reading** · [Collaborative filtering](https://spark.apache.org/docs/latest/ml-collaborative-filtering.html)

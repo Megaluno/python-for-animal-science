@@ -1,0 +1,80 @@
+# Glossary {.unnumbered}
+
+## Genetics
+
+| Term | Meaning |
+|---|---|
+| **Allele** | one version of a gene or SNP |
+| **Breeding value** | how much better than average an animal's genes are expected to make its offspring (twice the expected superiority of the offspring) |
+| **Codon** | three DNA letters that stand for one amino acid or a stop |
+| **Contemporary group** | animals raised in the same herd, year and season, so that they can be compared fairly |
+| **Dominant, recessive** | a dominant allele shows with one copy; a recessive one needs two |
+| **Founder** | an animal at the top of the pedigree, with unknown parents |
+| **Genetic drift** | random change of allele frequencies, strong in small herds |
+| **Genotype, phenotype** | what is written in the DNA; what can be seen or measured |
+| **GWAS** | a genome-wide association study: testing each SNP for a link with a trait |
+| **Hardy-Weinberg proportions** | the genotype shares p², 2pq and q² expected under random mating |
+| **Heritability (h²)** | the part of the differences between animals that comes from additive genes |
+| **Heterozygous, homozygous** | carrying two different alleles; two equal ones |
+| **Inbreeding coefficient (F)** | the chance that both alleles of an animal are copies of the same ancestral allele |
+| **K-mer** | a piece of sequence with k letters |
+| **MAF** | minor allele frequency: how common the rarer allele is |
+| **ORF** | open reading frame: from a start codon to the first stop codon in the same frame |
+| **Pedigree** | the family table of animal, sire (father) and dam (mother) |
+| **SNP** | a single DNA position that differs between animals |
+| **VCF, FASTA, FASTQ** | file formats for variants, sequences, and sequences with quality scores |
+
+## Programming
+
+| Term | Meaning |
+|---|---|
+| **Algorithm** | an exact recipe for solving a problem |
+| **Argument, parameter** | the value you hand to a function; the slot that receives it |
+| **Array** | a grid of numbers of one type (NumPy) |
+| **Big-O** | how the work grows when the data grow |
+| **Class, object** | a blueprint; one thing built from it |
+| **DataFrame** | a table in pandas |
+| **Decorator** | a function that takes a function and returns an improved one |
+| **Dictionary** | a collection of key → value pairs |
+| **Exception** | an error as an object that can be raised and caught |
+| **Generator** | a function that hands over one item at a time with `yield` |
+| **Index** | the position of an item, counted from 0; in pandas, the row labels |
+| **Iterable** | anything a `for` loop can walk through |
+| **Method** | a function that belongs to an object, written after a dot |
+| **Module, package** | a file of Python code; a folder of modules |
+| **Mutable** | can be changed in place (list, dict, set) |
+| **Recursion** | a function that calls itself on a smaller problem |
+| **String** | text |
+| **Vectorization** | calculating with whole arrays, without a loop |
+
+## Statistics
+
+| Term | Meaning |
+|---|---|
+| **Autocorrelation** | how strongly a series resembles itself some steps earlier |
+| **Bayes factor** | how many times better one model explains the data than another |
+| **Bias** | an error that always points in the same direction; more data do not remove it |
+| **BLUP** | best linear unbiased prediction: the breeding value estimated from all relatives together |
+| **Bootstrap** | measuring uncertainty by drawing new samples from your own sample |
+| **Bonferroni correction** | dividing the significance limit by the number of tests |
+| **Correlation (r)** | how closely two variables follow a straight line, from −1 to +1 |
+| **Median, quartiles** | the middle value; the points at 25% and 75% |
+| **p-value** | the chance of data at least this extreme if there were no real effect |
+| **Standard deviation** | the typical distance of the values from their mean |
+| **Standard error** | how uncertain an estimate, such as a mean, is |
+| **Confidence interval** | a range made by a method that catches the truth in, for example, 95% of studies |
+| **Confounding** | two causes mixed so that their effects cannot be told apart |
+| **Cross-validation** | testing a model on data that were not used to fit it |
+| **Eigenvector, eigenvalue** | a direction that a matrix only stretches; the factor of the stretch |
+| **False discovery rate** | the expected share of false claims among all claims |
+| **Fixed and random effects** | effects of a few chosen levels; effects of many levels drawn from a population |
+| **Gradient** | all partial derivatives together; it points uphill |
+| **Likelihood** | how probable the data are for a given parameter value |
+| **Overfitting** | learning the noise of the training data instead of the pattern |
+| **Posterior, prior** | what you believe after seeing the data; before |
+| **Power** | the chance of finding an effect that really exists |
+| **Regularization** | a penalty that keeps estimates small and stable |
+| **Reliability, accuracy** | squared correlation, and correlation, of estimated and true breeding value |
+| **REML** | a likelihood method for estimating variances, for example to get the heritability |
+| **Shrinkage** | pulling uncertain estimates towards the mean |
+| **SVD** | taking any table apart into rotation, stretch and rotation; the engine of PCA |

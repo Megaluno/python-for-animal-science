@@ -1,0 +1,354 @@
+# Practice: databases, command line and web {#sec-practice-17 .unnumbered}
+
+::: {.lead}
+You learn to program by programming. Everything on this page is checked in your browser.
+:::
+
+The **warm-up set** checks the basics. The three **projects** grow from beginner to advanced. Solve an example by hand before you type, and open the hints one at a time.
+
+## Warm-up set
+
+
+:::: {#p17-01 .exercise level="easy" title="Heaviest three"}
+
+Write a query for the `id` and `kg` of the three heaviest animals, heaviest first. Use `LIMIT`.
+
+```{.python .setup}
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("""CREATE TABLE animal (id TEXT, kg REAL);
+INSERT INTO animal VALUES ('a',200),('b',NULL),('c',260),('d',230),('e',245);""")
+```
+
+```{.python .starter}
+# Heaviest three
+query = """
+"""
+```
+
+```{.python .tests}
+assert db.execute(query).fetchall() == [("c", 260.0), ("e", 245.0), ("d", 230.0)]
+```
+
+::: {.hint}
+`ORDER BY kg DESC LIMIT 3`.
+:::
+
+::: {.solution}
+```python
+query = """
+SELECT id, kg FROM animal
+ORDER BY kg DESC
+LIMIT 3
+"""
+```
+
+`DESC` means descending. In SQLite missing values count as the smallest, so with `DESC` they come last. Other databases may put them first; there, add `WHERE kg IS NOT NULL`.
+:::
+
+::::
+
+
+
+:::: {#p17-02 .exercise level="medium" title="Animals never weighed"}
+
+Return the ids of animals that have **no** weighing, sorted. This is a `LEFT JOIN` question.
+
+```{.python .setup}
+import sqlite3
+db = sqlite3.connect(":memory:")
+db.executescript("""CREATE TABLE animal (id TEXT); CREATE TABLE weighing (animal_id TEXT, kg REAL);
+INSERT INTO animal VALUES ('a'),('b'),('c'),('d'); INSERT INTO weighing VALUES ('a',1),('c',2),('c',3);""")
+```
+
+```{.python .starter}
+# Animals never weighed
+query = """
+"""
+```
+
+```{.python .tests}
+assert db.execute(query).fetchall() == [("b",), ("d",)]
+```
+
+::: {.hint}
+After a `LEFT JOIN`, the columns of the right table are NULL where nothing matched.
+:::
+
+::: {.solution}
+```python
+query = """
+SELECT a.id FROM animal AS a
+LEFT JOIN weighing AS w ON w.animal_id = a.id
+WHERE w.animal_id IS NULL
+ORDER BY a.id
+"""
+```
+
+"Which ones are missing?" cannot be answered by a plain join, because it drops them. `LEFT JOIN … IS NULL` is the standard pattern for finding gaps.
+:::
+
+::::
+
+
+
+:::: {#p17-03 .exercise level="medium" title="Build a query link"}
+
+`query_url(base, **params)` returns the address with its parameters, sorted by name and encoded safely (a space becomes `+`). Parameters that are `None` are left out. Without parameters return `base`.
+
+```{.python .starter}
+# Build a query link
+from urllib.parse import urlencode
+
+def query_url(base, **params):
+    pass
+```
+
+```{.python .tests}
+assert query_url("https://x.org/s", term="Bos taurus", retmax=5) == "https://x.org/s?retmax=5&term=Bos+taurus"
+assert query_url("https://x.org/s", a=None) == "https://x.org/s"
+assert query_url("https://x.org/s", q="a&b") == "https://x.org/s?q=a%26b"
+```
+
+::: {.hint}
+`urlencode` accepts a list of pairs, such as `sorted(...)` of the items.
+:::
+
+::: {.solution}
+```python
+from urllib.parse import urlencode
+
+def query_url(base, **params):
+    pairs = sorted((k, v) for k, v in params.items() if v is not None)
+    return f"{base}?{urlencode(pairs)}" if pairs else base
+```
+
+`&` separates parameters, so an `&` inside a value must be encoded as `%26`. Gluing text together by hand breaks exactly on such values.
+:::
+
+::::
+
+
+## Projects
+
+
+:::: {#j17-1 .exercise level="project" title="Beginner project: a herd database"}
+
+Write `create()` (an in-memory database with the table `animal(id TEXT PRIMARY KEY, breed TEXT, kg REAL)`), `add(db, animal, breed, kg)` (returns `False` if the ID exists, otherwise `True`), and `summary(db)` (list of `(breed, number, mean kg rounded to 1)`, sorted by breed).
+
+```{.python .starter}
+# Beginner project: a herd database
+import sqlite3
+
+def create():
+    pass
+
+def add(db, animal, breed, kg):
+    pass
+
+def summary(db):
+    pass
+```
+
+```{.python .tests}
+_db = create()
+assert add(_db, "a", "Angus", 230) is True
+assert add(_db, "a", "Boran", 1) is False
+assert add(_db, "b", "Angus", 241) is True
+assert add(_db, "c'; DROP TABLE animal; --", "Boran", 190) is True
+assert summary(_db) == [("Angus", 2, 235.5), ("Boran", 1, 190.0)]
+```
+
+::: {.hint}
+A repeated primary key raises `sqlite3.IntegrityError`. Catch exactly this error.
+:::
+
+::: {.solution}
+```python
+import sqlite3
+
+def create():
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE animal (id TEXT PRIMARY KEY, breed TEXT, kg REAL)")
+    return db
+
+def add(db, animal, breed, kg):
+    try:
+        with db:                       # saves on success, undoes on error
+            db.execute("INSERT INTO animal VALUES (?, ?, ?)", (animal, breed, kg))
+        return True
+    except sqlite3.IntegrityError:
+        return False
+
+def summary(db):
+    return db.execute("SELECT breed, COUNT(*), ROUND(AVG(kg), 1) FROM animal GROUP BY breed ORDER BY breed").fetchall()
+```
+
+The database itself guards the rule "no ID twice", even if somebody else's program writes to it. The strange fourth ID is an attack, and the `?` turned it into harmless text.
+:::
+
+::::
+
+
+
+:::: {#j17-2 .exercise level="project" title="Intermediate project: a command-line toolbox"}
+
+Write `main(argv)` for one program with two **subcommands**; it returns the text to print:
+
+- `gc FILE [--min-length N]`: for each sequence of at least N letters, a line `name<TAB>GC%` with 1 decimal;
+- `find FILE MOTIF`: for each sequence containing the motif, `name<TAB>positions`, positions counted from 1, joined by commas, overlapping hits included.
+
+If the file does not exist, return the text `error: cannot open FILE` (with the real name).
+
+```{.python .starter}
+# Intermediate project: a command-line toolbox
+import argparse
+
+def read_fasta(path):
+    records, name = {}, None
+    for line in open(path):
+        if line.startswith(">"):
+            name = line[1:].split()[0]
+            records[name] = ""
+        else:
+            records[name] += line.strip().upper()
+    return records
+
+def main(argv):
+    pass
+```
+
+```{.python .tests}
+with open("s.fa", "w") as _f: _f.write(">a x\nATGC\nGC\n>b\nATATA\n")
+assert main(["gc", "s.fa"]) == "a\t66.7\nb\t0.0"
+assert main(["gc", "s.fa", "--min-length", "6"]) == "a\t66.7"
+assert main(["find", "s.fa", "ata"]) == "b\t1,3"
+assert main(["find", "s.fa", "GGG"]) == ""
+assert main(["gc", "none.fa"]) == "error: cannot open none.fa"
+```
+
+::: {.hint}
+`sub = p.add_subparsers(dest="command", required=True)`, then `gc = sub.add_parser("gc")` and `gc.add_argument(...)`.
+:::
+
+::: {.hint}
+Afterwards `args.command` is `"gc"` or `"find"`.
+:::
+
+::: {.solution}
+```python
+import argparse
+
+def read_fasta(path):
+    records, name = {}, None
+    for line in open(path):
+        if line.startswith(">"):
+            name = line[1:].split()[0]
+            records[name] = ""
+        else:
+            records[name] += line.strip().upper()
+    return records
+
+def main(argv):
+    p = argparse.ArgumentParser(description="small sequence toolbox")
+    sub = p.add_subparsers(dest="command", required=True)
+    gc = sub.add_parser("gc", help="GC content")
+    gc.add_argument("file")
+    gc.add_argument("--min-length", type=int, default=0)
+    find = sub.add_parser("find", help="find a motif")
+    find.add_argument("file")
+    find.add_argument("motif")
+    args = p.parse_args(argv)
+
+    try:
+        records = read_fasta(args.file)
+    except FileNotFoundError:
+        return f"error: cannot open {args.file}"
+
+    lines = []
+    for name, seq in records.items():
+        if args.command == "gc":
+            if seq and len(seq) >= args.min_length:
+                lines.append(f"{name}\t{100 * (seq.count('G') + seq.count('C')) / len(seq):.1f}")
+        else:
+            motif = args.motif.upper()
+            hits = [str(i + 1) for i in range(len(seq)) if seq.startswith(motif, i)]
+            if hits:
+                lines.append(f"{name}\t{','.join(hits)}")
+    return "\n".join(lines)
+```
+
+`git commit`, `git push`, `samtools sort`: big tools bundle many jobs in subcommands. Writing tab-separated lines lets users pipe your output into `sort`, `cut` or pandas. In a real program you would also print errors to `stderr` and end with a non-zero exit code.
+:::
+
+::::
+
+
+
+:::: {#j17-3 .exercise level="project" title="Advanced project: ancestors with a recursive query"}
+
+SQL can walk through a pedigree by itself, with a **recursive** query (`WITH RECURSIVE`). Table: `ped(id, sire, dam)`.
+
+- `ancestors(db, animal)` returns a list of `(ancestor, smallest generation)`, where parents are generation 1, sorted by generation and then by id;
+- `common(db, a, b)` returns the sorted list of ancestors shared by two animals.
+
+Do the walking in SQL, not with a Python loop.
+
+```{.python .starter}
+# Advanced project: ancestors with a recursive query
+def ancestors(db, animal):
+    pass
+
+def common(db, a, b):
+    pass
+```
+
+```{.python .tests}
+import sqlite3
+_db = sqlite3.connect(":memory:")
+_db.execute("CREATE TABLE ped (id TEXT PRIMARY KEY, sire TEXT, dam TEXT)")
+_db.executemany("INSERT INTO ped VALUES (?,?,?)", [("X", "A", "B"), ("A", "S", "D"), ("B", "S", "E"), ("S", None, None), ("D", None, None), ("E", "G", None), ("Y", "S", "X")])
+assert ancestors(_db, "X") == [("A", 1), ("B", 1), ("D", 2), ("E", 2), ("S", 2), ("G", 3)]
+assert ancestors(_db, "S") == []
+assert ("S", 1) in ancestors(_db, "Y"), "S is both the sire and a more distant ancestor; the smallest generation counts"
+assert common(_db, "A", "B") == ["S"]
+assert "RECURSIVE" in source.upper()
+```
+
+::: {.hint}
+The pattern: `WITH RECURSIVE line(name, gen) AS (start UNION ALL next step) SELECT …`. The start gives the two parents: one `SELECT sire, 1 …` and one `SELECT dam, 1 …`.
+:::
+
+::: {.hint}
+To simplify, first define a view with one row per parent link: `parent(child, name) AS (SELECT id, sire FROM ped WHERE sire IS NOT NULL UNION ALL SELECT id, dam FROM ped WHERE dam IS NOT NULL)`.
+:::
+
+::: {.hint}
+Next step: `SELECT p.name, line.gen + 1 FROM line JOIN parent AS p ON p.child = line.name`. At the end `GROUP BY name` with `MIN(gen)`.
+:::
+
+::: {.solution}
+```python
+def ancestors(db, animal):
+    return db.execute("""
+        WITH RECURSIVE
+        parent(child, name) AS (
+            SELECT id, sire FROM ped WHERE sire IS NOT NULL
+            UNION ALL
+            SELECT id, dam FROM ped WHERE dam IS NOT NULL),
+        line(name, gen) AS (
+            SELECT name, 1 FROM parent WHERE child = ?
+            UNION ALL
+            SELECT p.name, line.gen + 1 FROM line JOIN parent AS p ON p.child = line.name)
+        SELECT name, MIN(gen) FROM line GROUP BY name ORDER BY MIN(gen), name
+    """, (animal,)).fetchall()
+
+def common(db, a, b):
+    return sorted({n for n, _ in ancestors(db, a)} & {n for n, _ in ancestors(db, b)})
+```
+
+The recursion has the same two parts as in Python: a start and a step. It ends when a round finds no new parents. If two mates share ancestors, their calf will be inbred, so this query is a real tool for planning matings. (A pedigree with a circle would never end; that is why module 12 checks for circles first.)
+:::
+
+::::
+

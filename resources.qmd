@@ -1,0 +1,95 @@
+# Sources and further reading {.unnumbered}
+
+## Official documentation
+
+The lessons follow the official documentation of each tool. Learn to look things up there; it is the most reliable source.
+
+[Python tutorial](https://docs.python.org/3/tutorial/) · [Python library](https://docs.python.org/3/library/) · [NumPy](https://numpy.org/doc/stable/) · [pandas](https://pandas.pydata.org/docs/) · [Matplotlib](https://matplotlib.org/stable/) · [Seaborn](https://seaborn.pydata.org/) · [Plotly](https://plotly.com/python/) · [Biopython](https://biopython.org/docs/latest/Tutorial/index.html) · [SQLite](https://www.sqlite.org/docs.html)
+
+## Books
+
+- Martin Jones, *Python for Biologists*. Gentle and biological; a good second voice for modules 1 to 9.
+- Mitchell L. Model, *Bioinformatics Programming Using Python* (O'Reilly, 2009). Deeper; it uses an older version of Python.
+- Marc Peter Deisenroth, A. Aldo Faisal and Cheng Soon Ong, *Mathematics for Machine Learning* (Cambridge, 2020). The base of Part II.
+- Dirk P. Kroese, Zdravko Botev, Thomas Taimre and Radislav Vaisman, *Data Science and Machine Learning* (CRC Press, 2019). Its Monte Carlo and regression chapters support Part II.
+- R. A. Mrode, *Linear Models for the Prediction of the Genetic Merit of Animals* (CABI). The small BLUP example of module 26 uses its data, so that you can compare.
+- Shai Shalev-Shwartz and Shai Ben-David, *Understanding Machine Learning* (Cambridge, 2014), and Mehryar Mohri, Afshin Rostamizadeh and Ameet Talwalkar, *Foundations of Machine Learning* (MIT Press, 2018). The base of the theory in Part III.
+- Aurélien Géron, *Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow* (O'Reilly, 2019).
+
+## Practice elsewhere
+
+- [Rosalind](https://rosalind.info/problems/list-view/): bioinformatics problems. Tasks here that carry a Rosalind code are told in our own words; solve the original there for an official check.
+- [Edabit](https://edabit.com): short general exercises at many levels.
+- [Google Colab](https://colab.research.google.com): free notebooks for larger work.
+
+## Methods named in the text
+
+- Hardy-Weinberg proportions: G. H. Hardy (1908) and W. Weinberg (1908).
+- Needleman, S. B. and Wunsch, C. D. (1970). *Journal of Molecular Biology* 48: 443-453.
+- Henderson, C. R. (1976). A simple method for computing the inverse of a numerator relationship matrix used in prediction of breeding values. *Biometrics* 32: 69-83.
+- Meuwissen, T. H. E., Hayes, B. J. and Goddard, M. E. (2001). Prediction of total genetic value using genome-wide dense marker maps. *Genetics* 157: 1819-1829.
+- Benjamini, Y. and Hochberg, Y. (1995). Controlling the false discovery rate. *Journal of the Royal Statistical Society B* 57: 289-300.
+- VanRaden, P. M. (2008). Efficient methods to compute genomic predictions. *Journal of Dairy Science* 91: 4414-4423.
+
+## Software in this page
+
+Python runs in your browser thanks to [Pyodide](https://pyodide.org) (MPL 2.0). The code editor is [CodeMirror](https://codemirror.net/5/) (MIT). The book is made with [Quarto](https://quarto.org).
+
+## Study paths and original challenges
+
+[Programming for Biologists](https://www.programmingforbiologists.org/exercises/) and [Python for Biologists](https://www.pythonforbiologists.org/) give additional practice with functions, files and sequences. Compare [Rosalind DNA](https://rosalind.info/problems/dna/) and [HAMM](https://rosalind.info/problems/hamm/) with modules 4 and 16. The [Edabit Python collection](https://edabit.com/challenges/python3) supplies short exercises in units and return values. This edition uses original animal science scenarios.
+
+For statistical assumptions consult [SciPy statistics](https://docs.scipy.org/doc/scipy/reference/stats.html), [mixed models](https://www.statsmodels.org/stable/mixed_linear.html), [time series](https://www.statsmodels.org/stable/tsa.html) and [NetworkX](https://networkx.org/documentation/stable/tutorial.html). For prediction start with [validation by group](https://scikit-learn.org/stable/modules/cross_validation.html) and [common pitfalls](https://scikit-learn.org/stable/common_pitfalls.html).
+
+## Field project · Book tomorrow’s milk collection
+
+Use three years of simulated records to audit missing dates, build features without looking ahead, choose a penalty on a validation year and compare two forecasts on untouched dates. Start with the [student notebook](downloads/milk-forecast.ipynb). The [worked notebook](downloads/milk-forecast-worked.ipynb) explains each decision. Both include the data and five checks.
+
+## A practice exam across four fields
+
+Try these in one sitting. Open each exercise by its link, cover the hint and write one input that could expose a mistake. Keep your examples small enough to check by hand.
+
+| Field | Task | Before running |
+|---|---|---|
+| Production | [Convert a camera interval](01-start.qmd#field01) | Predict the units after multiplication. |
+| Records | [Validate an entire ear tag](10-regex.qmd#field10) | Compare a valid tag with the same tag followed by a space. |
+| Welfare | [Compare two survey targets](22-inference.qmd#field22) | Draw a pen with one lamb and a pen with three. Give every lamb equal weight, then every pen equal weight. |
+| Genetics | [Compare uncertain barcodes](16-biopython.qmd#field16) | Trace a mismatch, a match and an unreadable position. |
+| Precision livestock | [Calculate an honest lag](31-workflow.qmd#q31-5) | Interleave two animals. Change the final reading and check that all earlier features stay the same. |
+| Deployment | [Detect sustained errors](45-operations.qmd#j45-3) | Put a quiet interval between two large errors. Decide when the streak must reset. |
+
+### How to reason through a new assessment
+
+Consider two days of gate scans. The first list is `["A", "B", "A", "C"]` and the second is `["C", "A", "A", "D"]`. A technician asks for returning tags with the number of visits each day, ordered by first arrival on day one.
+
+**Decide what one row means.** A scan is an event. A row in the result represents a tag. We expect two rows because only A and C occur on both days. A set can identify common tags but loses the number of visits. Sorting would impose a different order. Choose one counter per day and iterate over the first counter in insertion order.
+
+```{.python .run}
+from collections import Counter
+
+def returns(day_one, day_two):
+    # Count events, then produce one row per returning animal.
+    first, second = Counter(day_one), Counter(day_two)
+    return [(tag, first[tag], second[tag])
+            for tag in first if tag in second]
+
+print(returns(["A", "B", "A", "C"], ["C", "A", "A", "D"]))
+assert returns([], ["A"]) == []
+assert returns(["Z", "A", "Z"], ["A", "Z"]) == [("Z", 2, 1), ("A", 1, 1)]
+```
+
+The printed rows should be `[('A', 2, 2), ('C', 1, 1)]`. The second assertion deliberately puts Z before A. A solution that sorts would appear correct on the demonstration and fail that check. Try a farm with a broken gate reader. Does the absence of a scan prove that an animal did not visit?
+
+### Project marking guide
+
+Use the checks on the page for the implementation. For a report, award two points for each row below. One point means the evidence is present but incomplete. Zero means it is missing.
+
+| Criterion | Evidence for two points |
+|---|---|
+| Question | A decision, a population, the unit of observation and units of measurement |
+| Design | A justified split or comparison and one assumption that could fail |
+| Code | A reproducible run on the supplied data and a description of inputs |
+| Verification | A hand-calculated case and an edge case that catches a plausible wrong solution |
+| Interpretation | A numerical result with units, a limitation and a practical next step |
+
+For beginner work, submit a short annotated example. For intermediate work, compare two approaches on the same inputs. For advanced work, include a failure analysis and test a change of farm, time period or data quality where appropriate.

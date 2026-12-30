@@ -1,0 +1,214 @@
+# Dimension reduction and animal variation {#sec-reduction}
+
+::: {.lead}
+Four measurements of body size can say almost the same thing. Can we replace them with one number and still see what the measurement team cares about?
+:::
+
+## Find a direction
+
+Centre each column by subtracting its training mean. A projection is a shadow on an axis. PCA chooses a unit axis whose shadows have greatest variance. A second axis captures as much remaining variance as possible at a right angle to the first. Without the unit-length constraint, stretching an axis would inflate variance indefinitely.
+
+@run
+import numpy as np
+from sklearn.decomposition import PCA
+X=np.array([[1,2],[2,4],[3,6]])
+p=PCA(1).fit(X)
+print(p.explained_variance_ratio_.round(3))
+@end
+
+@ex q36-1 | easy | Centre a record
+Subtract matching training means from one row and return a list.
+@code
+def center(x,mu):
+    # Centre a record
+    pass
+@test
+assert center([2,8],[3,6])==[-1,2]
+assert center([7],[7])==[0]
+@hint
+Subtract before projecting.
+@sol
+def center(x,mu):
+    return [v-m for v,m in zip(x,mu)]
+@why
+Reusing training means places new records in the same coordinate system.
+@end
+
+## Quantify the loss
+
+In the example, doubling the first measurement always gives the second. One direction explains all the variation. For centred matrix X=USVᵀ, the rows of Vᵀ give the axes. Squared singular values in S measure sums of squared scores. Their fractions tell us how much variation survives. A direction and its negative describe the same line.
+
+@ex q36-2 | medium | Variance retained
+For nonzero singular spectrum s return the fraction represented by the first k entries.
+@code
+def keep(s,k):
+    # Variance retained
+    pass
+@test
+assert keep([4,3],1)==.64
+assert keep([1,1],2)==1
+@hint
+Square before summing.
+@sol
+def keep(s,k):
+    return sum(x*x for x in s[:k])/sum(x*x for x in s)
+@why
+Variance reflects squared displacement.
+@end
+
+## Choose the picture with care
+
+Factor analysis models shared hidden factors plus feature-specific noise. PCA instead seeks a low-error linear reconstruction. Neighbourhood maps such as t-SNE and UMAP try to preserve local relationships. Distances between islands may change with settings. Colour a map by observer and device before suggesting breed groups.
+
+@ex q36-3 | hard | Rebuild
+Reconstruct a list from a single score z, unit axis v and mean mu.
+@code
+def back(z,v,mu):
+    # Rebuild
+    pass
+@test
+assert back(2,[1,0],[4,3])==[6,3]
+assert back(-2,[-1,0],[4,3])==[6,3]
+@hint
+Reverse projection along the axis, then restore the centre.
+@sol
+def back(z,v,mu):
+    return [z*a+b for a,b in zip(v,mu)]
+@why
+Flipping score and axis together leaves the product unchanged.
+@end
+
+## Independent practice
+
+@ex q36-4 | medium | Trace · Centre a record
+For a held-out farm, which mean should you use? Set `choice` to the number of the best answer.
+
+1. The new farm’s mean
+2. The training mean
+3. The full dataset mean
+@code
+# Trace · Centre a record
+
+@test
+assert choice == 2
+@hint
+Subtract before projecting.
+@sol
+choice = 2
+@why
+The training mean Reusing training means places new records in the same coordinate system.
+@end
+
+@ex q36-5 | hard | Diagnose · Variance retained
+Two equal nonzero singular values give the first axis what share? Set `choice` to the number of the best answer.
+
+1. One quarter
+2. All
+3. Half
+@code
+# Diagnose · Variance retained
+
+@test
+assert choice == 3
+@hint
+Square before summing.
+@sol
+choice = 3
+@why
+Half Variance reflects squared displacement.
+@end
+
+@ex q36-6 | extreme | Challenge · Rebuild
+What changes when both signs flip? Set `choice` to the number of the best answer.
+
+1. Reconstructed weights
+2. Neither reconstruction nor distances
+3. Total variance
+@code
+# Challenge · Rebuild
+
+@test
+assert choice == 2
+@hint
+Reverse projection along the axis, then restore the centre.
+@sol
+choice = 2
+@why
+Neither reconstruction nor distances Flipping score and axis together leaves the product unchanged.
+@end
+
+## Projects
+
+@ex j36-1 | project | Beginner project · Pick a compression budget
+Return the smallest number of leading components retaining at least fraction q, 0<q≤1. Reject a zero spectrum. Explain the cost of rounding ratios before selection.
+@code
+def budget(s,q):
+    # Pick a compression budget
+    pass
+@test
+assert budget([4,3],.64)==1
+assert budget([4,3],.7)==2
+assert raises(ValueError,budget,[0],.9)
+@hint
+Compare running energy to the target times total.
+@sol
+def budget(s,q):
+    total=sum(x*x for x in s)
+    if total==0:
+        raise ValueError()
+    a=0
+    for i,x in enumerate(s,1):
+        a+=x*x
+        if a>=q*total:
+            return i
+@why
+A constant dataset has no variance fraction to allocate.
+@end
+
+@ex j36-2 | project | Intermediate project · Recover body measures
+Fit a rank-one centred SVD to 2D X and return the reconstructed array including original means. Do not mutate X.
+@code
+def recover(X):
+    # Recover body measures
+    pass
+@test
+import numpy as np
+assert np.allclose(recover([[2,3],[4,5]]),[[2,3],[4,5]])
+assert np.allclose(recover([[0,1],[0,3],[6,2]]),[[0,2],[0,2],[6,2]])
+@hint
+Use the first right singular vector for projection and expansion.
+@sol
+def recover(X):
+    import numpy as np
+    m=np.mean(X,axis=0)
+    a=np.asarray(X)-m
+    v=np.linalg.svd(a,full_matrices=False)[2][0]
+    return np.outer(a@v,v)+m
+@why
+The second example loses vertical variation while preserving the horizontal spread.
+@end
+
+@ex j36-3 | project | Advanced project · Detect an unfamiliar profile
+Fit PCA with k axes on training records only. For each query return its sum of squared reconstruction errors. Contrast an extreme point along a retained axis with a smaller departure perpendicular to it.
+@code
+def novel(train,Q,k):
+    # Detect an unfamiliar profile
+    pass
+@test
+import numpy as np
+assert np.allclose(novel([[1,2],[2,2],[3,2]],[[99,2],[2,5]],1),[0,9])
+assert np.allclose(novel([[1,0],[1,2],[1,4]],[[3,0]],1),[4])
+@hint
+Use inverse_transform after transform.
+@sol
+def novel(train,Q,k):
+    import numpy as np
+    from sklearn.decomposition import PCA
+    p=PCA(k).fit(train)
+    diff=np.asarray(Q)-p.inverse_transform(p.transform(Q))
+    return (diff**2).sum(axis=1)
+@why
+A distant point along the learned line has zero error. Check score ranges as well as perpendicular residuals.
+@end
+
+**Further reading** · [PCA and factor models](https://scikit-learn.org/stable/modules/decomposition.html) · [Manifolds](https://scikit-learn.org/stable/modules/manifold.html)

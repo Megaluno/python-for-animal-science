@@ -1,0 +1,207 @@
+# Images and convolutional networks {#sec-vision}
+
+::: {.lead}
+A camera above a feeder records a bright strip against a dark background. Before training a model, find its edge by hand and ask whether a network could learn the fence instead of the animal.
+:::
+
+## Read the grid
+
+Each pixel stores one grey intensity or several colour channels. A batch in Keras often has shape (images, height, width, channels). A tiny filter slides across the grid. Multiply the overlapping entries and sum them. Deep learning libraries typically call this convolution, although without flipping the filter the precise operation is cross-correlation.
+
+@run
+import numpy as np
+row=np.array([0,0,9,9])
+print(row[1:]-row[:-1])
+@end
+
+@ex q40-1 | easy | Detect a rising edge
+Return adjacent right-minus-left differences as a list.
+@code
+def edges(row):
+    # Detect a rising edge
+    pass
+@test
+assert edges([0,0,9,9])==[0,9,0]
+assert edges([5,2])==[-3]
+assert edges([])==[]
+@hint
+Use pairs one position apart.
+@sol
+def edges(row):
+    return [b-a for a,b in zip(row,row[1:])]
+@why
+Constant light disappears under subtraction.
+@end
+
+## Count positions
+
+Stride is how far the filter moves between applications. Valid convolution avoids the border when a filter would extend outside. Padding adds a border. A width k fits at positions 0 through n−k inclusive if stride is one. Max pooling retains a local maximum but sacrifices exact location.
+
+@ex q40-2 | medium | Compute width
+For n pixels, k-wide valid filter and positive stride s, return the number of placements, including zero if too wide.
+@code
+def width(n,k,s):
+    # Compute width
+    pass
+@test
+assert width(8,3,2)==3
+assert width(3,3,1)==1
+assert width(2,3,1)==0
+@hint
+Count the initial placement.
+@sol
+def width(n,k,s):
+    return max(0,1+(n-k)//s)
+@why
+Integer division counts complete additional moves.
+@end
+
+## What the camera actually learned
+
+A convolutional neural network (CNN) trains the same filter at every location. Stacking layers lets small edges combine into larger shapes. Classification gives an image label, detection gives boxes and segmentation labels pixels. Split recordings by camera and day before cropping. Nearly identical adjacent frames across splits can give a false sense of accuracy.
+
+@ex q40-3 | hard | Count weights
+Return trainable parameters in a square convolution with k-wide filters, c input channels, f output channels and one bias per output channel.
+@code
+def params(k,c,f):
+    # Count weights
+    pass
+@test
+assert params(3,3,8)==224
+assert params(1,1,2)==4
+@hint
+The same filter is reused across the image.
+@sol
+def params(k,c,f):
+    return (k*k*c+1)*f
+@why
+Image width changes computation but leaves the parameter count alone.
+@end
+
+## Companion lab
+
+**Find the direction of a feeder rail**. Create artificial 12 by 12 images with a horizontal or vertical line at a randomly selected position. Keep a separate set of images for evaluation.
+
+[Open in Colab](https://colab.research.google.com/github/Megaluno/python-for-animal-science/blob/main/downloads/40-vision.ipynb) · [Download notebook](downloads/40-vision.ipynb)
+
+Run each cell in order. The notebook includes assertions and a follow-up investigation.
+
+## Independent practice
+
+@ex q40-4 | medium | Predict · Detect a rising edge
+What is the largest response to [1,1,7,7] after adding 10 to every pixel? Store your result in `answer`.
+@code
+# Work from the inputs in the question.
+answer = None
+@test
+assert answer == 6
+@hint
+Use pairs one position apart.
+@sol
+answer = 6
+@why
+Both members of a difference gain the same amount.
+@end
+
+@ex q40-5 | medium | Predict · Compute width
+How many positions fit for width 9, filter 3 and stride 2? Store your result in `answer`.
+@code
+# Work from the inputs in the question.
+answer = None
+@test
+assert answer == 4
+@hint
+Count the initial placement.
+@sol
+answer = 4
+@why
+Start at 0, 2, 4 and 6.
+@end
+
+@ex q40-6 | medium | Predict · Count weights
+How many parameters for two 3 by 3 filters on grey data, with biases? Store your result in `answer`.
+@code
+# Work from the inputs in the question.
+answer = None
+@test
+assert answer == 20
+@hint
+The same filter is reused across the image.
+@sol
+answer = 20
+@why
+Each filter needs nine weights and one bias.
+@end
+
+## Projects
+
+@ex j40-1 | project | Beginner project · Reduce a heat map
+Max-pool a 2D array over nonoverlapping 2×2 blocks, dropping incomplete edges. Return a 2D array. Explain which part of a pen could disappear.
+@code
+def pool(A):
+    # Reduce a heat map
+    pass
+@test
+import numpy as np
+assert np.array_equal(pool([[1,4,0,2],[9,0,2,7]]),[[9,7]])
+assert np.array_equal(pool(np.arange(15).reshape(5,3)),[[4],[10]])
+@hint
+Crop before grouping into blocks.
+@sol
+def pool(A):
+    import numpy as np
+    a=np.asarray(A)
+    h,w=[d//2 for d in a.shape]
+    return a[:2*h,:2*w].reshape(h,2,w,2).max(axis=(1,3))
+@why
+The last row and column of odd dimensions disappear. Border handling belongs in the model description.
+@end
+
+@ex j40-2 | project | Intermediate project · Build a filter
+Return the valid 2D cross-correlation of an image A with a fitting rectangular kernel K at unit stride. Compare horizontal and vertical contrasts.
+@code
+def filter2(A,K):
+    # Build a filter
+    pass
+@test
+import numpy as np
+assert np.array_equal(filter2([[1,3],[2,1]],[[-1,1]]),[[2],[-1]])
+assert np.array_equal(filter2([[1,2],[3,4]],[[1,0],[0,-1]]),[[-3]])
+@hint
+Each window has the shape of the kernel.
+@sol
+def filter2(A,K):
+    import numpy as np
+    K=np.asarray(K)
+    patches=np.lib.stride_tricks.sliding_window_view(A,K.shape)
+    return (patches*K).sum(axis=(-2,-1))
+@why
+Summing only the last two axes preserves the location of each window.
+@end
+
+@ex j40-3 | project | Advanced project · Evaluate pen masks
+For two equal binary masks return (intersection over union, Dice score). Use (1,1) if both are empty. Reject different shapes. Explain why pixel accuracy can mislead when an animal covers 1% of the image.
+@code
+def masks(a,b):
+    # Evaluate pen masks
+    pass
+@test
+assert masks([1,1,0],[0,1,1])==(1/3,.5)
+assert masks([0],[0])==(1,1)
+assert masks([1],[0])==(0,0)
+assert raises(ValueError,masks,[0],[0,1])
+@hint
+Dice divides twice the overlap by both mask sizes added together.
+@sol
+def masks(a,b):
+    import numpy as np
+    a,b=np.asarray(a,bool),np.asarray(b,bool)
+    if a.shape!=b.shape:
+        raise ValueError()
+    i,u=(a&b).sum(),(a|b).sum()
+    return (i/u,2*i/(u+i)) if u else (1,1)
+@why
+A blank mask can reach 99% pixel accuracy while missing every animal. Report empty cases separately.
+@end
+
+**Further reading** · [TensorFlow CNN tutorial](https://www.tensorflow.org/tutorials/images/cnn)

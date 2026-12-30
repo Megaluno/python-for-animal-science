@@ -1,0 +1,983 @@
+# Practice: Biopython {#sec-practice-16 .unnumbered}
+
+::: {.lead}
+You learn to program by programming. Everything on this page is checked in your browser.
+:::
+
+The **warm-up set** checks the basics. The **problem set** is harder and mixes in Rosalind-style questions and games. The three **projects** at the end grow from beginner to advanced. Solve an example by hand before you type, and open the hints one at a time.
+
+## Warm-up set
+
+
+:::: {#p16-01 .exercise level="easy" title="DNA summary"}
+
+`dna_summary(s)` takes a DNA **string** and returns a dict with keys:
+- `"revcomp"`: reverse complement (string)
+- `"protein"`: translation up to the first stop (string)
+- `"gc"`: GC % rounded to 2 decimals
+
+```{.python .setup}
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio import SeqIO
+from Bio.SeqUtils import gc_fraction
+with open("demo.fasta", "w") as f:
+    f.write(">BTA_001 Bunaji partial\nATGGCGTACGCTAGCTAGGC\n>BTA_002 Holstein\nATGCCC\n>BTA_003 NDama\nGGGCCCAAATTTGGGCCCATAT\n")
+records = list(SeqIO.parse("demo.fasta", "fasta"))
+new = SeqRecord(Seq("ATGAAATAG"), id="toy1", description="made in Python")
+SeqIO.write([new] + records[:1], "out.fasta", "fasta")
+```
+
+```{.python .starter}
+def dna_summary(s):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+r = dna_summary("ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG")
+assert r == {"revcomp": "CTATCGGGCACCCTTTCAGCGGCCCATTACAATGGCCAT", "protein": "MAIVMGR", "gc": 56.41}
+assert all(type(v) in (str, float) for v in r.values())
+```
+
+::: {.hint}
+Wrap in `Seq(...)`. Convert results back with `str(...)` — a `Seq` is not a `str`.
+:::
+
+::: {.solution}
+```python
+def dna_summary(s):
+    seq = Seq(s)
+    return {"revcomp": str(seq.reverse_complement()),
+            "protein": str(seq.translate(to_stop=True)),
+            "gc": round(gc_fraction(seq) * 100, 2)}
+```
+
+Checkers compare with plain strings, and `Seq("A") == "A"` happens to be True — but type checks or JSON output fail with `Seq`. **Return plain types from functions.**
+:::
+
+::::
+
+
+
+
+:::: {#p16-02 .exercise level="easy" title="Lengths from a FASTA file"}
+
+`fasta_lengths(path)` returns `{record id: sequence length}` using `SeqIO`.
+
+```{.python .setup}
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio import SeqIO
+with open("demo.fasta", "w") as f:
+    f.write(">BTA_001 Bunaji partial\nATGGCGTACGCTAGCTAGGC\n>BTA_002 Holstein\nATGCCC\n>BTA_003 NDama\nGGGCCCAAATTTGGGCCCATAT\n")
+records = list(SeqIO.parse("demo.fasta", "fasta"))
+new = SeqRecord(Seq("ATGAAATAG"), id="toy1", description="made in Python")
+SeqIO.write([new] + records[:1], "out.fasta", "fasta")
+```
+
+```{.python .starter}
+def fasta_lengths(path):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert fasta_lengths("demo.fasta") == {"BTA_001": 20, "BTA_002": 6, "BTA_003": 22}
+```
+
+::: {.hint}
+A dict comprehension over `SeqIO.parse(path, "fasta")`.
+:::
+
+::: {.solution}
+```python
+def fasta_lengths(path):
+    return {rec.id: len(rec.seq) for rec in SeqIO.parse(path, "fasta")}
+```
+
+`SeqIO.parse` hands over one record at a time. Each record knows its `id` and its `seq`, so a dictionary comprehension is enough.
+:::
+
+::::
+
+
+
+
+:::: {#p16-03 .exercise level="medium" title="Three reading frames"}
+
+`three_frames(s)` returns a list with the translations (including `*`) of the forward frames starting at positions 0, 1, 2. Trim each frame to a multiple of 3 before translating (otherwise Biopython warns).
+
+```{.python .setup}
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio import SeqIO
+with open("demo.fasta", "w") as f:
+    f.write(">BTA_001 Bunaji partial\nATGGCGTACGCTAGCTAGGC\n>BTA_002 Holstein\nATGCCC\n>BTA_003 NDama\nGGGCCCAAATTTGGGCCCATAT\n")
+records = list(SeqIO.parse("demo.fasta", "fasta"))
+new = SeqRecord(Seq("ATGAAATAG"), id="toy1", description="made in Python")
+SeqIO.write([new] + records[:1], "out.fasta", "fasta")
+```
+
+```{.python .starter}
+def three_frames(s):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert three_frames("ATGGCCATTGTAATGGGCCGCTGAAAGGGTGCCCGATAG") == ["MAIVMGR*KGAR*", "WPL*WAAERVPD", "GHCNGPLKGCPI"]
+assert three_frames("ATGAA") == ["M", "*", "E"]
+```
+
+::: {.hint}
+For each start in `range(3)`: slice from start, cut to `len // 3 * 3`, translate.
+:::
+
+::: {.solution}
+```python
+def three_frames(s):
+    seq = Seq(s)
+    frames = []
+    for start in range(3):
+        sub = seq[start:]
+        sub = sub[:len(sub) // 3 * 3]          # trim to full codons (as in module 2)
+        frames.append(str(sub.translate()))
+    return frames
+```
+
+Gene finding (Rosalind ORF) starts from these frames plus the 3 frames of the reverse complement.
+:::
+
+::::
+
+
+
+
+:::: {#p16-04 .exercise level="medium" title="Write a filtered FASTA with SeqIO"}
+
+`write_gc_rich(in_path, out_path, min_gc)` writes only records whose GC % ≥ `min_gc` and returns how many were written.
+
+```{.python .setup}
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio import SeqIO
+from Bio.SeqUtils import gc_fraction
+with open("demo.fasta", "w") as f:
+    f.write(">BTA_001 Bunaji partial\nATGGCGTACGCTAGCTAGGC\n>BTA_002 Holstein\nATGCCC\n>BTA_003 NDama\nGGGCCCAAATTTGGGCCCATAT\n")
+records = list(SeqIO.parse("demo.fasta", "fasta"))
+new = SeqRecord(Seq("ATGAAATAG"), id="toy1", description="made in Python")
+SeqIO.write([new] + records[:1], "out.fasta", "fasta")
+```
+
+```{.python .starter}
+def write_gc_rich(in_path, out_path, min_gc):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert write_gc_rich("demo.fasta", "gc_rich.fasta", 60) == 2
+assert [r.id for r in SeqIO.parse("gc_rich.fasta", "fasta")] == ["BTA_001", "BTA_002"]
+assert write_gc_rich("demo.fasta", "none.fasta", 99) == 0
+```
+
+::: {.hint}
+List comprehension with a condition, then `SeqIO.write(list, path, "fasta")`, which returns the count.
+:::
+
+::: {.solution}
+```python
+def write_gc_rich(in_path, out_path, min_gc):
+    keep = [rec for rec in SeqIO.parse(in_path, "fasta") if gc_fraction(rec.seq) * 100 >= min_gc]
+    return SeqIO.write(keep, out_path, "fasta")
+```
+
+`gc_fraction` returns a fraction from 0 to 1, so multiply by 100 before comparing with a percentage. `SeqIO.write` returns the number of records written, which is the answer asked for.
+:::
+
+::::
+
+
+
+
+:::: {#p16-05 .exercise level="medium" title="Protein report"}
+
+`protein_report(p)` returns a tuple `(molecular weight rounded to 1, pI rounded to 2, number of charged residues D+E+K+R+H)`.
+
+```{.python .setup}
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio import SeqIO
+from Bio.SeqUtils.ProtParam import ProteinAnalysis
+with open("demo.fasta", "w") as f:
+    f.write(">BTA_001 Bunaji partial\nATGGCGTACGCTAGCTAGGC\n>BTA_002 Holstein\nATGCCC\n>BTA_003 NDama\nGGGCCCAAATTTGGGCCCATAT\n")
+records = list(SeqIO.parse("demo.fasta", "fasta"))
+new = SeqRecord(Seq("ATGAAATAG"), id="toy1", description="made in Python")
+SeqIO.write([new] + records[:1], "out.fasta", "fasta")
+```
+
+```{.python .starter}
+def protein_report(p):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+mw, pi, charged = protein_report("MAEGEITTFTALTEKFNLPPGNYKKPKLLYCSNG")
+assert (mw, pi) == (3777.3, 7.88)
+assert charged == 7
+```
+
+::: {.hint}
+`ProteinAnalysis(p)`, `.molecular_weight()`, `.isoelectric_point()`, `.count_amino_acids()` (a dict).
+:::
+
+::: {.solution}
+```python
+def protein_report(p):
+    pa = ProteinAnalysis(p)
+    counts = pa.count_amino_acids()
+    charged = sum(counts[aa] for aa in "DEKRH")
+    return round(pa.molecular_weight(), 1), round(pa.isoelectric_point(), 2), charged
+```
+
+The charged-residue count is the old counting task, now with a library dict instead of `.count()` calls.
+:::
+
+::::
+
+
+
+## Problem set
+
+
+:::: {#s16-01 .exercise level="medium" title="GC-sorted contig report"}
+
+*Source: Edabit-style (SeqIO + SeqUtils)*
+
+`gc_report(path)` returns a list of `(id, length, gc_percent_rounded_1)` for all records, sorted by GC **descending**, then id.
+
+```{.python .setup}
+import os, re
+from Bio import SeqIO, Align
+from Bio.SeqUtils import gc_fraction
+os.makedirs("ps10_files", exist_ok=True)
+with open("ps10_files/contigs.fasta", "w") as f:
+    f.write(">ctg1 bovine\nATGCGCGCGGCCGCATAT\n>ctg2 bovine\nATATATATATGC\n>ctg3 ovine\nGGGCCCGGGAAATTT\n"
+            ">ctg4 caprine\nATGCGCGCGGCCGCATAT\n>ctg5 bovine\nATATATATATGC\n>ctg6 ovine\nCCCCGGGG\n")
+with open("ps10_files/proteins.fasta", "w") as f:
+    f.write(">P1 toy glycoprotein\nMKNVSLLNPTANCSAQNYTW\n>P2 no motif\nMKLPPAAGGLLW\n>P3 overlapping\nMNNSSNTTQ\n")
+with open("ps10_files/orf.fa", "w") as f:
+    f.write(">Rosalind_99\nAGCCATGTAGCTAACTCAGGTTACATGGGGATGACCCCGCGACTTGGATTAGAGTCTCTTTTGGAATAAGCCTGAATGATCCGAGTAGCATCTCAG\n")
+```
+
+```{.python .starter}
+def gc_report(path):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert gc_report("ps10_files/contigs.fasta") == [("ctg6", 8, 100.0), ("ctg1", 18, 66.7), ("ctg4", 18, 66.7),
+                                                 ("ctg3", 15, 60.0), ("ctg2", 12, 16.7), ("ctg5", 12, 16.7)]
+```
+
+::: {.hint}
+`SeqIO.parse(path, "fasta")`, `gc_fraction(record.seq) * 100`, and a tuple sort key with a minus sign.
+:::
+
+::: {.solution}
+```python
+def gc_report(path):
+    rows = [(r.id, len(r.seq), round(gc_fraction(r.seq) * 100, 1)) for r in SeqIO.parse(path, "fasta")]
+    return sorted(rows, key=lambda x: (-x[2], x[0]))
+```
+
+Build simple rows first, then sort. The key `(-gc, id)` sorts GC from high to low and breaks ties by id from A to Z.
+:::
+
+::::
+
+
+
+
+:::: {#s16-02 .exercise level="medium" title="Collapse duplicate sequences"}
+
+*Source: Edabit-style (SeqRecord)*
+
+`dedupe(src, dst)` writes one record per **distinct** sequence (in order of first appearance). The new record's id is the first id; its description lists all ids joined by `|` (e.g. `ctg1|ctg4`). Return the number of records written.
+
+```{.python .setup}
+import os, re
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio import SeqIO, Align
+os.makedirs("ps10_files", exist_ok=True)
+with open("ps10_files/contigs.fasta", "w") as f:
+    f.write(">ctg1 bovine\nATGCGCGCGGCCGCATAT\n>ctg2 bovine\nATATATATATGC\n>ctg3 ovine\nGGGCCCGGGAAATTT\n"
+            ">ctg4 caprine\nATGCGCGCGGCCGCATAT\n>ctg5 bovine\nATATATATATGC\n>ctg6 ovine\nCCCCGGGG\n")
+with open("ps10_files/proteins.fasta", "w") as f:
+    f.write(">P1 toy glycoprotein\nMKNVSLLNPTANCSAQNYTW\n>P2 no motif\nMKLPPAAGGLLW\n>P3 overlapping\nMNNSSNTTQ\n")
+with open("ps10_files/orf.fa", "w") as f:
+    f.write(">Rosalind_99\nAGCCATGTAGCTAACTCAGGTTACATGGGGATGACCCCGCGACTTGGATTAGAGTCTCTTTTGGAATAAGCCTGAATGATCCGAGTAGCATCTCAG\n")
+```
+
+```{.python .starter}
+def dedupe(src, dst):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert dedupe("ps10_files/contigs.fasta", "ps10_files/unique.fasta") == 4
+recs = list(SeqIO.parse("ps10_files/unique.fasta", "fasta"))
+assert [r.id for r in recs] == ["ctg1", "ctg2", "ctg3", "ctg6"]
+assert recs[0].description == "ctg1 ctg1|ctg4" and recs[1].description == "ctg2 ctg2|ctg5"
+```
+
+::: {.hint}
+Key a dict by `str(record.seq)` (a `Seq` key works too, but a string is safest). Build new `SeqRecord(Seq(s), id=..., description=...)`; `SeqIO.write` returns the count.
+:::
+
+::: {.solution}
+```python
+def dedupe(src, dst):
+    groups = {}                                    # sequence string -> list of ids (insertion ordered)
+    for r in SeqIO.parse(src, "fasta"):
+        groups.setdefault(str(r.seq), []).append(r.id)
+    out = [SeqRecord(Seq(s), id=ids[0], description="|".join(ids)) for s, ids in groups.items()]
+    return SeqIO.write(out, dst, "fasta")
+```
+
+FASTA headers are written as `>id description`, which is why the description reads back as `"ctg1 ctg1|ctg4"`.
+:::
+
+::::
+
+
+
+
+:::: {#s16-03 .exercise level="hard" title="Hide a message in DNA"}
+
+*Source: Game (steganography with the genetic code)*
+
+1. `encode(message)` back-translates a message made of amino-acid letters into DNA ending with a stop codon `TAA`, using for each amino acid the **alphabetically first** codon from Biopython's standard codon table (`CodonTable.unambiguous_dna_by_id[1].forward_table`). Raise `ValueError` if the message contains a letter that isn't an amino acid (e.g. `B`, `J`, `O`, `U`, `X`, `Z`).
+2. `decode(dna)` translates back with `Seq.translate(to_stop=True)`.
+
+```{.python .setup}
+import os, re
+from Bio.Seq import Seq
+os.makedirs("ps10_files", exist_ok=True)
+with open("ps10_files/contigs.fasta", "w") as f:
+    f.write(">ctg1 bovine\nATGCGCGCGGCCGCATAT\n>ctg2 bovine\nATATATATATGC\n>ctg3 ovine\nGGGCCCGGGAAATTT\n"
+            ">ctg4 caprine\nATGCGCGCGGCCGCATAT\n>ctg5 bovine\nATATATATATGC\n>ctg6 ovine\nCCCCGGGG\n")
+with open("ps10_files/proteins.fasta", "w") as f:
+    f.write(">P1 toy glycoprotein\nMKNVSLLNPTANCSAQNYTW\n>P2 no motif\nMKLPPAAGGLLW\n>P3 overlapping\nMNNSSNTTQ\n")
+with open("ps10_files/orf.fa", "w") as f:
+    f.write(">Rosalind_99\nAGCCATGTAGCTAACTCAGGTTACATGGGGATGACCCCGCGACTTGGATTAGAGTCTCTTTTGGAATAAGCCTGAATGATCCGAGTAGCATCTCAG\n")
+```
+
+```{.python .starter}
+from Bio.Data import CodonTable
+
+def encode(message):
+    # YOUR CODE HERE
+    pass
+
+def decode(dna):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+dna = encode("GENETICS")
+assert dna == "GGAGAAAACGAAACAATATGCAGCTAA", dna
+assert decode(dna) == "GENETICS"
+for word in ["HELLYEAH", "MASTERPIECE", "WHEAT", "CATTLE"]:
+    assert decode(encode(word)) == word
+try:
+    encode("BOVINE"); raise AssertionError("B is not an amino acid")
+except ValueError:
+    pass
+```
+
+::: {.hint}
+Invert the forward table (codon → aa) into aa → codon, keeping the alphabetically first codon.
+:::
+
+::: {.hint}
+A dict lookup of `B` raises `KeyError` — convert it into a `ValueError`.
+:::
+
+::: {.solution}
+```python
+from Bio.Data import CodonTable
+
+def encode(message):
+    table = CodonTable.unambiguous_dna_by_id[1].forward_table      # codon -> amino acid
+    first_codon = {}
+    for codon in sorted(table):                                      # alphabetical -> first kept
+        first_codon.setdefault(table[codon], codon)
+    try:
+        return "".join(first_codon[aa] for aa in message.upper()) + "TAA"
+    except KeyError as e:
+        raise ValueError(f"{e.args[0]!r} is not an amino acid letter") from None
+
+def decode(dna):
+    return str(Seq(dna).translate(to_stop=True))
+```
+
+Synthetic-biology labs really do store messages (even whole books) in DNA. Choosing a codon per amino acid is the same problem as codon optimisation for protein expression.
+:::
+
+::::
+
+
+
+
+:::: {#s16-04 .exercise level="hard" title="N-glycosylation motifs"}
+
+*Source: [Rosalind MPRT](https://rosalind.info/problems/mprt/) (offline)*
+
+The N-glycosylation motif is `N{P}[ST]{P}`: N, then any residue except P, then S or T, then any except P. `glyco_sites(path)` returns `{id: [1-based start positions]}` for records with at least one site. Motifs may **overlap** — use a regex with a look-ahead.
+
+```{.python .setup}
+import os, re
+from Bio import SeqIO, Align
+os.makedirs("ps10_files", exist_ok=True)
+with open("ps10_files/contigs.fasta", "w") as f:
+    f.write(">ctg1 bovine\nATGCGCGCGGCCGCATAT\n>ctg2 bovine\nATATATATATGC\n>ctg3 ovine\nGGGCCCGGGAAATTT\n"
+            ">ctg4 caprine\nATGCGCGCGGCCGCATAT\n>ctg5 bovine\nATATATATATGC\n>ctg6 ovine\nCCCCGGGG\n")
+with open("ps10_files/proteins.fasta", "w") as f:
+    f.write(">P1 toy glycoprotein\nMKNVSLLNPTANCSAQNYTW\n>P2 no motif\nMKLPPAAGGLLW\n>P3 overlapping\nMNNSSNTTQ\n")
+with open("ps10_files/orf.fa", "w") as f:
+    f.write(">Rosalind_99\nAGCCATGTAGCTAACTCAGGTTACATGGGGATGACCCCGCGACTTGGATTAGAGTCTCTTTTGGAATAAGCCTGAATGATCCGAGTAGCATCTCAG\n")
+```
+
+```{.python .starter}
+def glyco_sites(path):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert glyco_sites("ps10_files/proteins.fasta") == {"P1": [3, 12, 17], "P3": [2, 3, 6]}
+```
+
+::: {.hint}
+Translate the motif into a regex: `{P}` → `[^P]`, `[ST]` stays.
+:::
+
+::: {.hint}
+A normal match consumes characters, so `NNSS` would miss the second site. Wrap the pattern in a look-ahead `(?=...)`, which matches without consuming.
+:::
+
+::: {.solution}
+```python
+def glyco_sites(path):
+    pattern = re.compile(r"(?=N[^P][ST][^P])")       # zero-width look-ahead -> overlapping matches
+    out = {}
+    for r in SeqIO.parse(path, "fasta"):
+        sites = [m.start() + 1 for m in pattern.finditer(str(r.seq))]
+        if sites:
+            out[r.id] = sites
+    return out
+```
+
+PROSITE patterns map 1:1 onto regular expressions. The look-ahead trick is the standard way to find overlapping motifs (also for DNA: TATA boxes, restriction sites).
+:::
+
+::::
+
+
+
+
+:::: {#s16-05 .exercise level="hard" title="Six-frame ORF finder with Seq"}
+
+*Source: [Rosalind ORF](https://rosalind.info/problems/orf/) — Biopython edition*
+
+Re-solve set 06's ORF problem with Biopython: `orf_proteins(path)` returns the sorted list of distinct proteins from all ORFs (ATG → first in-frame stop, both strands). Use `Seq.reverse_complement()` and `Seq.translate()` (translate each frame **once**, then find the proteins in the translated string — no per-codon loop).
+
+```{.python .setup}
+import os, re
+from Bio.Seq import Seq
+from Bio import SeqIO, Align
+os.makedirs("ps10_files", exist_ok=True)
+with open("ps10_files/contigs.fasta", "w") as f:
+    f.write(">ctg1 bovine\nATGCGCGCGGCCGCATAT\n>ctg2 bovine\nATATATATATGC\n>ctg3 ovine\nGGGCCCGGGAAATTT\n"
+            ">ctg4 caprine\nATGCGCGCGGCCGCATAT\n>ctg5 bovine\nATATATATATGC\n>ctg6 ovine\nCCCCGGGG\n")
+with open("ps10_files/proteins.fasta", "w") as f:
+    f.write(">P1 toy glycoprotein\nMKNVSLLNPTANCSAQNYTW\n>P2 no motif\nMKLPPAAGGLLW\n>P3 overlapping\nMNNSSNTTQ\n")
+with open("ps10_files/orf.fa", "w") as f:
+    f.write(">Rosalind_99\nAGCCATGTAGCTAACTCAGGTTACATGGGGATGACCCCGCGACTTGGATTAGAGTCTCTTTTGGAATAAGCCTGAATGATCCGAGTAGCATCTCAG\n")
+```
+
+```{.python .starter}
+def orf_proteins(path):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert orf_proteins("ps10_files/orf.fa") == sorted(["MLLGSFRLIPKETLIQVAGSSPCNLS", "M", "MGMTPRLGLESLLE", "MTPRLGLESLLE"])
+```
+
+::: {.hint}
+6 frames = 2 strands × 3 offsets. Translate each frame to a protein string containing `*`.
+:::
+
+::: {.hint}
+Every `M` in a translated frame starts a candidate; its protein runs until the next `*` (`str.find("*", i)`). No `*` → not an ORF.
+:::
+
+::: {.solution}
+```python
+def orf_proteins(path):
+    seq = SeqIO.read(path, "fasta").seq
+    found = set()
+    for strand in (seq, seq.reverse_complement()):
+        for frame in range(3):
+            sub = strand[frame:]
+            sub = sub[:len(sub) // 3 * 3]                 # full codons only
+            prot = str(sub.translate())                   # whole frame at once, '*' = stop
+            for i, aa in enumerate(prot):
+                if aa == "M":
+                    end = prot.find("*", i)               # first stop after this M
+                    if end != -1:                         # an ORF must end with a stop
+                        found.add(prot[i:end])
+    return sorted(found)
+```
+
+Working at the **protein-string level** after translation turns a codon loop into simple string searching — fewer bugs, and much faster.
+:::
+
+::::
+
+
+
+
+:::: {#s16-06 .exercise level="hard" title="Build and read back a GenBank record"}
+
+*Source: Edabit-style (annotation)*
+
+`make_genbank(dna, cds_start, cds_end, gene, path)` creates a `SeqRecord` (id `"TOY0001"`, name `"TOY0001"`, description `"toy locus"`, `annotations={"molecule_type": "DNA"}`) with two features: a `gene` feature and a `CDS` feature over `[cds_start, cds_end)` on the + strand, both with qualifier `gene=[gene]`; the CDS also gets `translation=[protein without stop]`. Write it as GenBank, **read it back** and return `(n_features, protein_from_reread_CDS)` where the protein is obtained by `feature.extract(record.seq).translate(to_stop=True)`.
+
+```{.python .setup}
+import os, re
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio.SeqFeature import SeqFeature, FeatureLocation
+from Bio import SeqIO, Align
+os.makedirs("ps10_files", exist_ok=True)
+with open("ps10_files/contigs.fasta", "w") as f:
+    f.write(">ctg1 bovine\nATGCGCGCGGCCGCATAT\n>ctg2 bovine\nATATATATATGC\n>ctg3 ovine\nGGGCCCGGGAAATTT\n"
+            ">ctg4 caprine\nATGCGCGCGGCCGCATAT\n>ctg5 bovine\nATATATATATGC\n>ctg6 ovine\nCCCCGGGG\n")
+with open("ps10_files/proteins.fasta", "w") as f:
+    f.write(">P1 toy glycoprotein\nMKNVSLLNPTANCSAQNYTW\n>P2 no motif\nMKLPPAAGGLLW\n>P3 overlapping\nMNNSSNTTQ\n")
+with open("ps10_files/orf.fa", "w") as f:
+    f.write(">Rosalind_99\nAGCCATGTAGCTAACTCAGGTTACATGGGGATGACCCCGCGACTTGGATTAGAGTCTCTTTTGGAATAAGCCTGAATGATCCGAGTAGCATCTCAG\n")
+```
+
+```{.python .starter}
+def make_genbank(dna, cds_start, cds_end, gene, path):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+dna = "CCCATGGCTAAAGGCTGGTAACCC"
+n, prot = make_genbank(dna, 3, 21, "toyA", "ps10_files/toy.gb")
+assert (n, prot) == (2, "MAKGW")
+rec = SeqIO.read("ps10_files/toy.gb", "genbank")
+cds = [f for f in rec.features if f.type == "CDS"][0]
+assert cds.qualifiers["gene"] == ["toyA"] and cds.qualifiers["translation"] == ["MAKGW"]
+assert int(cds.location.start) == 3 and int(cds.location.end) == 21
+```
+
+::: {.hint}
+`FeatureLocation(start, end, strand=+1)` → `SeqFeature(location, type="CDS", qualifiers={...})` → attach to `record.features`.
+:::
+
+::: {.hint}
+GenBank output needs `annotations={"molecule_type": "DNA"}`.
+:::
+
+::: {.hint}
+`feature.extract(record.seq)` handles coordinates and strand for you (even joins and minus strands).
+:::
+
+::: {.solution}
+```python
+def make_genbank(dna, cds_start, cds_end, gene, path):
+    seq = Seq(dna)
+    loc = FeatureLocation(cds_start, cds_end, strand=+1)
+    protein = str(loc.extract(seq).translate(to_stop=True))
+    rec = SeqRecord(seq, id="TOY0001", name="TOY0001", description="toy locus",
+                    annotations={"molecule_type": "DNA"})          # GenBank writer requires molecule_type
+    rec.features = [SeqFeature(loc, type="gene", qualifiers={"gene": [gene]}),
+                    SeqFeature(loc, type="CDS", qualifiers={"gene": [gene], "translation": [protein]})]
+    SeqIO.write(rec, path, "genbank")
+    back = SeqIO.read(path, "genbank")
+    cds = [f for f in back.features if f.type == "CDS"][0]
+    return len(back.features), str(cds.extract(back.seq).translate(to_stop=True))
+```
+
+Round-tripping (write → read → compare) is the best test that a file you produce is valid. `feature.extract` is how you'll pull genes out of real annotated genomes (e.g. ARS-UCD1.2 for cattle).
+:::
+
+::::
+
+
+
+
+:::: {#s16-07 .exercise level="hard" title="Protein alignment with BLOSUM62"}
+
+*Source: [Rosalind GLOB](https://rosalind.info/problems/glob/) via Bio.Align*
+
+`blosum_score(a, b, gap)` returns the optimal **global** alignment score of two proteins using BLOSUM62 and a **linear** gap penalty `gap` (every gap position costs `gap`), with `Align.PairwiseAligner`. Also return the first optimal alignment as two strings (`str(aln[0])`, `str(aln[1])`).
+
+`"PLEASANTLY", "MEANLY", 5` → score `8`
+
+```{.python .setup}
+import os, re
+from Bio import SeqIO, Align
+os.makedirs("ps10_files", exist_ok=True)
+with open("ps10_files/contigs.fasta", "w") as f:
+    f.write(">ctg1 bovine\nATGCGCGCGGCCGCATAT\n>ctg2 bovine\nATATATATATGC\n>ctg3 ovine\nGGGCCCGGGAAATTT\n"
+            ">ctg4 caprine\nATGCGCGCGGCCGCATAT\n>ctg5 bovine\nATATATATATGC\n>ctg6 ovine\nCCCCGGGG\n")
+with open("ps10_files/proteins.fasta", "w") as f:
+    f.write(">P1 toy glycoprotein\nMKNVSLLNPTANCSAQNYTW\n>P2 no motif\nMKLPPAAGGLLW\n>P3 overlapping\nMNNSSNTTQ\n")
+with open("ps10_files/orf.fa", "w") as f:
+    f.write(">Rosalind_99\nAGCCATGTAGCTAACTCAGGTTACATGGGGATGACCCCGCGACTTGGATTAGAGTCTCTTTTGGAATAAGCCTGAATGATCCGAGTAGCATCTCAG\n")
+```
+
+```{.python .starter}
+def blosum_score(a, b, gap):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+score, x, y = blosum_score("PLEASANTLY", "MEANLY", 5)
+assert score == 8
+assert len(x) == len(y) and x.replace("-", "") == "PLEASANTLY" and y.replace("-", "") == "MEANLY"
+from Bio.Align import substitution_matrices
+B = substitution_matrices.load("BLOSUM62")
+assert sum(-5 if "-" in (i, j) else B[i][j] for i, j in zip(x, y)) == 8
+assert blosum_score("WW", "WW", 5)[0] == 22
+```
+
+::: {.hint}
+Create `Align.PairwiseAligner()`, set `mode`, `substitution_matrix` (from `substitution_matrices.load`), and gap scores.
+:::
+
+::: {.hint}
+Set `open_gap_score` and `extend_gap_score` both to `-gap`.
+:::
+
+::: {.hint}
+Indexing an alignment row: `alignment[0]` and `alignment[1]` give the gapped sequences.
+:::
+
+::: {.solution}
+```python
+def blosum_score(a, b, gap):
+    from Bio.Align import substitution_matrices
+    aligner = Align.PairwiseAligner()
+    aligner.mode = "global"
+    aligner.substitution_matrix = substitution_matrices.load("BLOSUM62")
+    aligner.open_gap_score = -gap           # linear gaps: opening and extending cost the same
+    aligner.extend_gap_score = -gap
+    alignments = aligner.align(a, b)
+    best = alignments[0]
+    return int(best.score), str(best[0]), str(best[1])
+```
+
+Compare with your own Needleman–Wunsch in set 08: same algorithm, but with a substitution **matrix** instead of match/mismatch, and optimised C code.
+:::
+
+::::
+
+
+
+
+:::: {#s16-08 .exercise level="extreme" title="Alignment conservation profile"}
+
+*Source: Comparative genomics*
+
+`conservation(seqs)` takes equal-length aligned sequences (gaps `-`), builds a `Bio.Align.MultipleSeqAlignment` of `SeqRecord`s, and returns `(consensus, entropy, conserved)`:
+- `consensus`: most common **non-gap** residue per column (ties → alphabetically first); `-` if the column is all gaps
+- `entropy`: list of Shannon entropies (bits, rounded 2) per column, counting gaps as a symbol
+- `conserved`: 1-based positions where all sequences have the same non-gap residue
+Use column slicing `alignment[:, i]`.
+
+```{.python .setup}
+import os, re
+from Bio.Seq import Seq
+from Bio.SeqRecord import SeqRecord
+from Bio import SeqIO, Align
+os.makedirs("ps10_files", exist_ok=True)
+with open("ps10_files/contigs.fasta", "w") as f:
+    f.write(">ctg1 bovine\nATGCGCGCGGCCGCATAT\n>ctg2 bovine\nATATATATATGC\n>ctg3 ovine\nGGGCCCGGGAAATTT\n"
+            ">ctg4 caprine\nATGCGCGCGGCCGCATAT\n>ctg5 bovine\nATATATATATGC\n>ctg6 ovine\nCCCCGGGG\n")
+with open("ps10_files/proteins.fasta", "w") as f:
+    f.write(">P1 toy glycoprotein\nMKNVSLLNPTANCSAQNYTW\n>P2 no motif\nMKLPPAAGGLLW\n>P3 overlapping\nMNNSSNTTQ\n")
+with open("ps10_files/orf.fa", "w") as f:
+    f.write(">Rosalind_99\nAGCCATGTAGCTAACTCAGGTTACATGGGGATGACCCCGCGACTTGGATTAGAGTCTCTTTTGGAATAAGCCTGAATGATCCGAGTAGCATCTCAG\n")
+```
+
+```{.python .starter}
+from Bio.Align import MultipleSeqAlignment
+import math
+
+def conservation(seqs):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+aln = ["MKV-LLA", "MKVALLA", "MRV-LIA", "MKVGLL-"]
+cons, ent, keep = conservation(aln)
+assert cons == "MKVALLA"
+assert ent == [0.0, 0.81, 0.0, 1.5, 0.0, 0.81, 0.81]
+assert keep == [1, 3, 5]
+assert conservation(["A-", "A-"]) == ("A-", [0.0, 0.0], [1])
+```
+
+::: {.hint}
+Loop over columns `msa[:, i]`; each column is a string you can count with a dict.
+:::
+
+::: {.hint}
+H = −Σ p log₂ p over the symbols in the column (gaps included). A fully conserved column has H = 0.
+:::
+
+::: {.hint}
+Sort residues by `(-count, letter)`.
+:::
+
+::: {.solution}
+```python
+from Bio.Align import MultipleSeqAlignment
+import math
+
+def conservation(seqs):
+    msa = MultipleSeqAlignment([SeqRecord(Seq(s), id=f"s{i}") for i, s in enumerate(seqs)])
+    consensus, entropy, conserved = "", [], []
+    for i in range(msa.get_alignment_length()):
+        col = msa[:, i]                                   # the column as a string
+        counts = {}
+        for ch in col:
+            counts[ch] = counts.get(ch, 0) + 1
+        residues = {k: v for k, v in counts.items() if k != "-"}
+        if residues:
+            consensus += sorted(residues, key=lambda k: (-residues[k], k))[0]
+        else:
+            consensus += "-"
+        n = len(col)
+        h = -sum(c / n * math.log2(c / n) for c in counts.values())
+        entropy.append(round(h, 2) + 0.0)
+        if len(counts) == 1 and "-" not in counts:
+            conserved.append(i + 1)
+    return consensus, entropy, conserved
+```
+
+Low-entropy columns flag functionally constrained residues — the basis of conservation tracks (e.g. PhyloP) and of choosing primer sites across breeds or species.
+:::
+
+::::
+
+
+
+## Projects
+
+
+:::: {#j16-1 .exercise level="project" title="Beginner project: a primer checker"}
+
+`check_primer(primer)` returns the list of problems, in this order: `"length"` (not 18 to 25 letters), `"gc"` (GC share outside 0.40 to 0.60), `"clamp"` (the last letter is not G or C), `"run"` (four or more equal letters in a row), `"palindrome"` (equal to its own reverse complement). An empty list means a good primer. Capitals do not matter.
+
+```{.python .setup}
+from Bio.Seq import Seq
+from Bio.SeqUtils import gc_fraction
+```
+
+```{.python .starter}
+# Beginner project: a primer checker
+def check_primer(primer):
+    pass
+```
+
+```{.python .tests}
+assert check_primer("ATGGCGTACGCTAGCTAGAC") == []
+assert check_primer("atggcgtacgctagctagac") == []
+assert check_primer("ATGC") == ["length"]
+assert check_primer("ATGGCGTACGCTAGAAAAAC") == ["run"]
+assert check_primer("GAATTC") == ["length", "gc", "palindrome"]
+assert check_primer("ATATATATATATATATATAT") == ["gc", "clamp", "palindrome"]
+```
+
+::: {.hint}
+Make it capital once at the start. Test the runs with `any(base * 4 in p for base in "ACGT")`.
+:::
+
+::: {.solution}
+```python
+def check_primer(primer):
+    p = primer.upper()
+    problems = []
+    if not 18 <= len(p) <= 25:
+        problems.append("length")
+    if not 0.40 <= gc_fraction(p) <= 0.60:
+        problems.append("gc")
+    if p[-1:] not in ("G", "C"):
+        problems.append("clamp")
+    if any(base * 4 in p for base in "ACGT"):
+        problems.append("run")
+    if p == str(Seq(p).reverse_complement()):
+        problems.append("palindrome")
+    return problems
+```
+
+Returning **all** problems is kinder than stopping at the first, because the user can repair everything in one go. A primer that is its own reverse complement sticks to copies of itself and not to the gene.
+:::
+
+::::
+
+
+
+:::: {#j16-2 .exercise level="project" title="Intermediate project: annotate the unknown genes"}
+
+`annotate(path)` reads a FASTA file. For each record, search **all six reading frames** (three on each strand) for the longest protein that starts with M and ends at a stop codon. Return a list of dictionaries with `id`, `strand` (`"+"` or `"-"`), `frame` (0, 1, 2), `length` (amino acids without the stop) and `protein`, sorted by length, longest first. If two are equally long, the first in the order +0, +1, +2, −0, −1, −2 wins. Leave out records without such a protein.
+
+```{.python .setup}
+from Bio import SeqIO
+from Bio.Seq import Seq
+```
+
+```{.python .starter}
+# Intermediate project: annotate the unknown genes
+def annotate(path):
+    pass
+```
+
+```{.python .tests}
+with open("u.fa", "w") as _f: _f.write(">a\nCATGGCTAAATAGC\n>b\n" + str(Seq("ATGAAACCCGGGTTTTAA").reverse_complement()) + "\n>c\nCCCCCCCC\n>d\nATGAAA\n")
+_o = annotate("u.fa")
+assert [x["id"] for x in _o] == ["b", "a"]
+assert _o[0] == {"id": "b", "strand": "-", "frame": 0, "length": 5, "protein": "MKPGF"}
+assert _o[1] == {"id": "a", "strand": "+", "frame": 1, "length": 3, "protein": "MAK"}
+_t = annotate("data/genes.fasta")
+assert len(_t) == 5 and _t[0]["id"] == "toy_gene4" and _t[0]["length"] == 71
+```
+
+::: {.hint}
+For one frame: cut to full codons and translate **without** `to_stop`. You get text with `*` for the stops.
+:::
+
+::: {.hint}
+Split at `*`. The last piece has no stop behind it, so drop it: `.split("*")[:-1]`. In each piece the protein starts at the first M: `piece[piece.find("M"):]`.
+:::
+
+::: {.solution}
+```python
+def annotate(path):
+    results = []
+    for record in SeqIO.parse(path, "fasta"):
+        best = None
+        for strand, seq in (("+", record.seq), ("-", record.seq.reverse_complement())):
+            for frame in range(3):
+                part = seq[frame:]
+                part = part[:len(part) // 3 * 3]
+                for piece in str(part.translate()).split("*")[:-1]:
+                    start = piece.find("M")
+                    if start == -1:
+                        continue
+                    protein = piece[start:]
+                    if best is None or len(protein) > best["length"]:
+                        best = {"id": record.id, "strand": strand, "frame": frame,
+                                "length": len(protein), "protein": protein}
+        if best:
+            results.append(best)
+    return sorted(results, key=lambda x: -x["length"])
+```
+
+Translating a whole frame and splitting at `*` replaces a complicated search by two text operations. Using `>` and not `>=` keeps the first of equals. In animals, most genes are cut into exons, so this method works for bacteria and for mRNA, but not directly on a cattle chromosome.
+:::
+
+::::
+
+
+
+:::: {#j16-3 .exercise level="project" title="Advanced project: build a family tree of species"}
+
+From aligned sequences to a tree with **UPGMA**:
+
+- `distances(seqs)` gets a dictionary name → aligned sequence (equal lengths). Return `{(a, b): d}` for names with a < b, where d is the share of different positions; skip positions with a gap in either sequence.
+- `upgma(names, d)` joins the two closest clusters again and again (ties: the smallest pair of names). The new cluster is called `"(a,b)"`, with a and b in alphabetical order. Its distance to any other cluster is the mean of both old distances, **weighted by the number of species** in a and b. Return the final name with `;` at the end, which is the **Newick** format.
+
+```{.python .starter}
+# Advanced project: build a family tree of species
+def distances(seqs):
+    pass
+
+def upgma(names, d):
+    pass
+```
+
+```{.python .tests}
+_s = {"cattle": "ATGGCTAAGT", "bison": "ATGGCTAAGA", "sheep": "ATGACTACGA", "goat": "ATGACTACGG", "pig": "TTCACGACCC"}
+_d = distances(_s)
+assert _d[("bison", "cattle")] == 0.1
+assert _d[("goat", "sheep")] == 0.1
+assert distances({"a": "A-GT", "b": "ATGA"}) == {("a", "b"): 1 / 3}
+assert upgma(list(_s), _d) == "(((bison,cattle),(goat,sheep)),pig);"
+assert upgma(["a", "b"], {("a", "b"): 0.5}) == "(a,b);"
+assert upgma(["a", "b", "c", "d"], {("a", "b"): 2, ("a", "c"): 6, ("a", "d"): 10, ("b", "c"): 6, ("b", "d"): 10, ("c", "d"): 10}) == "(((a,b),c),d);"
+assert _d[("bison", "cattle")] == 0.1 and len(_d) == 10, "upgma does not change the distances it was given"
+```
+
+::: {.hint}
+Keep a dictionary cluster → number of species, and a **copy** of the distances. A helper `key(a, b)` returns the pair in sorted order.
+:::
+
+::: {.hint}
+Closest pair: `min(d, key=lambda k: (d[k], k))`.
+:::
+
+::: {.hint}
+After joining a and b: work out the new distance to every other cluster, then remove all entries that contain a or b.
+:::
+
+::: {.solution}
+```python
+def key(a, b):
+    return (a, b) if a < b else (b, a)
+
+def distances(seqs):
+    result, names = {}, sorted(seqs)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            pairs = [(x, y) for x, y in zip(seqs[a], seqs[b]) if "-" not in (x, y)]
+            result[(a, b)] = sum(x != y for x, y in pairs) / len(pairs)
+    return result
+
+def upgma(names, d):
+    size = {name: 1 for name in names}
+    d = {key(a, b): value for (a, b), value in d.items()}
+    while len(size) > 1:
+        a, b = min(d, key=lambda k: (d[k], k))
+        new = f"({a},{b})"
+        for other in size:
+            if other not in (a, b):
+                d[key(new, other)] = (size[a] * d[key(a, other)] + size[b] * d[key(b, other)]) / (size[a] + size[b])
+        size[new] = size.pop(a) + size.pop(b)
+        d = {k: v for k, v in d.items() if a not in k and b not in k}
+    return f"{next(iter(size))};"
+```
+
+Cattle group with bison, sheep with goats, and the pig stands apart, which is the real history of these species (the sequences here are invented to show it). UPGMA assumes that all lines evolve at the same speed. When that is wrong, methods such as neighbour joining or maximum likelihood do better. Save the text in a `.nwk` file and any tree viewer will draw it.
+:::
+
+::::
+

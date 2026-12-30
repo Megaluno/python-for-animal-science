@@ -1,0 +1,214 @@
+# Neighbours, kernels and support vectors {#sec-neighbors}
+
+::: {.lead}
+An unfamiliar grazing pattern arrives from a collar. Compare it with labelled windows. Similarity sounds obvious until you mix minutes, metres and counts.
+:::
+
+## Decide what close means
+
+Euclidean distance is the straight line between two records. Squaring differences prevents cancellation. The square root returns to the original units. Rescaling just one column can change who wins. Fit the scale using training animals only. Nearby records must genuinely have comparable outcomes.
+
+@run
+from math import dist
+print(dist([0,0],[3,4]))
+print(dist([0,0],[3,0.04]))
+@end
+
+@ex q33-1 | easy | Distance
+Return Euclidean distance for equal-length vectors.
+@code
+def metric(a,b):
+    # Distance
+    pass
+@test
+assert metric([3,4],[0,0])==5
+assert metric([2],[5])==3
+@hint
+Examine squared differences before the root.
+@sol
+def metric(a,b):
+    return sum((x-y)**2 for x,y in zip(a,b))**0.5
+@why
+A single large coordinate can dominate the sum.
+@end
+
+## Neighbour voting
+
+Choose k training windows nearest the new one. Small k follows local detail and noise. Large k smooths across behaviour boundaries. Tune it on held-out animals. With three classes even an odd k can tie. Document a rule before counting votes.
+
+@run
+from sklearn.neighbors import KNeighborsClassifier
+m=KNeighborsClassifier(3).fit([[1],[2],[3],[8]],["rest","rest","walk","walk"])
+print(m.predict([[3]]))
+@end
+
+The nearest single record says walk. Its two nearest companions outvote it.
+
+@ex q33-2 | medium | Vote
+Return the most frequent label, breaking ties alphabetically. Assume nonempty input.
+@code
+def vote(labels):
+    # Vote
+    pass
+@test
+assert vote(["B","A"])=="A"
+assert vote(["B","B","A"])=="B"
+@hint
+Sort first by negative frequency.
+@sol
+def vote(labels):
+    from collections import Counter
+    c=Counter(labels)
+    return min(c,key=lambda x:(-c[x],x))
+@why
+Ties reveal sensitivity to the decision rule.
+@end
+
+## A curved boundary
+
+An SVM seeks a wide separating band and pays a penalty C for violations. A kernel compares examples as if mapped to a larger space. The radial basis function exp(−γd²) is 1 for a match and decays with distance. Large γ makes influence local. Support vectors are training points with nonzero coefficients that determine the boundary. For several classes, SVC fits pairwise classifiers.
+
+@ex q33-3 | hard | Similarity
+Compute radial similarity for distance d and positive gamma g.
+@code
+def rbf(d,g):
+    # Similarity
+    pass
+@test
+assert rbf(0,4)==1
+assert abs(rbf(2,0.5)-0.13533528)<1e-7
+@hint
+Keep the negative sign.
+@sol
+def rbf(d,g):
+    from math import exp
+    return exp(-g*d*d)
+@why
+A larger exponent magnitude makes distant records matter less.
+@end
+
+## Independent practice
+
+@ex q33-4 | medium | Trace · Distance
+What can change a nearest neighbour? Set `choice` to the number of the best answer.
+
+1. Moving every point by the same vector
+2. Multiplying one feature by 100
+3. Renaming an ID
+@code
+# Trace · Distance
+
+@test
+assert choice == 2
+@hint
+Examine squared differences before the root.
+@sol
+choice = 2
+@why
+Multiplying one feature by 100 A single large coordinate can dominate the sum.
+@end
+
+@ex q33-5 | hard | Diagnose · Vote
+Which k can tie with three distinct classes? Set `choice` to the number of the best answer.
+
+1. 3
+2. 1
+3. Neither
+@code
+# Diagnose · Vote
+
+@test
+assert choice == 1
+@hint
+Sort first by negative frequency.
+@sol
+choice = 1
+@why
+3 Ties reveal sensitivity to the decision rule.
+@end
+
+@ex q33-6 | extreme | Challenge · Similarity
+At fixed positive distance what does increasing gamma do? Set `choice` to the number of the best answer.
+
+1. Raises similarity
+2. Lowers similarity
+3. Leaves it unchanged
+@code
+# Challenge · Similarity
+
+@test
+assert choice == 2
+@hint
+Keep the negative sign.
+@sol
+choice = 2
+@why
+Lowers similarity A larger exponent magnitude makes distant records matter less.
+@end
+
+## Projects
+
+@ex j33-1 | project | Beginner project · Collar lookup
+From (position, label) pairs and scalar query x, return the nearest k labels in distance order. Preserve input order for ties. Reject invalid k.
+@code
+def lookup(rows,x,k):
+    # Collar lookup
+    pass
+@test
+assert lookup([(4,"B"),(2,"A"),(7,"C")],3,2)==["B","A"]
+assert raises(ValueError,lookup,[],2,1)
+@hint
+Use stable sorting on distance only.
+@sol
+def lookup(rows,x,k):
+    if not 1<=k<=len(rows):
+        raise ValueError()
+    return [y for p,y in sorted(rows,key=lambda r:abs(r[0]-x))[:k]]
+@why
+Sorting pairs directly could break ties by label, adding an unintended preference.
+@end
+
+@ex j33-2 | project | Intermediate project · Estimate grazing time
+Predict from nonempty (distance, minutes) pairs using inverse distance weights. If any distance is zero use only exact matches with equal weight. Compare to uniform weighting.
+@code
+def local(rows):
+    # Estimate grazing time
+    pass
+@test
+assert local([(1,6),(2,3)])==5
+assert local([(0,3),(1,9),(0,5)])==4
+@hint
+Isolate exact matches first.
+@sol
+def local(rows):
+    exact=[y for d,y in rows if d==0]
+    if exact:
+        return sum(exact)/len(exact)
+    return sum(y/d for d,y in rows)/sum(1/d for d,y in rows)
+@why
+The weighted sum must be divided by the sum of weights. The closest observation counts twice in the first case.
+@end
+
+@ex j33-3 | project | Advanced project · Separate alternating patterns
+Fit StandardScaler and RBF SVC with C=10 and gamma=1 in one pipeline. Return class predictions for Q as a list. Contrast the four corners with a linear classifier and discuss a new collar brand.
+@code
+def classify(X,y,Q):
+    # Separate alternating patterns
+    pass
+@test
+X=[[0,0],[1,1],[0,1],[1,0]]
+assert classify(X,[1,1,0,0],X)==[1,1,0,0]
+assert classify(X,[0,0,1,1],X[:2])==[0,0]
+@hint
+Use fit on X and predict on Q.
+@sol
+def classify(X,y,Q):
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.svm import SVC
+    return make_pipeline(StandardScaler(),SVC(C=10,gamma=1)).fit(X,y).predict(Q).tolist()
+@why
+The opposite corners share a label. One straight line cannot separate them. Training success says little about a newly calibrated device.
+@end
+
+**Further reading** · [Neighbours](https://scikit-learn.org/stable/modules/neighbors.html) · [Support vector machines](https://scikit-learn.org/stable/modules/svm.html)

@@ -1,0 +1,311 @@
+# Variables, numbers and text {#sec-variables}
+
+::: {.lead}
+Programs work on data, and data needs names. A variable is a name tag tied to a value, just as an ear tag points to an animal.
+:::
+
+**In this module you will** store data under good names, tell the basic data types apart, do arithmetic safely, cut and clean text, and build neat output.
+
+## Variables are ear tags
+
+@run
+weight_kg = 250.2
+breed = "Holstein"
+print(breed, weight_kg)
+
+weight_kg = weight_kg + 5     # right side first (255.2), then the tag moves to the new value
+print(weight_kg)
+@end
+
+`=` does **not** mean "equals" as in maths. It means *tie this name to that value*. In maths `x = x + 5` is impossible; in Python it means "take the old x, add 5, call the result x".
+
+**Naming rules.** Use letters, digits and underscores; do not start with a digit; capitals matter (`Breed` and `breed` are two names). **Good habit:** put the unit in the name. `weight_kg` and `milk_l` prevent the oldest mistake in science, mixing units.
+
+::: {.callout-warning title="Do not reuse Python's own names"}
+If you write `list = 5` or `sum = 10`, you hide Python's own `list` and `sum` tools for the rest of the program. Use `herd_list` or `total`.
+:::
+
+## The four basic types
+
+Every value has a **type**, the kind of thing it is. The type decides what you can do with it.
+
+| Type | What it holds | Example in a barn |
+|---|---|---|
+| `int` | whole numbers | number of calves: `3` |
+| `float` | decimal numbers | weight: `250.2` |
+| `str` | text ("string" of letters) | breed: `"N'Dama"` |
+| `bool` | `True` or `False` | is she pregnant? `True` |
+
+@run
+calves = 3
+weight = 250.2
+breed = "N'Dama"          # double quotes outside, so the ' inside is safe
+pregnant = True
+print(type(calves), type(weight), type(breed), type(pregnant))
+print("3" + "4", 3 + 4)   # text is glued together, numbers are added
+@end
+
+`"3"` is a drawing of the number three; `3` is the number. Data read from files always arrives as **text**, so you will convert a lot: `int("3")`, `float("250.2")`, `str(3)`.
+
+@ex q02-01 | easy | From text to number
+A weighing scale sends its reading as text. Store in `gain` the number of kilograms gained, as a number.
+@code
+birth = "41.5"
+weaning = "221.5"
+gain = None      # replace None
+@test
+assert gain == 180.0
+@hint
+You cannot subtract text. Turn both into numbers with `float(...)` first.
+@sol
+birth = "41.5"
+weaning = "221.5"
+gain = float(weaning) - float(birth)
+@why
+`"221.5" - "41.5"` raises a `TypeError`, which is lucky. `"221.5" + "41.5"` would silently give the text `"221.541.5"`. Convert as soon as data enters your program.
+@end
+
+## Arithmetic, including two operators you may not know
+
+| Sign | Meaning | Example | Result |
+|---|---|---|---|
+| `+ - *` | as in school | `3 * 4` | `12` |
+| `/` | division, always a float | `7 / 2` | `3.5` |
+| `//` | how many **whole** times | `7 // 2` | `3` |
+| `%` | what is **left over** (the remainder) | `7 % 2` | `1` |
+| `**` | power | `2 ** 10` | `1024` |
+
+A **codon** is three DNA letters that code for one building block of a protein. `//` and `%` are perfect for codons:
+
+@run
+dna = "ATGGCTTAAGC"
+print(len(dna), "letters")
+print(len(dna) // 3, "full codons")
+print(len(dna) % 3, "letters left over")
+print(divmod(len(dna), 3))     # both answers in one step
+@end
+
+@ex q02-02 | easy | Trays and leftovers
+Blood tubes go in trays of 96. Store the number of **full** trays in `full` and the number of tubes in the last, unfilled tray in `rest`.
+@code
+tubes = 1000
+full = None
+rest = None
+@test
+assert full == 10
+assert rest == 40
+assert "//" in source or "divmod" in source, "Your code calculates the answer"
+@hint
+Whole times → `//`. Left over → `%`.
+@sol
+tubes = 1000
+full = tubes // 96
+rest = tubes % 96
+@why
+A check that always holds: `full * 96 + rest == tubes`. Here 960 + 40 = 1000.
+@end
+
+### Decimals are stored approximately
+
+@run
+print(0.1 + 0.2)
+print(0.1 + 0.2 == 0.3)
+print(round(0.1 + 0.2, 10) == 0.3)
+import math
+print(math.isclose(0.1 + 0.2, 0.3))   # the right way to compare decimals
+@end
+
+Python did not fail. Computers count in powers of two, and 0.1 cannot be written exactly in that system, just as 1/3 cannot be written exactly as 0.333... So **never compare two decimals with `==`**; ask whether they are *close*.
+
+## Text: strings
+
+DNA, animal IDs, breeds and file contents are all strings. Each letter has a position, called an **index**, and counting starts at **0**.
+
+```text
+letter      A   T   G   C   C   A
+index       0   1   2   3   4   5
+from end   -6  -5  -4  -3  -2  -1
+```
+
+@run
+s = "ATGCCA"
+print(s[0], s[-1])       # first, last
+print(s[0:3])            # from 0 up to, but NOT including, 3
+print(s[:3], s[3:])      # leave out a side: from the start / to the end
+print(s[::-1])           # step -1: backwards
+@end
+
+Why does the end not count? Because then `s[0:3]` has exactly 3 − 0 = 3 letters, and `s[:3] + s[3:]` gives back the whole string with nothing lost or doubled.
+
+@ex q02-03 | easy | Read the ear tag
+Tags look like `NG-2023-0457`: country, birth year, number. Fill the three variables with slices. `year` must be an `int`.
+@code
+tag = "NG-2023-0457"
+country = None
+year = None
+number = None
+@test
+assert country == "NG"
+assert year == 2023
+assert number == "0457"
+@hint
+Write the index under every letter on paper. The year starts at index 3.
+@hint
+`number = tag[-4:]` takes the last four letters.
+@sol
+tag = "NG-2023-0457"
+country = tag[:2]
+year = int(tag[3:7])
+number = tag[-4:]
+@why
+The number stays text on purpose: `int("0457")` is 457 and the leading zero is gone for ever. IDs are names, not quantities. You never add two ear tags together.
+@end
+
+### String methods: tools that belong to text
+
+A **method** is a function attached to a value, written after a dot.
+
+@run
+name = "  holstein FRIESIAN "
+print(name.strip())                 # remove spaces at both ends
+print(name.strip().capitalize())    # methods can be chained, left to right
+dna = "ATGCGATTGA"
+print(dna.count("G"), dna.find("GAT"), dna.replace("T", "U"))
+print("BT001,Angus,F".split(","))    # cut into a list
+print("-".join(["BT001", "Angus"]))  # glue together
+print(dna.startswith("ATG"), dna.lower())
+@end
+
+`dna.replace("T", "U")` is **transcription**: the cell copies DNA into RNA, where U takes the place of T.
+
+::: {.callout-warning title="Strings never change"}
+`dna.lower()` does not change `dna`; it hands you a **new** string. If you want to keep it, tie a name to it: `dna = dna.lower()`. A value that can never change is called **immutable**.
+:::
+
+@ex q02-04 | medium | Clean a breed name
+Field workers type breed names in many ways. Set `clean` to the tidy version: no outside spaces, first letter capital, the rest small. For this input the answer is `Sokoto gudali`.
+@code
+raw = "  sokoto GUDALI\n"
+clean = None
+@test
+assert clean == "Sokoto gudali"
+@hint
+Two methods, chained: one for the spaces and one for the letters.
+@sol
+raw = "  sokoto GUDALI\n"
+clean = raw.strip().capitalize()
+@why
+`\n` is the invisible "new line" character at the end of each line in a file. `strip()` removes it together with the spaces. `.title()` would give `Sokoto Gudali`, so choose the method that matches the rule you were given.
+@end
+
+## Neat output: f-strings
+
+Put an `f` before the quotes, and anything in `{}` is worked out and dropped into the text.
+
+@run
+animal, weight, days = "BT017", 245.678, 205
+print(f"{animal} weighs {weight} kg")
+print(f"{animal} weighs {weight:.1f} kg")        # .1f = one decimal
+print(f"Daily gain {weight / days:.3f} kg")
+print(f"Tag {7:04}   GC {0.4167:.1%}   p = {0.0000123:.2e}")
+@end
+
+| Code | Meaning | `3.14159` or `7` becomes |
+|---|---|---|
+| `:.2f` | 2 decimals | `3.14` |
+| `:04` | pad with zeros to width 4 | `0007` |
+| `:.1%` | as a percentage | `314.2%` |
+| `:.2e` | scientific notation, for tiny p-values | `3.14e+00` |
+
+@ex q02-05 | medium | Report line
+Print `BT021: 36.20 kg at birth, sire BT003` using an f-string and the variables. The weight has two decimals.
+@code
+animal = "BT021"
+birth = 36.2
+sire = "BT003"
+@test
+assert printed() == "BT021: 36.20 kg at birth, sire BT003"
+assert "{" in source, "Your code uses an f-string"
+@hint
+`{birth:.2f}` shows two decimals.
+@sol
+animal = "BT021"
+birth = 36.2
+sire = "BT003"
+print(f"{animal}: {birth:.2f} kg at birth, sire {sire}")
+@why
+Formatting changes only what is *shown*. The variable `birth` still holds 36.2. Keep full precision while calculating and format at the end.
+@end
+
+## Field study in nutrition
+
+Water contributes mass but does not count towards **dry matter**. A feed that is 35% dry matter supplies 0.35 kg of dry material per kilogram weighed. Before multiplying, predict whether the answer should exceed the wet mass.
+
+@ex field02 | easy | A ration on two scales
+Set `wet_kg` to 12, `fraction` to 0.35 and calculate `dry_kg` from them.
+@code
+# Convert the percentage to a fraction once, then use both names.
+
+@test
+assert wet_kg == 12
+assert fraction == 0.35
+assert abs(dry_kg - 4.2) < 1e-8
+@hint
+Convert the percentage to a fraction once, then use both names.
+@sol
+wet_kg = 12
+fraction = 0.35
+dry_kg = wet_kg * fraction
+@why
+The answer is less than 12 because part of the mass is water. Dividing by 100 a second time would shrink it by another factor of 100.
+@end
+
+## The maths behind it: positions, bases and codons
+
+Why are codons three letters long? With 4 DNA letters, words of length *n* give $4^n$ possibilities. Life needs at least 21 meanings: 20 amino acids and one "stop".
+
+@run
+print(4 ** 1, 4 ** 2, 4 ** 3)
+@end
+
+One letter gives 4, two give 16 (not enough), three give 64. Three is the shortest length that works, and the spare codons are why several codons mean the same amino acid.
+
+Going the other way uses the **logarithm**: $\log_4(64) = 3$ asks "4 to *which* power is 64?". How long must a DNA word be before we expect to see it only once in a cattle genome of 2.7 billion letters?
+
+@run
+import math
+print(math.log(2.7e9, 4))
+@end
+
+About 16 letters. That is the reason PCR primers are usually 18 to 25 letters long: shorter ones would stick in many places.
+
+@ex q02-06 | hard | Reverse complement
+DNA has two strands. A pairs with T, and C with G, and the second strand is read backwards. Set `rc` to the **reverse complement** of `dna` without a loop.
+@code
+dna = "ATGC"
+rc = None
+@test
+assert rc == "GCAT"
+_g = {}
+exec(source.replace('"ATGC"', '"AAACCCGGT"', 1), _g)
+assert _g["rc"] == "ACCGGGTTT"
+@hint
+`dna.replace("A", "T").replace("T", "A")` goes wrong. Try it: why does every letter become A?
+@hint
+Use small letters for "already swapped", then make everything capital.
+@sol
+dna = "ATGC"
+swapped = dna.replace("A", "t").replace("T", "a").replace("C", "g").replace("G", "c")
+rc = swapped.upper()[::-1]
+@why
+Swapping two things always needs a temporary place, like swapping the water in two buckets. Small letters are that third bucket. The checker also tried your code on a second sequence.
+@end
+
+## Check yourself
+
+- I can predict `7 / 2`, `7 // 2` and `7 % 2`.
+- I can explain why `"3" + "4"` is `"34"`.
+- I can take the first three and the last three letters of a string, and reverse it.
+- I never compare decimals with `==`.
+
+**Read more:** [An informal introduction to Python](https://docs.python.org/3/tutorial/introduction.html), [string methods](https://docs.python.org/3/library/stdtypes.html#string-methods), [floating-point arithmetic](https://docs.python.org/3/tutorial/floatingpoint.html).

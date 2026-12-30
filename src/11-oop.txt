@@ -1,0 +1,581 @@
+# Objects and classes {#sec-oop}
+
+::: {.lead}
+A cow has facts (an ID, a weight) and can do things (gain weight, have a calf). Object-oriented programming keeps the facts and the actions together.
+:::
+
+**In this module you will** design your own classes, use properties and special methods, build on existing classes with inheritance, and decide when a class is worth it.
+
+## A class is a blueprint, an object is a real thing
+
+@run
+class Animal:
+    """One animal in the herd."""
+
+    def __init__(self, animal_id, breed, birth_kg):
+        self.animal_id = animal_id        # facts are stored on the object
+        self.breed = breed
+        self.weights = [birth_kg]
+
+    def weigh(self, kg):                  # an action
+        self.weights.append(kg)
+
+    def total_gain(self):
+        return self.weights[-1] - self.weights[0]
+
+cow = Animal("BT017", "Holstein", 40)     # build one object from the blueprint
+bull = Animal("BT002", "Holstein", 45)
+cow.weigh(120)
+cow.weigh(245)
+print(cow.animal_id, cow.total_gain())
+print(bull.total_gain())                  # the bull has his own data
+@end
+
+| Word | Meaning |
+|---|---|
+| **class** | the blueprint (`Animal`) |
+| **object** or **instance** | one thing made from it (`cow`) |
+| **attribute** | a fact stored on an object (`cow.breed`) |
+| **method** | a function that belongs to the class (`cow.weigh(120)`) |
+| `__init__` | the method that sets up a new object |
+| `self` | "this very object" |
+
+When you write `cow.weigh(120)`, Python calls `Animal.weigh(cow, 120)`. So `self` is just the thing in front of the dot.
+
+You have used objects all along: `"atg".upper()` calls the method `upper` of a `str` object.
+
+@ex q11-01 | easy | A Sequence class
+Write a class `Sequence` with the attributes `name` and `dna` (always stored in capitals) and a method `gc()` that returns the GC percentage rounded to 1 decimal (0 for an empty sequence).
+@code
+class Sequence:
+    def __init__(self, name, dna):
+        pass
+
+    def gc(self):
+        pass
+@test
+_s = Sequence("g1", "atgc")
+assert _s.name == "g1"
+assert _s.dna == "ATGC"
+assert _s.gc() == 50.0
+assert Sequence("g2", "").gc() == 0
+assert Sequence("g3", "GGC").gc() == 100.0
+@hint
+In `__init__`: `self.dna = dna.upper()`.
+@hint
+In `gc`, reach the data through `self.dna`.
+@sol
+class Sequence:
+    def __init__(self, name, dna):
+        self.name = name
+        self.dna = dna.upper()
+
+    def gc(self):
+        if not self.dna:
+            return 0
+        return round((self.dna.count("G") + self.dna.count("C")) / len(self.dna) * 100, 1)
+@why
+The data are cleaned **once**, at the door. Every method can then trust that the letters are capitals.
+@end
+
+## Special methods: fit in with Python
+
+Methods with double underscores (people say "dunder") connect your class to Python's own syntax.
+
+@run
+class Herd:
+    def __init__(self, name):
+        self.name, self.animals = name, []
+    def add(self, animal):
+        self.animals.append(animal)
+    def __len__(self):                    # len(herd)
+        return len(self.animals)
+    def __iter__(self):                   # for a in herd
+        return iter(self.animals)
+    def __contains__(self, animal_id):    # "BT017" in herd
+        return any(a.animal_id == animal_id for a in self.animals)
+    def __repr__(self):                   # how it is shown
+        return f"Herd({self.name!r}, {len(self)} animals)"
+
+herd = Herd("North farm")
+herd.add(cow); herd.add(bull)
+print(herd, len(herd), "BT017" in herd, [a.animal_id for a in herd])
+@end
+
+@ex q11-02 | medium | Genotypes that can be compared
+Write a class `Genotype` made from two alleles. `Genotype("G", "A")` and `Genotype("A", "G")` must be **equal** (`==`), `repr` must show `A/G` (alphabetical), and `is_het()` says whether the two alleles differ.
+@code
+class Genotype:
+    pass
+@test
+assert (Genotype("G", "A") == Genotype("A", "G")) is True
+assert (Genotype("A", "A") == Genotype("A", "G")) is False
+assert repr(Genotype("G", "A")) == "A/G"
+assert Genotype("A", "G").is_het() is True
+assert Genotype("C", "C").is_het() is False
+@hint
+Store the alleles as a sorted tuple: `self.alleles = tuple(sorted((a, b)))`.
+@hint
+`__eq__(self, other)` compares `self.alleles` with `other.alleles`.
+@sol
+class Genotype:
+    def __init__(self, a, b):
+        self.alleles = tuple(sorted((a, b)))
+
+    def __eq__(self, other):
+        return self.alleles == other.alleles
+
+    def __repr__(self):
+        return "/".join(self.alleles)
+
+    def is_het(self):
+        return self.alleles[0] != self.alleles[1]
+@why
+Without `__eq__`, two objects are equal only if they are the very same object in memory. Choosing a **standard form** (sorted) when the object is built makes every later comparison simple.
+@end
+
+## Properties: calculated facts
+
+@run
+class Calf:
+    def __init__(self, birth_kg, weaning_kg, days):
+        self.birth_kg, self.weaning_kg, self.days = birth_kg, weaning_kg, days
+    @property
+    def daily_gain(self):                       # used without brackets
+        return (self.weaning_kg - self.birth_kg) / self.days
+c = Calf(40, 245, 205)
+print(c.daily_gain)
+c.weaning_kg = 265
+print(round(c.daily_gain, 3))                   # always up to date
+@end
+
+If you *stored* the gain, it would go stale when the weight is corrected. Store the raw facts and calculate the rest.
+
+### Protecting data
+
+@run!
+class Cow:
+    def __init__(self, bcs):
+        self.bcs = bcs                      # goes through the setter below
+    @property
+    def bcs(self):
+        return self._bcs                    # _name means: private, please do not touch
+    @bcs.setter
+    def bcs(self, value):
+        if not 1 <= value <= 5:
+            raise ValueError(f"body condition must be 1 to 5, not {value}")
+        self._bcs = value
+c = Cow(3)
+c.bcs = 4
+print(c.bcs)
+c.bcs = 33
+@end
+
+This is **encapsulation**: the object guards its own rules.
+
+## Dataclasses: less typing
+
+When a class mainly stores facts, let Python write `__init__`, `__repr__` and `__eq__`.
+
+@run
+from dataclasses import dataclass, field
+@dataclass
+class SNP:
+    name: str
+    chrom: int
+    pos: int
+    alleles: tuple = ("A", "G")
+print(SNP("snp007", 1, 15_200_000))
+print(SNP("a", 1, 5) == SNP("a", 1, 5))
+@end
+
+The notes after the colon are **type hints**. They tell the reader what is expected; Python does not enforce them.
+
+@ex q11-03 | medium | A pedigree entry
+Make a `@dataclass` called `Record` with `animal: str`, `sire: str = ""`, `dam: str = ""` and a **property** `is_founder`, which is `True` when both parents are unknown.
+@code
+from dataclasses import dataclass
+
+@dataclass
+class Record:
+    animal: str
+@test
+assert Record("BT001").is_founder is True
+assert Record("BT081", "BT002", "BT017").is_founder is False
+assert Record("X", sire="Y").is_founder is False
+assert Record("A") == Record("A", "", "")
+@hint
+Properties can live inside a dataclass, just as in a normal class.
+@sol
+from dataclasses import dataclass
+
+@dataclass
+class Record:
+    animal: str
+    sire: str = ""
+    dam: str = ""
+
+    @property
+    def is_founder(self):
+        return not self.sire and not self.dam
+@why
+An empty string counts as False, so `not self.sire` reads "sire unknown". A **founder** is an animal at the top of the pedigree; its alleles are the starting material of the whole herd.
+@end
+
+## Inheritance: a dairy cow is an animal
+
+@run
+class DairyCow(Animal):                         # has everything Animal has
+    def __init__(self, animal_id, breed, birth_kg):
+        super().__init__(animal_id, breed, birth_kg)   # let the parent do its part
+        self.milk = []
+    def milking(self, litres):
+        self.milk.append(litres)
+    def describe(self):
+        return f"{self.animal_id}: {sum(self.milk):.1f} l"
+
+daisy = DairyCow("BT021", "Holstein", 41)
+daisy.weigh(300)            # inherited
+daisy.milking(14.5); daisy.milking(15.0)
+print(daisy.describe(), daisy.total_gain(), isinstance(daisy, Animal))
+@end
+
+Use inheritance only for "**is a**". A dairy cow *is an* animal. A herd *has* animals, so `Herd` stores a list of them and does not inherit. That is called **composition**, and you will need it more often.
+
+### Same name, different behaviour
+
+@run
+class Cow2:
+    def product(self): return "milk"
+class Hen:
+    def product(self): return "eggs"
+for a in (Cow2(), Hen()):
+    print(a.product())          # nobody asks which class it is
+@end
+
+This is **polymorphism**: code that uses `product()` works for any animal that has it, even for classes written next year.
+
+@ex q11-04 | hard | DNA, RNA and a shared parent
+`Molecule` stores `seq` in capitals, refuses letters that are not in the class attribute `letters` (`ValueError`), and supports `len()`. `DNA` and `RNA` inherit from it. `DNA` has `transcribe()`, which returns an **RNA object**, and `reverse_complement()`, which returns a **DNA object**.
+@code
+class Molecule:
+    letters = ""
+
+class DNA(Molecule):
+    letters = "ACGT"
+
+class RNA(Molecule):
+    letters = "ACGU"
+@test
+_d = DNA("atgc")
+assert _d.seq == "ATGC"
+assert len(_d) == 4
+assert raises(ValueError, DNA, "AUG")
+assert raises(ValueError, RNA, "ATG")
+assert type(_d.transcribe()).__name__ == "RNA"
+assert _d.transcribe().seq == "AUGC"
+assert type(_d.reverse_complement()).__name__ == "DNA"
+assert _d.reverse_complement().seq == "GCAT"
+@hint
+Write `__init__` once, in `Molecule`. `self.letters` automatically finds the version of the right class.
+@hint
+`str.maketrans("ACGT", "TGCA")` builds a table for `.translate(...)`.
+@sol
+class Molecule:
+    letters = ""
+
+    def __init__(self, seq):
+        seq = seq.upper()
+        wrong = set(seq) - set(self.letters)
+        if wrong:
+            raise ValueError(f"not allowed: {sorted(wrong)}")
+        self.seq = seq
+
+    def __len__(self):
+        return len(self.seq)
+
+class DNA(Molecule):
+    letters = "ACGT"
+
+    def transcribe(self):
+        return RNA(self.seq.replace("T", "U"))
+
+    def reverse_complement(self):
+        return DNA(self.seq.translate(str.maketrans("ACGT", "TGCA"))[::-1])
+
+class RNA(Molecule):
+    letters = "ACGU"
+@why
+The check is written once and works for both children, because `self.letters` looks first in the object's own class. Returning an RNA **object** instead of text means that the result is checked too. Biopython's `Seq` follows the same idea.
+@end
+
+## When should I write a class?
+
+Write a class when several functions keep passing the **same bundle of data** to each other, or when the data must obey rules. For one calculation, a function is enough. A class with only `__init__` and one method is usually a function in disguise.
+
+## Field study in feed storage
+
+A silo has state, the amount inside it. A useful class keeps that amount valid after every operation, even a failed one.
+
+@ex field11 | medium | Silo ledger
+Define `Silo(kg)` with nonnegative opening stock in `.kg`. Its `take(x)` returns remaining stock. Raise ValueError before any invalid change (negative stock, negative request or overdraft).
+@code
+# Validate the proposed change before writing to self.kg.
+
+@test
+s = Silo(12)
+assert s.take(3) == 9
+assert raises(ValueError,s.take,10)
+assert raises(ValueError,s.take,-1)
+assert s.kg == 9
+assert raises(ValueError,Silo,-1)
+@hint
+Validate the proposed change before writing to self.kg.
+@sol
+class Silo:
+    def __init__(self, kg):
+        if kg < 0:
+            raise ValueError()
+        self.kg = kg
+    def take(self, x):
+        if not 0 <= x <= self.kg:
+            raise ValueError()
+        self.kg -= x
+        return self.kg
+@why
+An exception after subtraction would leave the next person with a corrupt balance.
+@end
+
+## The maths behind it: objects that follow Mendel
+
+Each parent passes on one of its two alleles, each with probability ½. For parents `Aa` × `Aa`, the calf is AA, Aa or aa with probability ¼, ½, ¼. A class can carry that rule:
+
+@run
+import random
+class Diploid:
+    def __init__(self, a, b): self.pair = (a, b)
+    def gamete(self, rng): return rng.choice(self.pair)
+    def mate(self, other, rng): return Diploid(self.gamete(rng), other.gamete(rng))
+rng = random.Random(3)
+sire, dam = Diploid("A", "a"), Diploid("A", "a")
+calves = [sire.mate(dam, rng) for _ in range(4000)]
+print({n: sum(c.pair.count("A") == n for c in calves) / 4000 for n in (2, 1, 0)})
+@end
+
+The simulation comes close to 0.25, 0.50 and 0.25, but not exactly: that gap is called **sampling error**.
+
+## Practice
+
+@ex q11-05 | easy | A counter with a memory
+Write `Scale` with a method `weigh(kg)` that stores the reading, and a property `last` that returns the latest reading, or `None` if there is none. `len(scale)` is the number of readings.
+@code
+class Scale:
+    pass
+@test
+_s = Scale()
+assert _s.last is None
+_s.weigh(200); _s.weigh(210)
+assert _s.last == 210
+assert len(_s) == 2
+assert len(Scale()) == 0, "Every scale has its own list"
+@hint
+Make the list inside `__init__`, not directly under `class`.
+@sol
+class Scale:
+    def __init__(self):
+        self.readings = []
+
+    def weigh(self, kg):
+        self.readings.append(kg)
+
+    @property
+    def last(self):
+        return self.readings[-1] if self.readings else None
+
+    def __len__(self):
+        return len(self.readings)
+@why
+A list written directly under `class` would be **shared** by all scales, the same trap as a list used as a default argument.
+@end
+
+@ex q11-06 | medium | Sort animals with `<`
+Give `Bull(name, ebv)` a `__lt__` method ("less than"), so that `sorted(bulls)` puts the **highest** breeding value first. Equal values are sorted by name. Also write `__repr__`, which returns the name.
+@code
+class Bull:
+    def __init__(self, name, ebv):
+        self.name, self.ebv = name, ebv
+@test
+_b = [Bull("Rex", 5), Bull("Ace", 9), Bull("Bo", 5)]
+assert repr(sorted(_b)) == "[Ace, Bo, Rex]"
+assert (Bull("a", 9) < Bull("b", 5)) is True
+@hint
+Compare tuples: `(-self.ebv, self.name) < (-other.ebv, other.name)`.
+@sol
+class Bull:
+    def __init__(self, name, ebv):
+        self.name, self.ebv = name, ebv
+
+    def __lt__(self, other):
+        return (-self.ebv, self.name) < (-other.ebv, other.name)
+
+    def __repr__(self):
+        return self.name
+@why
+Tuples are compared item by item: the first decides, and the second only breaks ties. A minus sign turns "smallest first" into "largest first".
+@end
+
+## Projects
+
+@ex j11-1 | project | Beginner project: a milk recorder
+Write `MilkRecorder` with `add(cow, litres)`, `total(cow)` (0 for an unknown cow), `best()` (the cow with the highest total, or `None`) and `average()` (mean of all single milkings, rounded to 2; 0 if there are none). Negative litres raise `ValueError`.
+@code
+class MilkRecorder:
+    pass
+@test
+_m = MilkRecorder()
+assert _m.best() is None
+assert _m.average() == 0
+_m.add("Daisy", 14.0); _m.add("Bella", 16.5); _m.add("Daisy", 13.5)
+assert _m.total("Daisy") == 27.5
+assert _m.total("Nobody") == 0
+assert _m.best() == "Daisy"
+assert _m.average() == 14.67
+assert raises(ValueError, _m.add, "Bella", -1)
+@hint
+One dictionary is enough: cow → list of litres.
+@sol
+class MilkRecorder:
+    def __init__(self):
+        self.records = {}
+
+    def add(self, cow, litres):
+        if litres < 0:
+            raise ValueError("milk cannot be negative")
+        self.records.setdefault(cow, []).append(litres)
+
+    def total(self, cow):
+        return sum(self.records.get(cow, []))
+
+    def best(self):
+        if not self.records:
+            return None
+        return max(self.records, key=self.total)
+
+    def average(self):
+        every = [x for milkings in self.records.values() for x in milkings]
+        return round(sum(every) / len(every), 2) if every else 0
+@why
+Only raw records are stored; every summary is worked out from them, so the summaries can never disagree. `max(..., key=self.total)` passes a method as a function.
+@end
+
+@ex j11-2 | project | Intermediate project: a pedigree object
+Write `Pedigree` with `add(animal, sire=None, dam=None)`, `parents(animal)` (a tuple; `(None, None)` if unknown), `offspring(animal)` (sorted list), `half_sibs(animal)` (sorted; animals sharing **exactly one** known parent) and `founders()` (sorted; every animal mentioned anywhere whose parents are both unknown).
+@code
+class Pedigree:
+    pass
+@test
+_p = Pedigree()
+_p.add("C1", "S1", "D1"); _p.add("C2", "S1", "D2"); _p.add("C3", "S1", "D1"); _p.add("G1", "C1", "D2")
+assert _p.parents("C1") == ("S1", "D1")
+assert _p.parents("S1") == (None, None)
+assert _p.offspring("S1") == ["C1", "C2", "C3"]
+assert _p.half_sibs("C1") == ["C2"]
+assert _p.half_sibs("C2") == ["C1", "C3", "G1"]
+assert _p.founders() == ["D1", "D2", "S1"]
+@hint
+Store `{animal: (sire, dam)}`. In `add`, also register the parents with `setdefault(parent, (None, None))`.
+@hint
+Shared parents: put the known parents of each animal in a set and look at the size of the overlap.
+@sol
+class Pedigree:
+    def __init__(self):
+        self.table = {}
+
+    def add(self, animal, sire=None, dam=None):
+        self.table[animal] = (sire, dam)
+        for parent in (sire, dam):
+            if parent is not None:
+                self.table.setdefault(parent, (None, None))
+
+    def parents(self, animal):
+        return self.table.get(animal, (None, None))
+
+    def offspring(self, animal):
+        return sorted(a for a, p in self.table.items() if animal in p)
+
+    def half_sibs(self, animal):
+        mine = set(self.parents(animal)) - {None}
+        return sorted(a for a, p in self.table.items()
+                      if a != animal and len(mine & (set(p) - {None})) == 1)
+
+    def founders(self):
+        return sorted(a for a, p in self.table.items() if p == (None, None))
+@why
+C1 and C3 share both parents, so they are **full** sibs and not in the answer. G1 is a half sib of C2 because both have the dam D2, even though they belong to different generations. Always test such unusual families.
+@end
+
+@ex j11-3 | project | Advanced project: a breeding programme simulator
+Build two classes that simulate selection.
+
+`Animal(genes)` stores a list of `(allele, allele)` pairs with alleles 0 or 1. Property `value` = the total number of 1-alleles. Method `gamete(rng)` returns a list with one random allele from each pair, using `rng.choice(pair)`.
+
+`Population(animals, seed)` has a method `next_generation(n_parents, size)`: keep the `n_parents` animals with the highest value, then make `size` calves. For each calf, pick two **different** parents with `rng.sample(parents, 2)`; the calf's genes are the pairs of the two gametes. The new calves replace the old animals. Property `mean` = the mean value.
+@code
+import random
+
+class Animal:
+    pass
+
+class Population:
+    pass
+@test
+assert Animal([(0, 1), (1, 1)]).value == 3
+assert Animal([(1, 1), (0, 0)]).gamete(random.Random(1)) == [1, 0]
+_r = random.Random(5)
+_p = Population([Animal([(int(_r.random() < .3), int(_r.random() < .3)) for _ in range(30)]) for _ in range(60)], seed=1)
+_start = _p.mean
+for _ in range(6): _p.next_generation(10, 60)
+assert len(_p.animals) == 60
+assert _p.mean > _start + 8, "Selection raises the mean clearly"
+_q = Population([Animal([(0, 0)] * 5) for _ in range(4)], seed=1)
+_q.next_generation(2, 10)
+assert _q.mean == 0, "Without variation there is nothing to select"
+@hint
+`self.rng = random.Random(seed)` in `Population.__init__`.
+@hint
+A calf: `Animal(list(zip(a.gamete(self.rng), b.gamete(self.rng))))`.
+@sol
+import random
+
+class Animal:
+    def __init__(self, genes):
+        self.genes = genes
+
+    @property
+    def value(self):
+        return sum(a + b for a, b in self.genes)
+
+    def gamete(self, rng):
+        return [rng.choice(pair) for pair in self.genes]
+
+class Population:
+    def __init__(self, animals, seed):
+        self.animals = animals
+        self.rng = random.Random(seed)
+
+    @property
+    def mean(self):
+        return sum(a.value for a in self.animals) / len(self.animals)
+
+    def next_generation(self, n_parents, size):
+        parents = sorted(self.animals, key=lambda a: a.value, reverse=True)[:n_parents]
+        calves = []
+        for _ in range(size):
+            a, b = self.rng.sample(parents, 2)
+            calves.append(Animal(list(zip(a.gamete(self.rng), b.gamete(self.rng)))))
+        self.animals = calves
+@why
+You have built the engine of a real breeding simulation. Try it with 2 parents instead of 10: the mean jumps faster at first and then stops, because good alleles are lost by chance. Fast gain now against variation for later is the central trade-off of animal breeding.
+@end
+
+**Read more:** [Classes](https://docs.python.org/3/tutorial/classes.html), [dataclasses](https://docs.python.org/3/library/dataclasses.html).

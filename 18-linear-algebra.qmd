@@ -1,0 +1,729 @@
+# Linear algebra: the language of data {#sec-linalg}
+
+::: {.lead}
+Every table of numbers is a matrix, and every animal in it is a point in space. Linear algebra is the grammar for talking about whole tables at once, and nearly all of statistics and machine learning is written in it.
+:::
+
+**In this module you will** see vectors as arrows, measure lengths and angles between animals, solve systems of equations, project data onto a line, and take a matrix apart with four famous decompositions.
+
+## Vectors: one animal, many numbers
+
+A **vector** is an ordered list of numbers. It is also an arrow from zero to a point. A cow with a birth weight of 40 and a weaning weight of 240 is the vector (40, 240).
+
+
+```{.python .run}
+import numpy as np
+a = np.array([3.0, 4.0])
+b = np.array([4.0, 3.0])
+print("sum   ", a + b)                    # walk along a, then along b
+print("scaled", 2 * a)                    # same direction, twice as long
+print("length", np.linalg.norm(a))        # Pythagoras: sqrt(3² + 4²)
+print("dot   ", a @ b)                    # 3*4 + 4*3
+```
+
+
+The **length** (or **norm**) of a vector is Pythagoras in any number of dimensions: $\|\mathbf a\| = \sqrt{a_1^2 + a_2^2 + \dots + a_n^2}$. The **distance** between two animals is the length of the difference: $\|\mathbf a - \mathbf b\|$.
+
+### The dot product measures agreement
+
+$$\mathbf a \cdot \mathbf b = \sum_i a_i b_i = \|\mathbf a\|\,\|\mathbf b\| \cos\theta$$
+
+Here $\theta$ (theta) is the angle between the arrows. If they point the same way, cos θ = 1. If they are at a right angle, the dot product is **zero**, and we call them **orthogonal**: knowing one tells you nothing about the other.
+
+
+```{.python .run}
+def cosine(a, b):
+    return a @ b / (np.linalg.norm(a) * np.linalg.norm(b))
+print(round(cosine(a, b), 3), cosine(np.array([1, 0]), np.array([0, 5])))
+x = np.array([40.0, 44, 36, 41]); y = np.array([230.0, 251, 214, 236])
+print("cosine of the centred data:", round(cosine(x - x.mean(), y - y.mean()), 4))
+print("correlation:               ", round(np.corrcoef(x, y)[0, 1], 4))
+```
+
+
+Look at the last two lines. **A correlation is the cosine of the angle between two centred data vectors.** Geometry and statistics are the same thing in different clothes.
+
+
+:::: {#q18-01 .exercise level="easy" title="Which animal is most similar?"}
+
+`most_similar(X, i)` returns the row number of the animal closest to animal `i` (smallest distance), leaving out `i` itself.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Which animal is most similar?
+def most_similar(X, i):
+    pass
+```
+
+```{.python .tests}
+_X = np.array([[40, 240.0], [41, 238], [30, 150], [44, 260]])
+assert int(most_similar(_X, 0)) == 1
+assert int(most_similar(_X, 3)) == 0
+assert int(most_similar(_X, 2)) == 1
+```
+
+::: {.hint}
+`X - X[i]` subtracts animal i from every row. Then `np.linalg.norm(..., axis=1)` gives one length per row.
+:::
+
+::: {.hint}
+Set the distance of animal i to itself to `np.inf` before you use `argmin`.
+:::
+
+::: {.solution}
+```python
+def most_similar(X, i):
+    distance = np.linalg.norm(X - X[i], axis=1)
+    distance[i] = np.inf
+    return distance.argmin()
+```
+
+This is the idea behind the nearest-neighbour method in Part III. One warning: a difference of 20 kg in weaning weight counts far more here than 5 kg at birth, only because the numbers are bigger. That is why data are usually **scaled** first.
+:::
+
+::::
+
+
+## Matrices: machines that move vectors
+
+A **matrix** is a table of numbers, but also a machine: put a vector in, get another vector out.
+
+
+```{.python .run}
+stretch = np.array([[2.0, 0], [0, 1]])
+rotate = np.array([[0.0, -1], [1, 0]])         # a quarter turn to the left
+v = np.array([1.0, 1])
+print(stretch @ v, rotate @ v)
+print(rotate @ stretch @ v, stretch @ rotate @ v)    # the order matters!
+```
+
+
+Multiplying matrices means doing one machine after the other, **from right to left**. Putting on socks and then shoes is not the same as shoes and then socks.
+
+| Name | What it is | Why you meet it |
+|---|---|---|
+| Identity $\mathbf I$ | ones on the diagonal, zeros elsewhere | changes nothing, like multiplying by 1 |
+| Transpose $\mathbf A^\top$ | rows and columns swapped | turns "animals × SNPs" into "SNPs × animals" |
+| Symmetric | $\mathbf A = \mathbf A^\top$ | relationships: a is related to b as b is to a |
+| Inverse $\mathbf A^{-1}$ | undoes $\mathbf A$ | only some square matrices have one |
+
+## Solving equations
+
+Two feeds: one kg of hay has 8 MJ of energy and 90 g of protein, one kg of concentrate 12 MJ and 180 g. A cow needs 140 MJ and 1800 g. How much of each?
+
+$$\begin{bmatrix} 8 & 12 \\ 90 & 180 \end{bmatrix}\begin{bmatrix} h \\ c \end{bmatrix} = \begin{bmatrix} 140 \\ 1800 \end{bmatrix}$$
+
+
+```{.python .run}
+A = np.array([[8.0, 12], [90, 180]])
+need = np.array([140.0, 1800])
+amount = np.linalg.solve(A, need)
+print("hay, concentrate:", amount)
+print("check:", A @ amount)
+```
+
+
+`solve` is faster and more exact than `np.linalg.inv(A) @ need`. Write the inverse in formulas, but not in code.
+
+### When there is no single answer: rank
+
+
+```{.python .run}
+B = np.array([[8.0, 12], [16, 24]])             # row 2 is just twice row 1
+print("rank:", np.linalg.matrix_rank(B), " determinant:", round(np.linalg.det(B), 10))
+```
+
+
+The **rank** counts how many rows (or columns) carry *new* information. Row 2 repeats row 1, so there is really only one equation for two unknowns. Such a matrix is **singular**: it has no inverse. The **determinant** says by how much the machine changes areas; 0 means that it squashes the plane flat, and nobody can undo that.
+
+With 50,000 SNPs and 1,000 animals there are far more unknown effects than equations. That is why genomic prediction needs a penalty (module 13, advanced project).
+
+
+:::: {#q18-02 .exercise level="medium" title="Balance a ration"}
+
+`ration(feeds, need)` gets a dictionary feed → `(energy, protein)` per kg with **two** feeds, and the need as `(energy, protein)`. Return a dictionary feed → kg, rounded to 2. Return `None` if there is no single solution or if any amount is negative (you cannot feed −2 kg).
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Balance a ration
+def ration(feeds, need):
+    pass
+```
+
+```{.python .tests}
+assert ration({"hay": (8, 90), "conc": (12, 180)}, (140, 1800)) == {"hay": 10.0, "conc": 5.0}
+assert ration({"a": (8, 90), "b": (16, 180)}, (100, 1000)) is None
+assert ration({"hay": (8, 90), "conc": (12, 180)}, (140, 1000)) is None
+```
+
+::: {.hint}
+Each feed is a **column** of the matrix: `np.array(list(feeds.values())).T`.
+:::
+
+::: {.hint}
+Check `np.linalg.matrix_rank(A) < 2` before solving.
+:::
+
+::: {.solution}
+```python
+def ration(feeds, need):
+    A = np.array(list(feeds.values()), dtype=float).T
+    if np.linalg.matrix_rank(A) < 2:
+        return None
+    kg = np.linalg.solve(A, np.array(need, dtype=float))
+    if (kg < 0).any():
+        return None
+    return {name: round(float(x), 2) for name, x in zip(feeds, kg)}
+```
+
+Without `.T` the feeds would be rows, and you would solve a different problem without any error message. Always check one solution by multiplying back. Real rations have many feeds, prices and limits; that is called linear programming.
+:::
+
+::::
+
+
+## Projection: the shadow of a point
+
+Hold a pencil over a table at noon. Its shadow is the closest point on the table. The **projection** of $\mathbf y$ onto the direction $\mathbf x$ is the point on that line closest to $\mathbf y$:
+
+$$\hat{\mathbf y} = \frac{\mathbf x \cdot \mathbf y}{\mathbf x \cdot \mathbf x}\,\mathbf x$$
+
+
+```{.python .run}
+x = np.array([2.0, 1]); y = np.array([1.0, 3])
+shadow = (x @ y) / (x @ x) * x
+rest = y - shadow
+print("shadow", shadow, " rest", rest)
+print("rest is orthogonal to x:", rest @ x)
+```
+
+
+The rest stands at a right angle to the line. If it did not, we could slide along the line and get closer. **Linear regression is exactly this**: the predictions are the shadow of the data on the space of all possible models (module 24).
+
+
+:::: {#q18-03 .exercise level="medium" title="Remove one direction"}
+
+`remove(Y, x)` gets a table `Y` (rows = animals, columns = traits) and a vector `x` with one value per animal, for example age. Return `Y` with the part that lies along `x` removed from **every column**, so that each column is orthogonal to `x`.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Remove one direction
+def remove(Y, x):
+    pass
+```
+
+```{.python .tests}
+_x = np.array([1.0, 2, 3, 4]); _Y = np.array([[2.0, 1], [4, 0], [6, 1], [9, 5]])
+_R = remove(_Y, _x)
+assert _R.shape == (4, 2)
+assert np.allclose(_x @ _R, 0)
+assert np.allclose(remove(np.outer(_x, [5.0, 2]), _x), 0), "Columns that are multiples of x vanish"
+assert np.allclose(remove(_R, _x), _R), "Doing it twice changes nothing more"
+```
+
+::: {.hint}
+The factor for each column is `(x @ Y) / (x @ x)`, a vector with one number per trait.
+:::
+
+::: {.hint}
+`np.outer(x, factors)` builds the table of shadows.
+:::
+
+::: {.solution}
+```python
+def remove(Y, x):
+    factors = (x @ Y) / (x @ x)
+    return Y - np.outer(x, factors)
+```
+
+This is what "corrected for age" means. In GWAS, breed and sex effects are projected out in the same way. The last test shows the key property of every projection: the shadow of a shadow is the same shadow.
+:::
+
+::::
+
+
+## Four ways to take a matrix apart
+
+A number can be split into factors: 12 = 3 × 4. A matrix can, too, and the pieces reveal what it does.
+
+| Decomposition | Pieces | Good for |
+|---|---|---|
+| **LU** | lower triangle × upper triangle | solving equations (this is inside `solve`) |
+| **Cholesky** $\mathbf L\mathbf L^\top$ | a "square root" of a symmetric positive matrix | simulating related animals |
+| **QR** | right-angled directions × triangle | stable regression |
+| **Eigen** | directions × stretches | symmetric matrices, PCA |
+| **SVD** | rotate, stretch, rotate | *every* matrix; compression and PCA |
+
+### Eigenvectors: directions that do not turn
+
+Most vectors change direction when a matrix acts on them. An **eigenvector** only gets longer or shorter; the factor is its **eigenvalue** λ:
+
+$$\mathbf A \mathbf v = \lambda \mathbf v$$
+
+
+```{.python .run}
+C = np.array([[2.0, 1], [1, 2]])
+values, vectors = np.linalg.eigh(C)          # eigh: for symmetric matrices, smallest value first
+print(values)
+v = vectors[:, 1]
+print(C @ v, values[1] * v)                  # the same vector
+```
+
+
+A herd has two age groups. Each year a heifer becomes a cow with chance 0.8, a cow stays with chance 0.7, and each cow leaves 0.5 heifer calves. The matrix that moves the herd one year forward has a largest eigenvalue, and that is the **yearly growth rate** in the long run:
+
+
+```{.python .run}
+M = np.array([[0.0, 0.5], [0.8, 0.7]])       # columns: from heifer, from cow
+herd = np.array([10.0, 0])
+for year in range(30):
+    herd = M @ herd
+print("growth from year 29 to 30:", (M @ herd).sum() / herd.sum())
+print("largest eigenvalue:       ", np.abs(np.linalg.eigvals(M)).max())
+```
+
+
+
+:::: {#q18-04 .exercise level="hard" title="The power method"}
+
+Find the largest eigenvalue and its eigenvector **without** `np.linalg.eig`. Start with a vector of ones. Repeat: multiply by A, then divide by the length. After enough rounds the vector settles. Return `(value, vector)`, where the value is $\mathbf v^\top\mathbf A\mathbf v$ and the vector has length 1 and a **positive sum**.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# The power method
+def power_method(A, rounds=200):
+    pass
+```
+
+```{.python .tests}
+_l, _v = power_method(np.array([[2.0, 1], [1, 2]]))
+assert np.isclose(_l, 3)
+assert np.allclose(_v, [2 ** -.5, 2 ** -.5])
+_S = np.array([[4.0, 1, 0], [1, 3, 1], [0, 1, 2]])
+_l, _v = power_method(_S)
+assert np.isclose(_l, np.linalg.eigvalsh(_S)[-1])
+assert np.allclose(_S @ _v, _l * _v)
+assert "eig" not in source, "By hand, please"
+```
+
+::: {.hint}
+Inside the loop: `v = A @ v`, then `v = v / np.linalg.norm(v)`.
+:::
+
+::: {.solution}
+```python
+def power_method(A, rounds=200):
+    v = np.ones(len(A))
+    for _ in range(rounds):
+        v = A @ v
+        v = v / np.linalg.norm(v)
+    if v.sum() < 0:
+        v = -v
+    return v @ A @ v, v
+```
+
+Any starting vector is a mixture of all eigenvectors. Each multiplication stretches the one with the largest eigenvalue most, until only it can be seen. Google's first page ranking worked in this way. Both v and −v are correct, so we fix the sign to make the answer unique. (If the start happens to be orthogonal to the answer, choose a random one.)
+:::
+
+::::
+
+
+### SVD: the most useful of all
+
+Every matrix is a rotation, a stretch, and another rotation: $\mathbf X = \mathbf U \mathbf S \mathbf V^\top$. The stretches in **S** (the **singular values**) are sorted from most to least important. Keep only the first few and you have the best possible summary of the table.
+
+
+```{.python .run}
+import pandas as pd
+geno = pd.read_csv("data/genotypes.csv", index_col=0)
+X = geno.fillna(geno.mean()).to_numpy()
+X = X - X.mean(axis=0)
+U, S, Vt = np.linalg.svd(X, full_matrices=False)
+share = S ** 2 / (S ** 2).sum()
+print("variation explained by the first 5:", share[:5].round(3))
+two = U[:, :2] * S[:2] @ Vt[:2]
+print("numbers in the table:", X.size, " numbers needed for the summary:", U[:, :2].size + 2 + Vt[:2].size)
+```
+
+
+**PCA** (principal component analysis) is the SVD of centred data. The columns of `Vt.T` are the new axes, called **loadings**; `U * S` holds the coordinates of the animals, called **scores**.
+
+## Field study in feed formulation
+
+**Condition for a unique solution.** Two independent nutrient constraints can identify two ingredient amounts. If one equation repeats the other, the matrix loses rank. Even with full rank, negative masses are physically impossible and nearly proportional columns make answers sensitive to rounding.
+
+
+:::: {#field18 .exercise level="hard" title="A feasible mixture"}
+
+Given a square nutrient matrix A with ingredients in columns and totals b, return a NumPy solution, or None for deficient rank or any component below −1e-9.
+
+```{.python .starter}
+def mix(A,b):
+    # Check rank before solve, then check signs.
+    pass
+```
+
+```{.python .tests}
+import numpy as np
+assert np.allclose(mix([[1,1],[1,3]],[4,8]),[2,2])
+assert mix([[1,1],[2,2]],[3,6]) is None
+assert mix([[1,1],[1,3]],[4,20]) is None
+```
+
+::: {.hint}
+Check rank before solve, then check signs.
+:::
+
+::: {.solution}
+```python
+def mix(A,b):
+    import numpy as np
+    if np.linalg.matrix_rank(A) < len(A):
+        return None
+    x = np.linalg.solve(A,b)
+    return None if min(x) < -1e-9 else x
+```
+
+A failed rank test means this system cannot determine a unique mix. A negative answer means a different constraint or ingredient set is needed.
+:::
+
+::::
+
+
+## The maths behind it: why two breeds separate on PC1
+
+Suppose the animals come from two breeds with different allele frequencies. After centring, all animals of one breed lean towards the same side at many SNPs at once. That shared lean is the direction in which the data are longest, so it becomes the first component. Nobody told the method about breeds: it found the longest direction, and that happened to be the breed difference. If a family is very large, the first component may show that family instead, so **look before you name an axis**.
+
+## Practice
+
+
+:::: {#q18-05 .exercise level="easy" title="Unit vectors"}
+
+`normalise(X)` returns `X` with every **row** divided by its length, so that each row has length 1. A row of zeros stays zero.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Unit vectors
+def normalise(X):
+    pass
+```
+
+```{.python .tests}
+assert np.allclose(normalise(np.array([[3.0, 4], [0, 0], [0, 2]])), [[.6, .8], [0, 0], [0, 1]])
+```
+
+::: {.hint}
+`np.linalg.norm(X, axis=1, keepdims=True)` keeps the shape (n, 1), which fits for broadcasting.
+:::
+
+::: {.hint}
+Replace lengths of 0 by 1 before dividing.
+:::
+
+::: {.solution}
+```python
+def normalise(X):
+    length = np.linalg.norm(X, axis=1, keepdims=True)
+    length[length == 0] = 1
+    return X / length
+```
+
+After this step only the direction counts, not the size. `keepdims=True` avoids the most common shape error in NumPy.
+:::
+
+::::
+
+
+
+:::: {#q18-06 .exercise level="medium" title="Simulate correlated traits"}
+
+`simulate(n, cov, seed)` returns `n` rows with random normal values whose covariance matrix is close to `cov`, using the **Cholesky** factor L: if z holds independent standard normal numbers, then L z has covariance L Lᵀ. Use `np.random.default_rng(seed).normal(size=(n, k))`.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Simulate correlated traits
+def simulate(n, cov, seed):
+    pass
+```
+
+```{.python .tests}
+_c = np.array([[4.0, 3], [3, 9]])
+_x = simulate(20000, _c, 1)
+assert _x.shape == (20000, 2)
+assert np.abs(np.cov(_x.T) - _c).max() < 0.35
+assert np.allclose(simulate(5, np.eye(2), 3), np.random.default_rng(3).normal(size=(5, 2)))
+assert "multivariate" not in source, "Use Cholesky yourself"
+```
+
+::: {.hint}
+`L = np.linalg.cholesky(cov)`. Each row of z is one animal, so the product is `z @ L.T`.
+:::
+
+::: {.solution}
+```python
+def simulate(n, cov, seed):
+    L = np.linalg.cholesky(cov)
+    z = np.random.default_rng(seed).normal(size=(n, len(cov)))
+    return z @ L.T
+```
+
+Put the relationship matrix **A** from module 6 in place of `cov` and you simulate breeding values of related animals: close relatives get similar values. For a single trait vector per herd, use $\mathbf u = \mathbf L \mathbf z$.
+:::
+
+::::
+
+
+
+:::: {#q18-07 .exercise level="hard" title="Gram-Schmidt"}
+
+Turn the columns of `A` into columns that are orthogonal to each other and have length 1. Go from left to right: from each column subtract its projections on the finished columns, then divide by its length. The columns of A are linearly independent.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Gram-Schmidt
+def gram_schmidt(A):
+    pass
+```
+
+```{.python .tests}
+_A = np.array([[1.0, 1, 0], [1, 0, 1], [0, 1, 1]])
+_Q = gram_schmidt(_A)
+assert np.allclose(_Q.T @ _Q, np.eye(3))
+assert np.allclose(_Q[:, 0], _A[:, 0] / 2 ** .5)
+assert np.allclose(np.triu(_Q.T @ _A), _Q.T @ _A), "QᵀA is an upper triangle"
+assert "qr" not in source.lower(), "Without np.linalg.qr"
+```
+
+::: {.hint}
+Because finished columns have length 1, the projection of v on q is simply `(q @ v) * q`.
+:::
+
+::: {.solution}
+```python
+def gram_schmidt(A):
+    done = []
+    for v in A.T.astype(float):
+        for q in done:
+            v = v - (q @ v) * q
+        done.append(v / np.linalg.norm(v))
+    return np.array(done).T
+```
+
+You have just built the Q of the QR decomposition, and R is QᵀA. In regression this means: replace overlapping predictors by predictors that share nothing, and each effect can be estimated on its own.
+:::
+
+::::
+
+
+## Projects
+
+
+:::: {#j18-1 .exercise level="project" title="Beginner project: a herd growth model"}
+
+A herd has three age groups: calves, heifers, cows. Write `leslie(births, survive)`: the 3 × 3 matrix with `births` (calves per animal in each group and year) in the first row, `survive[0]` = the share of calves that become heifers, `survive[1]` = heifers that become cows, and `survive[2]` = cows that stay cows.
+
+Then `forecast(M, herd, years)` (the herd after so many years) and `growth(M)` (the long-run yearly growth factor, a real number).
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Beginner project: a herd growth model
+def leslie(births, survive):
+    pass
+
+def forecast(M, herd, years):
+    pass
+
+def growth(M):
+    pass
+```
+
+```{.python .tests}
+_M = leslie([0, 0, 0.45], [0.9, 0.85, 0.75])
+assert np.allclose(_M, [[0, 0, .45], [.9, 0, 0], [0, .85, .75]])
+assert np.allclose(forecast(_M, [10, 10, 50], 0), [10, 10, 50])
+assert np.allclose(forecast(_M, [10, 10, 50], 1), [22.5, 9, 46])
+_h = forecast(_M, [10, 10, 50], 60)
+assert np.isclose((_M @ _h).sum() / _h.sum(), growth(_M))
+assert np.isclose(growth(np.diag([.5, .7, .6])), .7)
+```
+
+::: {.hint}
+`np.linalg.matrix_power(M, years) @ herd` does all years in one step.
+:::
+
+::: {.hint}
+`np.linalg.eigvals` may return complex numbers; take `np.abs(...).max()`.
+:::
+
+::: {.solution}
+```python
+def leslie(births, survive):
+    M = np.zeros((3, 3))
+    M[0] = births
+    M[1, 0], M[2, 1], M[2, 2] = survive
+    return M
+
+def forecast(M, herd, years):
+    return np.linalg.matrix_power(M, years) @ np.array(herd, dtype=float)
+
+def growth(M):
+    return float(np.abs(np.linalg.eigvals(M)).max())
+```
+
+A growth factor above 1 means that the herd grows, below 1 that it dies out in the end, whatever its size today. Ecologists use the same matrix, called a Leslie matrix, to judge whether a wild species is in danger.
+:::
+
+::::
+
+
+
+:::: {#j18-2 .exercise level="project" title="Intermediate project: PCA from scratch"}
+
+Write a class `PCA` with `fit(X, k)` (stores `mean`, `axes` with shape k × columns, and `share`, the part of the total variation of each of the k components), `transform(X)` (scores), and `restore(scores)` (back to the original columns). `fit` returns `self`. New animals are projected with the mean and axes of the **training** animals. Fix the signs so that in each axis the entry with the largest absolute value is positive.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Intermediate project: PCA from scratch
+class PCA:
+    pass
+```
+
+```{.python .tests}
+_r = np.random.default_rng(2); _t = _r.normal(size=(200, 2)) * [5, 2]
+_X = _t @ np.array([[.6, .8, 0], [0, 0, 1.0]]) + [10, 20, 30]
+_p = PCA().fit(_X, 2)
+assert np.allclose(_p.share.sum(), 1), "Two components explain everything here"
+assert _p.share[0] > _p.share[1]
+assert np.allclose(_p.axes @ _p.axes.T, np.eye(2))
+assert np.allclose(_p.restore(_p.transform(_X)), _X)
+assert all(a[np.abs(a).argmax()] > 0 for a in _p.axes)
+assert np.allclose(_p.transform(_X[:3] + 1), (_X[:3] + 1 - _X.mean(axis=0)) @ _p.axes.T), "New data use the old mean"
+_one = PCA().fit(_X, 1)
+assert np.isclose(((_X - _one.restore(_one.transform(_X))) ** 2).sum() / ((_X - _X.mean(axis=0)) ** 2).sum(), 1 - _one.share[0]), "What is lost is what was not explained"
+```
+
+::: {.hint}
+`U, S, Vt = np.linalg.svd(X - mean, full_matrices=False)`. The axes are `Vt[:k]`, the shares `S**2 / (S**2).sum()`.
+:::
+
+::: {.hint}
+transform: `(X - mean) @ axes.T`. restore: `scores @ axes + mean`.
+:::
+
+::: {.solution}
+```python
+class PCA:
+    def fit(self, X, k):
+        self.mean = X.mean(axis=0)
+        _, S, Vt = np.linalg.svd(X - self.mean, full_matrices=False)
+        axes = Vt[:k]
+        biggest = np.abs(axes).argmax(axis=1)
+        self.axes = axes * np.sign(axes[np.arange(k), biggest])[:, None]
+        self.share = (S ** 2 / (S ** 2).sum())[:k]
+        return self
+
+    def transform(self, X):
+        return (X - self.mean) @ self.axes.T
+
+    def restore(self, scores):
+        return scores @ self.axes + self.mean
+```
+
+`fit` learns, `transform` applies. This split is the design of every scikit-learn tool. Projecting new animals onto old axes lets you ask "which breed does this unknown sample look like?" without letting it change the map.
+:::
+
+::::
+
+
+
+:::: {#j18-3 .exercise level="project" title="Advanced project: fill missing genotypes with low rank"}
+
+Neighbouring animals and SNPs repeat each other's information, so a genotype table has a low **effective rank**. Use this to fill gaps:
+
+1. fill every missing value with its column mean;
+2. centre the columns, take the SVD, keep the first `k` components, and add the means back;
+3. replace **only** the missing cells by the values of this summary;
+4. repeat steps 2 and 3 for `rounds` rounds.
+
+Return the filled table, with the filled cells limited to the range 0 to 2.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Advanced project: fill missing genotypes with low rank
+def svd_impute(X, k, rounds=50):
+    pass
+```
+
+```{.python .tests}
+_r = np.random.default_rng(5)
+_pop = _r.integers(0, 3, 150); _f = _r.beta(.6, .6, size=(3, 80))
+_T = _r.binomial(2, _f[_pop]).astype(float)
+_X = _T.copy(); _gap = _r.random(_X.shape) < 0.1; _X[_gap] = np.nan; _in = _X.copy()
+_F = svd_impute(_X, 2)
+assert not np.isnan(_F).any()
+assert np.allclose(_F[~_gap], _T[~_gap]), "Known genotypes stay as they are"
+assert np.array_equal(np.isnan(_X), np.isnan(_in)), "The input is unchanged"
+assert _F.min() >= 0 and _F.max() <= 2
+_m = np.where(_gap, np.nanmean(_X, axis=0), _X)
+_e = lambda A: ((A - _T)[_gap] ** 2).mean()
+assert _e(_F) < 0.7 * _e(_m), "Clearly better than filling in the mean"
+```
+
+::: {.hint}
+Keep `missing = np.isnan(X)` and work on a copy.
+:::
+
+::: {.hint}
+The summary: `(U[:, :k] * S[:k]) @ Vt[:k] + means`.
+:::
+
+::: {.solution}
+```python
+def svd_impute(X, k, rounds=50):
+    missing = np.isnan(X)
+    filled = np.where(missing, np.nanmean(X, axis=0), X)
+    for _ in range(rounds):
+        means = filled.mean(axis=0)
+        U, S, Vt = np.linalg.svd(filled - means, full_matrices=False)
+        summary = (U[:, :k] * S[:k]) @ Vt[:k] + means
+        filled = np.where(missing, summary, filled)
+    return np.where(missing, np.clip(filled, 0, 2), filled)
+```
+
+Animals from the same breed help each other: a gap is filled with what is typical for *similar* animals and not for all. The same method recommends films ("people like you also watched…"). Real imputation programs use the order of SNPs along the chromosome as well, and do even better.
+:::
+
+::::
+
+
+**Read more:** *Mathematics for Machine Learning*, chapters 2 to 4; [NumPy linear algebra](https://numpy.org/doc/stable/reference/routines.linalg.html).

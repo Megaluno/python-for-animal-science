@@ -1,0 +1,1295 @@
+# Practice: pandas {#sec-practice-14 .unnumbered}
+
+::: {.lead}
+You learn to program by programming. Everything on this page is checked in your browser.
+:::
+
+The **warm-up set** checks the basics. The **problem set** is harder and mixes in Rosalind-style questions and games. The three **projects** at the end grow from beginner to advanced. Solve an example by hand before you type, and open the hints one at a time.
+
+## Warm-up set
+
+
+:::: {#p14-01 .exercise level="easy" title="First look"}
+
+Store the number of rows in `n_rows`, the number of distinct breeds in `n_breeds`, and the number of rows that contain **at least one** NaN in `n_nan_rows`.
+
+```{.python .setup}
+import pandas as pd
+csv_text = """animal_id,breed,sex,birth_date,origin,weight_kg,milk_l
+A01,Bunaji,F,2019-03-12,Nigeria (West Africa),320,4.5
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A03,N'Dama,M,2020-01-20,Guinea (West Africa),300,
+A04,Bunaji,M,2017-11-05,Nigeria (West Africa),410,
+A05,Holstein,F,2016-02-14,Netherlands (Europe),700,31.5
+A06,Angus,M,2019-09-30,Scotland,820,
+A07,Bunaji,F,2021-05-18,Nigeria (West Africa),,3.9
+A08,Holstein,F,2020-12-01,Netherlands (Europe),620,25.0
+A09,N'Dama,F,2018-04-22,Guinea (West Africa),280,2.1
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A10,Angus,F,2015-08-08,Scotland,600,
+A11,Sokoto Gudali,F,2019-06-06,Nigeria (West Africa),390,5.2
+"""
+with open("cattle.csv", "w") as f:
+    f.write(csv_text)
+df = pd.read_csv("cattle.csv")
+mask = df["weight_kg"] > 600
+```
+
+```{.python .starter}
+# YOUR CODE HERE
+n_rows = None
+n_breeds = None
+n_nan_rows = None
+```
+
+```{.python .tests}
+assert n_rows == 12
+assert n_breeds == 5
+assert n_nan_rows == 5
+```
+
+::: {.hint}
+`.shape[0]`, `.nunique()`, `.isna().any(axis=1).sum()`
+:::
+
+::: {.solution}
+```python
+n_rows = df.shape[0]                       # or len(df)
+n_breeds = df["breed"].nunique()
+n_nan_rows = df.isna().any(axis=1).sum()
+```
+
+`isna()` gives a table of True/False. `any(axis=1)` asks, row by row, whether at least one is True, and `sum()` counts them. Always look before you clean.
+:::
+
+::::
+
+
+
+
+:::: {#p14-02 .exercise level="easy" title="Clean the table"}
+
+Create `clean`: remove duplicate `animal_id`s, then remove rows with missing `weight_kg` (but keep rows missing only `milk_l`). Reset the index so it runs 0, 1, 2, …
+
+```{.python .setup}
+import pandas as pd
+csv_text = """animal_id,breed,sex,birth_date,origin,weight_kg,milk_l
+A01,Bunaji,F,2019-03-12,Nigeria (West Africa),320,4.5
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A03,N'Dama,M,2020-01-20,Guinea (West Africa),300,
+A04,Bunaji,M,2017-11-05,Nigeria (West Africa),410,
+A05,Holstein,F,2016-02-14,Netherlands (Europe),700,31.5
+A06,Angus,M,2019-09-30,Scotland,820,
+A07,Bunaji,F,2021-05-18,Nigeria (West Africa),,3.9
+A08,Holstein,F,2020-12-01,Netherlands (Europe),620,25.0
+A09,N'Dama,F,2018-04-22,Guinea (West Africa),280,2.1
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A10,Angus,F,2015-08-08,Scotland,600,
+A11,Sokoto Gudali,F,2019-06-06,Nigeria (West Africa),390,5.2
+"""
+with open("cattle.csv", "w") as f:
+    f.write(csv_text)
+df = pd.read_csv("cattle.csv")
+mask = df["weight_kg"] > 600
+clean = df.drop_duplicates(subset="animal_id")
+clean = clean.dropna(subset=["weight_kg"])
+clean = clean.rename(columns={"weight_kg": "weight"})
+```
+
+```{.python .starter}
+# YOUR CODE HERE
+clean = None
+```
+
+```{.python .tests}
+assert clean.shape == (10, 7)
+assert clean["animal_id"].is_unique
+assert clean["weight_kg"].notna().all()
+assert list(clean.index) == list(range(10))
+```
+
+::: {.hint}
+`drop_duplicates(subset=...)`, `dropna(subset=[...])`, `reset_index(drop=True)` — chainable.
+:::
+
+::: {.solution}
+```python
+clean = df.drop_duplicates(subset="animal_id").dropna(subset=["weight_kg"]).reset_index(drop=True)
+```
+
+`dropna()` without `subset` would also drop animals that only lack milk data (beef bulls!) — read what the task asks to remove. `drop=True` stops the old index becoming a new column.
+:::
+
+::::
+
+
+
+
+:::: {#p14-03 .exercise level="easy" title="Filter: heavy females"}
+
+From `clean`, store in `heavy_females` the **sorted list** of `animal_id` of females with weight **above** 350 kg.
+
+```{.python .setup}
+import pandas as pd
+csv_text = """animal_id,breed,sex,birth_date,origin,weight_kg,milk_l
+A01,Bunaji,F,2019-03-12,Nigeria (West Africa),320,4.5
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A03,N'Dama,M,2020-01-20,Guinea (West Africa),300,
+A04,Bunaji,M,2017-11-05,Nigeria (West Africa),410,
+A05,Holstein,F,2016-02-14,Netherlands (Europe),700,31.5
+A06,Angus,M,2019-09-30,Scotland,820,
+A07,Bunaji,F,2021-05-18,Nigeria (West Africa),,3.9
+A08,Holstein,F,2020-12-01,Netherlands (Europe),620,25.0
+A09,N'Dama,F,2018-04-22,Guinea (West Africa),280,2.1
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A10,Angus,F,2015-08-08,Scotland,600,
+A11,Sokoto Gudali,F,2019-06-06,Nigeria (West Africa),390,5.2
+"""
+with open("cattle.csv", "w") as f:
+    f.write(csv_text)
+df = pd.read_csv("cattle.csv")
+mask = df["weight_kg"] > 600
+clean = df.drop_duplicates(subset="animal_id")
+clean = clean.dropna(subset=["weight_kg"])
+clean = clean.rename(columns={"weight_kg": "weight"})
+clean = df.drop_duplicates(subset="animal_id").dropna(subset=["weight_kg"]).reset_index(drop=True)
+```
+
+```{.python .starter}
+# YOUR CODE HERE
+heavy_females = None
+```
+
+```{.python .tests}
+assert heavy_females == ['A02', 'A05', 'A08', 'A10', 'A11']
+```
+
+::: {.hint}
+Two conditions in parentheses joined by `&`. Then select the column and `.tolist()`.
+:::
+
+::: {.solution}
+```python
+mask = (clean["sex"] == "F") & (clean["weight_kg"] > 350)
+heavy_females = sorted(clean[mask]["animal_id"].tolist())
+```
+
+`and` doesn't work between Series (it raises "truth value of a Series is ambiguous") → use `&`. Parentheses are required because `&` binds tighter than `==`.
+:::
+
+::::
+
+
+
+
+:::: {#p14-04 .exercise level="medium" title="Milk efficiency column"}
+
+Add a column `milk_per_100kg` to `clean` = `milk_l / weight_kg * 100`, rounded to 2 decimals (NaN where milk is missing). Then store in `best_id` the `animal_id` with the highest value.
+
+```{.python .setup}
+import pandas as pd
+csv_text = """animal_id,breed,sex,birth_date,origin,weight_kg,milk_l
+A01,Bunaji,F,2019-03-12,Nigeria (West Africa),320,4.5
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A03,N'Dama,M,2020-01-20,Guinea (West Africa),300,
+A04,Bunaji,M,2017-11-05,Nigeria (West Africa),410,
+A05,Holstein,F,2016-02-14,Netherlands (Europe),700,31.5
+A06,Angus,M,2019-09-30,Scotland,820,
+A07,Bunaji,F,2021-05-18,Nigeria (West Africa),,3.9
+A08,Holstein,F,2020-12-01,Netherlands (Europe),620,25.0
+A09,N'Dama,F,2018-04-22,Guinea (West Africa),280,2.1
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A10,Angus,F,2015-08-08,Scotland,600,
+A11,Sokoto Gudali,F,2019-06-06,Nigeria (West Africa),390,5.2
+"""
+with open("cattle.csv", "w") as f:
+    f.write(csv_text)
+df = pd.read_csv("cattle.csv")
+mask = df["weight_kg"] > 600
+clean = df.drop_duplicates(subset="animal_id")
+clean = clean.dropna(subset=["weight_kg"])
+clean = clean.rename(columns={"weight_kg": "weight"})
+clean = df.drop_duplicates(subset="animal_id").dropna(subset=["weight_kg"]).reset_index(drop=True)
+```
+
+```{.python .starter}
+# YOUR CODE HERE
+best_id = None
+```
+
+```{.python .tests}
+assert "milk_per_100kg" in clean.columns
+assert clean["milk_per_100kg"].notna().sum() == 6
+assert best_id == "A05"
+```
+
+::: {.hint}
+Column arithmetic is vectorised. `idxmax()` returns the **index label** of the maximum — use it with `.loc`.
+:::
+
+::: {.solution}
+```python
+clean["milk_per_100kg"] = (clean["milk_l"] / clean["weight_kg"] * 100).round(2)
+best_id = clean.loc[clean["milk_per_100kg"].idxmax(), "animal_id"]
+```
+
+NaN in → NaN out; `idxmax` skips NaN. `idxmax` + `.loc` is the clean version of "sort then `.iloc[0, col]`".
+:::
+
+::::
+
+
+
+
+:::: {#p14-05 .exercise level="easy" title="Mean weight per breed"}
+
+Store in `breed_means` a **dict** `{breed: mean weight rounded to 1 decimal}` computed from `clean`, and in `heaviest_breed` the breed with the largest mean.
+
+```{.python .setup}
+import pandas as pd
+csv_text = """animal_id,breed,sex,birth_date,origin,weight_kg,milk_l
+A01,Bunaji,F,2019-03-12,Nigeria (West Africa),320,4.5
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A03,N'Dama,M,2020-01-20,Guinea (West Africa),300,
+A04,Bunaji,M,2017-11-05,Nigeria (West Africa),410,
+A05,Holstein,F,2016-02-14,Netherlands (Europe),700,31.5
+A06,Angus,M,2019-09-30,Scotland,820,
+A07,Bunaji,F,2021-05-18,Nigeria (West Africa),,3.9
+A08,Holstein,F,2020-12-01,Netherlands (Europe),620,25.0
+A09,N'Dama,F,2018-04-22,Guinea (West Africa),280,2.1
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A10,Angus,F,2015-08-08,Scotland,600,
+A11,Sokoto Gudali,F,2019-06-06,Nigeria (West Africa),390,5.2
+"""
+with open("cattle.csv", "w") as f:
+    f.write(csv_text)
+df = pd.read_csv("cattle.csv")
+mask = df["weight_kg"] > 600
+clean = df.drop_duplicates(subset="animal_id")
+clean = clean.dropna(subset=["weight_kg"])
+clean = clean.rename(columns={"weight_kg": "weight"})
+clean = df.drop_duplicates(subset="animal_id").dropna(subset=["weight_kg"]).reset_index(drop=True)
+```
+
+```{.python .starter}
+# YOUR CODE HERE
+breed_means = None
+heaviest_breed = None
+```
+
+```{.python .tests}
+assert breed_means == {'Angus': 710.0, 'Bunaji': 365.0, 'Holstein': 656.7, "N'Dama": 290.0, 'Sokoto Gudali': 390.0}
+assert heaviest_breed == "Angus"
+```
+
+::: {.hint}
+`groupby("breed")["weight_kg"].mean()` → Series; `.to_dict()`; `.idxmax()`.
+:::
+
+::: {.solution}
+```python
+means = clean.groupby("breed")["weight_kg"].mean().round(1)
+breed_means = means.to_dict()
+heaviest_breed = means.idxmax()
+```
+
+In module 9 you did the same by hand with dictionaries. In pandas it is one line.
+:::
+
+::::
+
+
+
+
+:::: {#p14-06 .exercise level="medium" title="Dates: year and oldest animal"}
+
+Add an integer column `year` (birth year) to `clean`. Store the birth year of the oldest animal in `oldest_year` and its id in `oldest_id`.
+
+```{.python .setup}
+import pandas as pd
+csv_text = """animal_id,breed,sex,birth_date,origin,weight_kg,milk_l
+A01,Bunaji,F,2019-03-12,Nigeria (West Africa),320,4.5
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A03,N'Dama,M,2020-01-20,Guinea (West Africa),300,
+A04,Bunaji,M,2017-11-05,Nigeria (West Africa),410,
+A05,Holstein,F,2016-02-14,Netherlands (Europe),700,31.5
+A06,Angus,M,2019-09-30,Scotland,820,
+A07,Bunaji,F,2021-05-18,Nigeria (West Africa),,3.9
+A08,Holstein,F,2020-12-01,Netherlands (Europe),620,25.0
+A09,N'Dama,F,2018-04-22,Guinea (West Africa),280,2.1
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A10,Angus,F,2015-08-08,Scotland,600,
+A11,Sokoto Gudali,F,2019-06-06,Nigeria (West Africa),390,5.2
+"""
+with open("cattle.csv", "w") as f:
+    f.write(csv_text)
+df = pd.read_csv("cattle.csv")
+mask = df["weight_kg"] > 600
+clean = df.drop_duplicates(subset="animal_id")
+clean = clean.dropna(subset=["weight_kg"])
+clean = clean.rename(columns={"weight_kg": "weight"})
+c = df.drop_duplicates("animal_id").copy()
+c["weight_t"] = c["weight_kg"] / 1000
+c["year"] = c["birth_date"].str[:4].astype(int)
+clean = df.drop_duplicates(subset="animal_id").dropna(subset=["weight_kg"]).reset_index(drop=True)
+```
+
+```{.python .starter}
+# YOUR CODE HERE
+oldest_year = None
+oldest_id = None
+```
+
+```{.python .tests}
+assert clean["year"].tolist()[:3] == [2019, 2018, 2020]
+assert oldest_year == 2015 and oldest_id == "A10"
+```
+
+::: {.hint}
+`.str[:4].astype(int)` or `pd.to_datetime(clean["birth_date"]).dt.year`.
+:::
+
+::: {.solution}
+```python
+clean["year"] = clean["birth_date"].str[:4].astype(int)
+oldest = clean.sort_values("birth_date").iloc[0]      # ISO dates sort correctly as text
+oldest_year = int(oldest["year"])
+oldest_id = oldest["animal_id"]
+```
+
+A small function with `split("-")` and `.apply` is also correct. `YYYY-MM-DD` strings sort chronologically as plain text, which is why ISO dates are loved.
+:::
+
+::::
+
+
+
+
+:::: {#p14-07 .exercise level="hard" title="Split 'origin' into country and region (exam style)"}
+
+`origin` looks like `"Nigeria (West Africa)"` or just `"Scotland"`. Write `split_origin(text)` returning a tuple `(country, region)` with `region = None` if there's no parenthesis. Use it to add columns `country` and `region` to `clean`.
+
+```{.python .setup}
+import pandas as pd
+csv_text = """animal_id,breed,sex,birth_date,origin,weight_kg,milk_l
+A01,Bunaji,F,2019-03-12,Nigeria (West Africa),320,4.5
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A03,N'Dama,M,2020-01-20,Guinea (West Africa),300,
+A04,Bunaji,M,2017-11-05,Nigeria (West Africa),410,
+A05,Holstein,F,2016-02-14,Netherlands (Europe),700,31.5
+A06,Angus,M,2019-09-30,Scotland,820,
+A07,Bunaji,F,2021-05-18,Nigeria (West Africa),,3.9
+A08,Holstein,F,2020-12-01,Netherlands (Europe),620,25.0
+A09,N'Dama,F,2018-04-22,Guinea (West Africa),280,2.1
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A10,Angus,F,2015-08-08,Scotland,600,
+A11,Sokoto Gudali,F,2019-06-06,Nigeria (West Africa),390,5.2
+"""
+with open("cattle.csv", "w") as f:
+    f.write(csv_text)
+df = pd.read_csv("cattle.csv")
+mask = df["weight_kg"] > 600
+clean = df.drop_duplicates(subset="animal_id")
+clean = clean.dropna(subset=["weight_kg"])
+clean = clean.rename(columns={"weight_kg": "weight"})
+clean = df.drop_duplicates(subset="animal_id").dropna(subset=["weight_kg"]).reset_index(drop=True)
+```
+
+```{.python .starter}
+def split_origin(text):
+    # YOUR CODE HERE
+    pass
+
+# then create the two columns
+```
+
+```{.python .tests}
+assert split_origin("Nigeria (West Africa)") == ("Nigeria", "West Africa")
+assert split_origin("Scotland") == ("Scotland", None)
+assert clean.loc[0, "region"] == "West Africa"
+assert pd.isna(clean.loc[clean["animal_id"] == "A06", "region"].iloc[0])
+assert clean["country"].nunique() == 4
+```
+
+::: {.hint}
+Write and test the function on plain strings first. Then `.apply` it; pick tuple parts with `.str[0]`, `.str[1]`.
+:::
+
+::: {.solution}
+```python
+def split_origin(text):
+    if "(" not in text:
+        return text.strip(), None
+    country, rest = text.split("(", 1)
+    return country.strip(), rest.rstrip(")").strip()
+
+pairs = clean["origin"].apply(split_origin)          # Series of tuples
+clean["country"] = pairs.str[0]                      # .str[i] also indexes tuples
+clean["region"] = pairs.str[1]
+```
+
+This is your final-exam Task 2 in disguise. **Test the plain function first** (the first two asserts), then apply it — debugging inside `.apply` is much harder.
+:::
+
+::::
+
+
+
+
+:::: {#p14-08 .exercise level="medium" title="Merge and count by production type"}
+
+Using `breed_info` (see "Given"), store in `type_counts` a dict `{type: number of animals in clean}`.
+
+```{.python .setup}
+import pandas as pd
+csv_text = """animal_id,breed,sex,birth_date,origin,weight_kg,milk_l
+A01,Bunaji,F,2019-03-12,Nigeria (West Africa),320,4.5
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A03,N'Dama,M,2020-01-20,Guinea (West Africa),300,
+A04,Bunaji,M,2017-11-05,Nigeria (West Africa),410,
+A05,Holstein,F,2016-02-14,Netherlands (Europe),700,31.5
+A06,Angus,M,2019-09-30,Scotland,820,
+A07,Bunaji,F,2021-05-18,Nigeria (West Africa),,3.9
+A08,Holstein,F,2020-12-01,Netherlands (Europe),620,25.0
+A09,N'Dama,F,2018-04-22,Guinea (West Africa),280,2.1
+A02,Holstein,F,2018-07-01,Netherlands (Europe),650,28.0
+A10,Angus,F,2015-08-08,Scotland,600,
+A11,Sokoto Gudali,F,2019-06-06,Nigeria (West Africa),390,5.2
+"""
+with open("cattle.csv", "w") as f:
+    f.write(csv_text)
+df = pd.read_csv("cattle.csv")
+mask = df["weight_kg"] > 600
+clean = df.drop_duplicates(subset="animal_id")
+clean = clean.dropna(subset=["weight_kg"])
+clean = clean.rename(columns={"weight_kg": "weight"})
+c = df.drop_duplicates("animal_id").copy()
+c["weight_t"] = c["weight_kg"] / 1000
+c["year"] = c["birth_date"].str[:4].astype(int)
+c["country"] = c["origin"].str.split(" (", regex=False).str[0]
+def size_class(w):                                    # any Python function...
+    if pd.isna(w):
+        return None
+    return "large" if w >= 600 else "small"
+c["size"] = c["weight_kg"].apply(size_class)
+c = df.drop_duplicates("animal_id")
+breed_info = pd.DataFrame({"breed": ["Bunaji", "Holstein", "N'Dama", "Angus", "Sokoto Gudali"],
+                           "type": ["dual", "dairy", "beef", "beef", "dual"]})
+merged = c.merge(breed_info, on="breed", how="left")
+clean = df.drop_duplicates(subset="animal_id").dropna(subset=["weight_kg"]).reset_index(drop=True)
+```
+
+```{.python .starter}
+# YOUR CODE HERE
+type_counts = None
+```
+
+```{.python .tests}
+assert type_counts == {"beef": 4, "dairy": 3, "dual": 3}
+```
+
+::: {.hint}
+`merge(..., on="breed")`, then `value_counts()`.
+:::
+
+::: {.solution}
+```python
+merged = clean.merge(breed_info, on="breed", how="left")
+type_counts = merged["type"].value_counts().sort_index().to_dict()
+```
+
+A left merge keeps every animal and adds the breed's type next to it. After that, counting is ordinary `value_counts`.
+:::
+
+::::
+
+
+
+## Problem set
+
+
+:::: {#s14-01 .exercise level="medium" title="Breed summary with named aggregation"}
+
+*Source: Edabit-style (groupby)*
+
+`breed_summary(df)` returns a DataFrame indexed by breed with columns `n` (animals), `mean_weight` (rounded 1), `females` (count of `sex == "F"`) and `max_milk`, sorted by `mean_weight` **descending**.
+
+```{.python .setup}
+import pandas as pd
+import numpy as np
+herd = pd.DataFrame({
+    "animal": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"],
+    "breed":  ["Bunaji", "Bunaji", "Holstein", "Holstein", "Holstein", "NDama", "NDama", "Bunaji", "NDama"],
+    "sex":    ["F", "M", "F", "F", "M", "F", "M", "F", "F"],
+    "weight": [320, 410, 650, 700, 820, 280, 300, 350, 260],
+    "milk":   [4.5, np.nan, 28.0, 31.5, np.nan, 2.1, np.nan, 5.0, 1.8],
+})
+```
+
+```{.python .starter}
+def breed_summary(df):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+s = breed_summary(herd)
+assert list(s.index) == ["Holstein", "Bunaji", "NDama"]
+assert list(s.columns) == ["n", "mean_weight", "females", "max_milk"]
+assert s.loc["Bunaji"].tolist() == [3, 360.0, 2, 5.0]
+assert s.loc["NDama", "mean_weight"] == 280.0 and s.loc["Holstein", "females"] == 2
+```
+
+::: {.hint}
+`groupby("breed").agg(new_name=("column", "function"), ...)` — named aggregation.
+:::
+
+::: {.hint}
+Make a boolean helper column `sex == "F"`; the sum of booleans is the count. `df.assign(...)` adds it to a copy.
+:::
+
+::: {.solution}
+```python
+def breed_summary(df):
+    tmp = df.assign(is_f=df["sex"].eq("F"))             # helper column; df itself unchanged
+    out = tmp.groupby("breed").agg(n=("animal", "count"),
+                                   mean_weight=("weight", "mean"),
+                                   females=("is_f", "sum"),
+                                   max_milk=("milk", "max"))
+    out["mean_weight"] = out["mean_weight"].round(1)
+    return out.sort_values("mean_weight", ascending=False)
+```
+
+Named aggregation reads like a sentence: *new column = (old column, what to do with it)*. Turning `sex == 'F'` into True/False first lets `sum` count the females.
+:::
+
+::::
+
+
+
+
+:::: {#s14-02 .exercise level="medium" title="Wide ↔ long"}
+
+*Source: Edabit-style (pivot / melt)*
+
+1. `to_wide(df)`: from `animal, month, weight` to one row per animal with columns `m1, m2, m3` (index = animal).
+2. `to_long(wide)`: back to `animal, month, weight` with integer months, sorted by animal then month, fresh 0..n index.
+
+```{.python .setup}
+import pandas as pd
+monthly = pd.DataFrame({"animal": ["A1", "A1", "A1", "A2", "A2", "A2"],
+                        "month": [1, 2, 3, 1, 2, 3], "weight": [30, 45, 61, 28, 40, 55]})
+```
+
+```{.python .starter}
+def to_wide(df):
+    # YOUR CODE HERE
+    pass
+
+def to_long(wide):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+w = to_wide(monthly)
+assert list(w.columns) == ["m1", "m2", "m3"] and w.loc["A2", "m3"] == 55
+back = to_long(w)
+assert list(back.columns) == ["animal", "month", "weight"]
+assert back["month"].tolist() == [1, 2, 3, 1, 2, 3]
+assert back.values.tolist() == monthly.values.tolist()
+assert back.index.tolist() == [0, 1, 2, 3, 4, 5]
+```
+
+::: {.hint}
+`pivot(index=, columns=, values=)` goes wide; `melt(id_vars=, var_name=, value_name=)` goes long.
+:::
+
+::: {.solution}
+```python
+def to_wide(df):
+    w = df.pivot(index="animal", columns="month", values="weight")
+    w.columns = [f"m{m}" for m in w.columns]
+    w.columns.name = None
+    return w
+
+def to_long(wide):
+    long = wide.reset_index().melt(id_vars="animal", var_name="month", value_name="weight")
+    long["month"] = long["month"].str[1:].astype(int)            # "m3" -> 3
+    long = long.sort_values(["animal", "month"]).reset_index(drop=True)
+    long["weight"] = long["weight"].astype(monthly["weight"].dtype)
+    return long[["animal", "month", "weight"]]
+```
+
+Most plotting/statistics tools want **long** data; humans and spreadsheets like **wide**. Being able to go both ways is essential.
+:::
+
+::::
+
+
+
+
+:::: {#s14-03 .exercise level="hard" title="Who's genotyped but not phenotyped?"}
+
+*Source: Edabit-style (merge with indicator)*
+
+`audit(pheno, geno)` returns a dict:
+- `"both"`, `"pheno_only"`, `"geno_only"`: counts of animals
+- `"needs_phenotype"`: sorted list of genotyped animals **with call rate ≥ 0.95** that lack a phenotype
+- `"training_set"`: number of animals usable for genomic prediction (both, and call rate ≥ 0.95)
+
+```{.python .setup}
+import pandas as pd
+phenotyped = pd.DataFrame({"animal": ["A1", "A2", "A3", "A5", "A9"], "milk_kg": [1500, 1700, 8000, 9100, 900]})
+genotyped = pd.DataFrame({"animal": ["A1", "A3", "A4", "A5", "A6"], "call_rate": [0.99, 0.97, 0.95, 0.99, 0.91]})
+```
+
+```{.python .starter}
+def audit(pheno, geno):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert audit(phenotyped, genotyped) == {"both": 3, "pheno_only": 2, "geno_only": 2,
+                                        "needs_phenotype": ["A4"], "training_set": 3}
+```
+
+::: {.hint}
+`merge(..., how="outer", indicator=True)` adds a `_merge` column telling where each row came from.
+:::
+
+::: {.solution}
+```python
+def audit(pheno, geno):
+    m = pheno.merge(geno, on="animal", how="outer", indicator=True)   # _merge: both / left_only / right_only
+    counts = m["_merge"].value_counts()
+    good = m["call_rate"] >= 0.95
+    return {"both": int(counts["both"]),
+            "pheno_only": int(counts["left_only"]),
+            "geno_only": int(counts["right_only"]),
+            "needs_phenotype": sorted(m.loc[(m["_merge"] == "right_only") & good, "animal"]),
+            "training_set": int(((m["_merge"] == "both") & good).sum())}
+```
+
+This exact audit happens before every genomic evaluation: the **reference population** = animals with both genotype and phenotype passing QC.
+:::
+
+::::
+
+
+
+
+:::: {#s14-04 .exercise level="hard" title="Top-2 heaviest per breed"}
+
+*Source: Edabit-style (groupby + head)*
+
+`top2(df)` returns the list of animal IDs of the 2 heaviest animals in each breed, breeds in alphabetical order, heaviest first within a breed.
+
+```{.python .setup}
+import pandas as pd
+import numpy as np
+herd = pd.DataFrame({
+    "animal": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"],
+    "breed":  ["Bunaji", "Bunaji", "Holstein", "Holstein", "Holstein", "NDama", "NDama", "Bunaji", "NDama"],
+    "sex":    ["F", "M", "F", "F", "M", "F", "M", "F", "F"],
+    "weight": [320, 410, 650, 700, 820, 280, 300, 350, 260],
+    "milk":   [4.5, np.nan, 28.0, 31.5, np.nan, 2.1, np.nan, 5.0, 1.8],
+})
+```
+
+```{.python .starter}
+def top2(df):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert top2(herd) == ["A2", "A8", "A5", "A4", "A7", "A6"]
+```
+
+::: {.hint}
+Sort by breed (ascending) and weight (descending) first; then `groupby("breed").head(2)` keeps the first 2 rows of each group.
+:::
+
+::: {.solution}
+```python
+def top2(df):
+    ranked = df.sort_values(["breed", "weight"], ascending=[True, False])
+    return ranked.groupby("breed").head(2)["animal"].tolist()
+```
+
+Sort once so that the heaviest animals come first inside each breed, then `groupby(...).head(2)` keeps the first two rows of each group.
+:::
+
+::::
+
+
+
+
+:::: {#s14-05 .exercise level="hard" title="Within-breed outliers"}
+
+*Source: Edabit-style (groupby transform)*
+
+`breed_z(df)` returns a **new** DataFrame with an extra column `z` = (weight − breed mean) / breed std (sample std, pandas default), rounded to 2. `outliers(df, cut)` returns sorted IDs with |z| > cut.
+
+```{.python .setup}
+import pandas as pd
+import numpy as np
+herd = pd.DataFrame({
+    "animal": ["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9"],
+    "breed":  ["Bunaji", "Bunaji", "Holstein", "Holstein", "Holstein", "NDama", "NDama", "Bunaji", "NDama"],
+    "sex":    ["F", "M", "F", "F", "M", "F", "M", "F", "F"],
+    "weight": [320, 410, 650, 700, 820, 280, 300, 350, 260],
+    "milk":   [4.5, np.nan, 28.0, 31.5, np.nan, 2.1, np.nan, 5.0, 1.8],
+})
+```
+
+```{.python .starter}
+def breed_z(df):
+    # YOUR CODE HERE
+    pass
+
+def outliers(df, cut):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+z = breed_z(herd)
+assert "z" not in herd.columns                      # input untouched
+assert z.loc[z["animal"] == "A5", "z"].iloc[0] == 1.11
+assert outliers(herd, 1.0) == ["A2", "A5"]   # A7 has z = 1.00 exactly: not > 1
+```
+
+::: {.hint}
+`groupby(...)["weight"].transform("mean")` returns a Series **aligned with the original rows** (each animal gets its breed mean).
+:::
+
+::: {.solution}
+```python
+def breed_z(df):
+    g = df.groupby("breed")["weight"]
+    out = df.copy()
+    out["z"] = ((df["weight"] - g.transform("mean")) / g.transform("std")).round(2)
+    return out
+
+def outliers(df, cut):
+    z = breed_z(df)
+    return sorted(z.loc[z["z"].abs() > cut, "animal"])
+```
+
+`agg` shrinks to one row per group; `transform` keeps one value per original row — that's what you need to compare each animal with its own group.
+:::
+
+::::
+
+
+
+
+:::: {#s14-06 .exercise level="hard" title="League table"}
+
+*Source: Game (football league)*
+
+From match results (`home, away, hg, ag`), build the league table: win = 3 points, draw = 1. Columns `P` (played), `W`, `D`, `L`, `GF`, `GA`, `GD`, `Pts`; index = team. Sort by `Pts`, then `GD`, then `GF` (all descending), then team name.
+
+```{.python .setup}
+import pandas as pd
+matches = pd.DataFrame({"home": ["Lions", "Tigers", "Bears", "Lions", "Tigers", "Bears"],
+                        "away": ["Tigers", "Bears", "Lions", "Bears", "Lions", "Tigers"],
+                        "hg": [2, 1, 0, 3, 2, 1], "ag": [1, 1, 0, 0, 2, 4]})
+```
+
+```{.python .starter}
+def league_table(m):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+t = league_table(matches)
+assert list(t.index) == ["Lions", "Tigers", "Bears"]
+assert t.loc["Lions"].tolist() == [4, 2, 2, 0, 7, 3, 4, 8]
+assert t.loc["Tigers"].tolist() == [4, 1, 2, 1, 8, 6, 2, 5]
+assert t.loc["Bears"].tolist() == [4, 0, 2, 2, 2, 8, -6, 2]
+```
+
+::: {.hint}
+Each match concerns two teams. Turn every match into **two rows** (home perspective, away perspective), then it's a simple groupby-sum.
+:::
+
+::: {.hint}
+`(GF > GA).astype(int)` — booleans to 0/1.
+:::
+
+::: {.solution}
+```python
+def league_table(m):
+    home = pd.DataFrame({"team": m["home"], "GF": m["hg"], "GA": m["ag"]})
+    away = pd.DataFrame({"team": m["away"], "GF": m["ag"], "GA": m["hg"]})
+    rows = pd.concat([home, away], ignore_index=True)       # one row per team per match
+    rows["W"] = (rows["GF"] > rows["GA"]).astype(int)
+    rows["D"] = (rows["GF"] == rows["GA"]).astype(int)
+    rows["L"] = (rows["GF"] < rows["GA"]).astype(int)
+    rows["P"] = 1
+    t = rows.groupby("team")[["P", "W", "D", "L", "GF", "GA"]].sum()
+    t["GD"] = t["GF"] - t["GA"]
+    t["Pts"] = 3 * t["W"] + t["D"]
+    t = t.reset_index().sort_values(["Pts", "GD", "GF", "team"], ascending=[False, False, False, True])
+    return t.set_index("team").rename_axis(None)
+```
+
+"Reshape so that one row = one unit of analysis" is the most powerful pandas idea. The same trick turns pairwise relationship tables (sire/dam, case/control) into per-individual summaries.
+:::
+
+::::
+
+
+
+
+:::: {#s14-07 .exercise level="hard" title="Lactation curves: rolling mean and peak"}
+
+*Source: Edabit-style (time series)*
+
+`lactation(td)` returns a DataFrame with one row per cow (index `cow`) and columns:
+- `peak_date`: date of the highest **3-test rolling mean** of milk (window of 3 consecutive tests in **date order**, full windows only)
+- `peak_mean`: that rolling mean rounded to 2
+- `total`: sum of all test-day yields
+Note: the rows of `test_day` are **not** in date order for C2.
+
+```{.python .setup}
+import pandas as pd
+test_day = pd.DataFrame({
+    "cow":  ["C1"] * 6 + ["C2"] * 5,
+    "date": pd.to_datetime(["2026-01-10", "2026-02-10", "2026-03-10", "2026-04-10", "2026-05-10", "2026-06-10",
+                            "2026-01-15", "2026-03-15", "2026-02-15", "2026-04-15", "2026-05-15"]),
+    "milk": [20, 26, 30, 29, 27, 22, 18, 25, 22, 24, 21],
+})
+```
+
+```{.python .starter}
+def lactation(td):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+r = lactation(test_day)
+assert r.loc["C1", "peak_date"] == pd.Timestamp("2026-05-10") and r.loc["C1", "peak_mean"] == 28.67
+assert r.loc["C2", "peak_date"] == pd.Timestamp("2026-04-15") and r.loc["C2", "peak_mean"] == 23.67
+assert r.loc["C2", "total"] == 110
+```
+
+::: {.hint}
+Sort by cow and date, compute a per-cow rolling mean, then find the row with the maximum per cow.
+:::
+
+::: {.hint}
+`groupby("cow")["milk"].transform(lambda s: s.rolling(3).mean())` — the first 2 values of each cow are NaN (incomplete windows).
+:::
+
+::: {.hint}
+`rolling` labels each window with its **last** row, so the peak date is the end of the best 3-test window.
+:::
+
+::: {.solution}
+```python
+def lactation(td):
+    d = td.sort_values(["cow", "date"]).copy()                      # time order FIRST
+    d["roll"] = d.groupby("cow")["milk"].transform(lambda s: s.rolling(3).mean())
+    best = d.loc[d.groupby("cow")["roll"].idxmax()]                 # row of the peak per cow
+    out = best.set_index("cow")[["date", "roll"]].rename(columns={"date": "peak_date", "roll": "peak_mean"})
+    out["peak_mean"] = out["peak_mean"].round(2)
+    out["total"] = td.groupby("cow")["milk"].sum()
+    return out
+```
+
+Forgetting to sort before `rolling` silently gives wrong answers (C2!). `groupby(...).idxmax()` + `.loc` is the standard "row of the maximum per group".
+:::
+
+::::
+
+
+
+
+:::: {#s14-08 .exercise level="hard" title="GWAS hits per chromosome"}
+
+*Source: Edabit-style (GWAS post-processing)*
+
+`gwas_report(g, alpha=0.05)` applies a **Bonferroni** threshold (`alpha / number of SNPs`) and returns a dict:
+- `"threshold"`: the threshold (float)
+- `"hits"`: `{chrom: number of significant SNPs}` for chromosomes with ≥ 1 hit
+- `"lead"`: `{chrom: snp with the smallest p}` for those chromosomes
+- `"cum_pos"`: list of cumulative positions for a Manhattan plot, where each chromosome is shifted by the sum of the **maximum positions** of all previous chromosomes (rows in input order).
+
+```{.python .setup}
+import pandas as pd
+gwas = pd.DataFrame({"chrom": [1, 1, 1, 2, 2, 3, 3, 3],
+                     "pos": [100, 5000, 9000, 300, 7000, 50, 600, 4000],
+                     "snp": [f"s{i}" for i in range(1, 9)],
+                     "p": [1e-9, 0.2, 3e-7, 0.04, 2e-8, 0.5, 1e-6, 6e-9]})
+```
+
+```{.python .starter}
+def gwas_report(g, alpha=0.05):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+r = gwas_report(gwas)
+assert r["threshold"] == 0.05 / 8
+assert r["hits"] == {1: 2, 2: 1, 3: 2}
+assert r["lead"] == {1: "s1", 2: "s5", 3: "s8"}
+assert r["cum_pos"] == [100, 5000, 9000, 9300, 16000, 16050, 16600, 20000]
+```
+
+::: {.hint}
+Threshold → filter → groupby counts; `idxmin` for the lead SNP.
+:::
+
+::: {.hint}
+Max position per chromosome → `cumsum()` → `shift(fill_value=0)` gives the offset of each chromosome; `map` it onto the rows.
+:::
+
+::: {.solution}
+```python
+def gwas_report(g, alpha=0.05):
+    thr = alpha / len(g)
+    sig = g[g["p"] < thr]
+    hits = sig.groupby("chrom").size().to_dict()
+    lead = sig.loc[sig.groupby("chrom")["p"].idxmin()].set_index("chrom")["snp"].to_dict()
+    chrom_len = g.groupby("chrom")["pos"].max()
+    offset = chrom_len.cumsum().shift(fill_value=0)          # sum of all PREVIOUS chromosome lengths
+    cum = (g["pos"] + g["chrom"].map(offset)).tolist()
+    return {"threshold": thr, "hits": hits, "lead": lead, "cum_pos": cum}
+```
+
+You'll reuse `cum_pos` in set 09 to draw a Manhattan plot — the same plot you'll make for your own selection-signature scans.
+:::
+
+::::
+
+
+
+
+:::: {#s14-09 .exercise level="extreme" title="Hardy–Weinberg test per SNP"}
+
+*Source: Edabit-style (population genetics)*
+
+`hwe_table(geno_long)` returns a DataFrame indexed by SNP with columns `AA, AB, BB` (observed counts), `p` (freq. of A, rounded 3), `exp_AA, exp_AB, exp_BB` (expected counts n·p², 2n·pq, n·q², rounded 2), `chi2` (Σ (obs−exp)²/exp, rounded 3) and `deviates` (True if chi2 > 3.841, i.e. p < 0.05 with 1 df).
+
+```{.python .setup}
+import pandas as pd
+gwas = pd.DataFrame({"chrom": [1, 1, 1, 2, 2, 3, 3, 3],
+                     "pos": [100, 5000, 9000, 300, 7000, 50, 600, 4000],
+                     "snp": [f"s{i}" for i in range(1, 9)],
+                     "p": [1e-9, 0.2, 3e-7, 0.04, 2e-8, 0.5, 1e-6, 6e-9]})
+geno_long = pd.DataFrame({
+    "snp": ["s1"] * 10 + ["s2"] * 10,
+    "genotype": ["AA"] * 6 + ["AB"] * 2 + ["BB"] * 2 + ["AA"] * 3 + ["AB"] * 4 + ["BB"] * 3,
+})
+```
+
+```{.python .starter}
+def hwe_table(gl):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+h = hwe_table(geno_long)
+assert h.loc["s1", ["AA", "AB", "BB"]].tolist() == [6, 2, 2]
+assert h.loc["s1", "p"] == 0.7 and h.loc["s1", "exp_AB"] == 4.2
+assert h.loc["s1", "chi2"] == 2.744 and h.loc["s1", "deviates"] == False
+assert h.loc["s2", "chi2"] == 0.4
+geno_dev = pd.DataFrame({"snp": ["s3"] * 100, "genotype": ["AA"] * 50 + ["BB"] * 50})
+assert bool(hwe_table(geno_dev).loc["s3", "deviates"]) is True
+```
+
+::: {.hint}
+Count genotypes per SNP into a table (`pd.crosstab` or `groupby().size().unstack()`), then everything is column arithmetic.
+:::
+
+::: {.hint}
+p = (2·AA + AB) / (2·n).
+:::
+
+::: {.hint}
+`reindex(columns=["AA","AB","BB"], fill_value=0)` guarantees all three columns (s3 has no AB).
+:::
+
+::: {.solution}
+```python
+def hwe_table(gl):
+    obs = pd.crosstab(gl["snp"], gl["genotype"]).reindex(columns=["AA", "AB", "BB"], fill_value=0)
+    obs.columns.name = None
+    n = obs.sum(axis=1)
+    p = (2 * obs["AA"] + obs["AB"]) / (2 * n)              # allele counting
+    q = 1 - p
+    exp = pd.DataFrame({"exp_AA": n * p ** 2, "exp_AB": 2 * n * p * q, "exp_BB": n * q ** 2})
+    chi2 = ((obs["AA"] - exp["exp_AA"]) ** 2 / exp["exp_AA"]
+            + (obs["AB"] - exp["exp_AB"]) ** 2 / exp["exp_AB"]
+            + (obs["BB"] - exp["exp_BB"]) ** 2 / exp["exp_BB"])
+    out = obs.copy()
+    out["p"] = p.round(3)
+    out = out.join(exp.round(2))
+    out["chi2"] = chi2.round(3)
+    out["deviates"] = out["chi2"] > 3.841
+    return out
+```
+
+Use the **unrounded** expected values to compute chi² (round only for display), otherwise your statistic drifts. Excess homozygosity (s3) is the signature of inbreeding or population structure — Wahlund effect.
+:::
+
+::::
+
+
+
+
+:::: {#s14-10 .exercise level="extreme" title="Runs of homozygosity and F_ROH"}
+
+*Source: Edabit-style (genomic inbreeding)*
+
+`roh` has genotypes (0/1/2) in SNP order per animal; 0 and 2 are homozygous. `find_roh(df, min_len)` returns `{animal: (runs, froh)}` where `runs` is a list of `(start_order, length)` for every run of **at least `min_len` consecutive homozygous SNPs**, and `froh` = total SNPs in runs / SNPs of that animal, rounded 2. Avoid Python loops over rows: use the **`cumsum` run-id trick**.
+
+```{.python .setup}
+import pandas as pd
+roh = pd.DataFrame({
+    "animal": ["X"] * 10 + ["Y"] * 10,
+    "order":  list(range(1, 11)) * 2,
+    "geno":   [0, 0, 2, 0, 1, 2, 2, 2, 2, 1,     1, 0, 1, 2, 0, 2, 1, 0, 0, 0],
+})
+```
+
+```{.python .starter}
+def find_roh(df, min_len):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+assert find_roh(roh, 3) == {"X": ([(1, 4), (6, 4)], 0.8), "Y": ([(4, 3), (8, 3)], 0.6)}
+assert find_roh(roh, 5) == {"X": ([], 0.0), "Y": ([], 0.0)}
+```
+
+::: {.hint}
+Label each consecutive block of equal `hom` values with a run number; then group by that number.
+:::
+
+::: {.hint}
+`change = hom != hom.shift()` is True at the first SNP of each block. `change.cumsum()` turns it into 1,1,1,2,2,3,… — a run id.
+:::
+
+::: {.hint}
+Use `groupby("animal")["hom"].shift()` so a run can't continue from one animal into the next.
+:::
+
+::: {.solution}
+```python
+def find_roh(df, min_len):
+    d = df.sort_values(["animal", "order"]).copy()
+    d["hom"] = d["geno"].isin([0, 2])
+    # a new run starts whenever 'hom' changes value or the animal changes
+    change = (d["hom"] != d.groupby("animal")["hom"].shift())
+    d["run_id"] = change.cumsum()
+    runs = (d[d["hom"]].groupby(["animal", "run_id"])
+              .agg(start=("order", "first"), length=("order", "size")).reset_index())
+    runs = runs[runs["length"] >= min_len]
+    result = {}
+    for animal, n_snps in d.groupby("animal").size().items():
+        r = runs[runs["animal"] == animal]
+        lst = list(zip(r["start"].astype(int), r["length"].astype(int)))
+        result[animal] = (lst, round(float(r["length"].sum() / n_snps), 2))
+    return result
+```
+
+F_ROH (the fraction of the genome in ROH) is a genomic inbreeding coefficient — directly part of your thesis. The **shift–compare–cumsum** idiom labels consecutive runs in any sequence data (homozygous stretches, sleep bouts, dry spells…).
+:::
+
+::::
+
+
+
+## Projects
+
+
+:::: {#j14-1 .exercise level="project" title="Beginner project: the breed fact sheet"}
+
+`fact_sheet(df)` returns a DataFrame with the breed as index (alphabetical) and the columns `animals`, `females_pct` (share of `sex == "F"` in percent, 1 decimal), `mean_wean` and `heaviest` (the `animal_id` with the highest `weaning_weight`). Round `mean_wean` to 1.
+
+```{.python .setup}
+import pandas as pd
+```
+
+```{.python .starter}
+# Beginner project: the breed fact sheet
+def fact_sheet(df):
+    pass
+```
+
+```{.python .tests}
+_d = pd.DataFrame({"animal_id": list("abcde"), "breed": ["X", "Y", "X", "X", "Y"], "sex": list("FFMFM"), "weaning_weight": [200, 150, 230, 215.5, 160]})
+_f = fact_sheet(_d)
+assert _f.index.tolist() == ["X", "Y"]
+assert _f["animals"].tolist() == [3, 2]
+assert _f["females_pct"].tolist() == [66.7, 50.0]
+assert _f["mean_wean"].tolist() == [215.2, 155.0]
+assert _f["heaviest"].tolist() == ["c", "e"]
+assert fact_sheet(pd.read_csv("data/herd.csv"))["animals"].tolist() == [40, 40, 40]
+```
+
+::: {.hint}
+`df.groupby("breed")["weaning_weight"].idxmax()` gives the row label of the heaviest animal in each breed.
+:::
+
+::: {.solution}
+```python
+def fact_sheet(df):
+    groups = df.assign(female=df["sex"] == "F").groupby("breed")
+    table = groups.agg(animals=("animal_id", "count"), females_pct=("female", "mean"), mean_wean=("weaning_weight", "mean"))
+    table["females_pct"] = (table["females_pct"] * 100).round(1)
+    table["mean_wean"] = table["mean_wean"].round(1)
+    best = groups["weaning_weight"].idxmax()
+    table["heaviest"] = df.loc[best, "animal_id"].to_numpy()
+    return table
+```
+
+The mean of True/False is a share, as in NumPy. `idxmax` answers "**who** has the maximum?", a different question from "what is the maximum?".
+:::
+
+::::
+
+
+
+:::: {#j14-2 .exercise level="project" title="Intermediate project: from test days to a 305-day yield"}
+
+Cows are milked every day but measured about once a month. `yield_305(tests, start_days)` estimates the milk of 305 days with the **test interval method**:
+
+- `tests` is a long table with `cow`, `day` (days since calving) and `kg`, in any order;
+- from day 0 to the first test, use the first value for every day;
+- between two tests, use the mean of both times the number of days between them;
+- from the last test to day 305, use the last value. Ignore tests after day 305.
+
+Return a Series cow → yield, rounded to 0 decimals, highest first. Leave out cows with fewer than `min_tests` tests.
+
+```{.python .setup}
+import pandas as pd
+```
+
+```{.python .starter}
+# Intermediate project: from test days to a 305-day yield
+def yield_305(tests, min_tests=2):
+    pass
+```
+
+```{.python .tests}
+_t = pd.DataFrame({"cow": ["A", "A", "B", "B", "B", "C"], "day": [205, 5, 30, 130, 400, 60], "kg": [20.0, 30.0, 10.0, 20.0, 99.0, 50.0]})
+_y = yield_305(_t)
+assert _y.index.tolist() == ["A", "B"]
+assert _y.tolist() == [30 * 5 + 25 * 200 + 20 * 100, 10 * 30 + 15 * 100 + 20 * 175]
+assert "C" in yield_305(_t, 1).index
+assert yield_305(_t, 1)["C"] == 50 * 305
+```
+
+::: {.hint}
+First filter (`day <= 305`) and sort by cow and day.
+:::
+
+::: {.hint}
+Write a function for **one** cow that gets her small table, then go through the groups in a loop.
+:::
+
+::: {.hint}
+For one cow: `days = [0, *day, 305]` and `kg = [first, *kg, last]`. Now every piece is "mean of two neighbours × distance".
+:::
+
+::: {.solution}
+```python
+def yield_305(tests, min_tests=2):
+    def one_cow(part):
+        days = [0, *part["day"], 305]
+        kg = [part["kg"].iloc[0], *part["kg"], part["kg"].iloc[-1]]
+        return sum((d2 - d1) * (k1 + k2) / 2 for d1, d2, k1, k2 in zip(days, days[1:], kg, kg[1:]))
+
+    tests = tests[tests["day"] <= 305].sort_values(["cow", "day"])
+    result = {cow: one_cow(part) for cow, part in tests.groupby("cow") if len(part) >= min_tests}
+    return pd.Series(result, dtype=float).round(0).sort_values(ascending=False)
+```
+
+Adding artificial points at day 0 and day 305 turns three rules into one. The area under a line made of straight pieces is the **trapezoid rule**, known from calculus. Milk recording organisations use refined versions of this method.
+:::
+
+::::
+
+
+
+:::: {#j14-3 .exercise level="project" title="Advanced project: a pedigree and genotype audit"}
+
+Find records in which the genotypes contradict the pedigree. `audit(herd, geno, max_conflicts)` gets `herd` (`animal_id`, `sire`, `dam`) and `geno` (`animal_id` plus one column per SNP, with 0/1/2 or missing).
+
+Return a DataFrame with the columns `animal`, `role` (`"sire"` or `"dam"`), `parent`, `conflicts` (number of SNPs where one is 0 and the other 2) and `better`: the genotyped animal, other than the calf, with the **fewest** conflicts with this calf (ties → first in `geno`). List only pairs with more than `max_conflicts` conflicts, sorted by conflicts (highest first), then animal. Skip parents without genotypes. Number the rows from 0.
+
+```{.python .setup}
+import pandas as pd
+import numpy as np
+```
+
+```{.python .starter}
+# Advanced project: a pedigree and genotype audit
+def audit(herd, geno, max_conflicts=1):
+    pass
+```
+
+```{.python .tests}
+_h = pd.DataFrame({"animal_id": ["S1", "S2", "D1", "C1", "C2"], "sire": [None, None, None, "S1", "S1"], "dam": [None, None, None, "D1", "D9"]})
+_g = pd.DataFrame([["S1", 0, 0, 2, 0], ["S2", 2, 2, 0, 1], ["D1", 1, 1, 1, 1], ["C1", 0, 1, 2, 1], ["C2", 2, 2, 0, np.nan]], columns=["animal_id", "a", "b", "c", "d"])
+_o = audit(_h, _g)
+assert _o.values.tolist() == [["C2", "sire", "S1", 3, "S2"]]
+assert _o.columns.tolist() == ["animal", "role", "parent", "conflicts", "better"]
+assert len(audit(_h, _g, 3)) == 0
+_herd, _geno = pd.read_csv("data/herd.csv"), pd.read_csv("data/genotypes.csv")
+assert len(audit(_herd, _geno, 0)) == 0, "The practice herd has a perfect pedigree"
+_herd.loc[_herd["animal_id"] == "BT017", "sire"] = "BT090"
+assert audit(_herd, _geno, 2)["animal"].tolist() == ["BT017"], "A planted wrong sire is found"
+```
+
+::: {.hint}
+Put the genotypes in a NumPy array and the IDs in a dictionary id → row number.
+:::
+
+::: {.hint}
+One calf against everybody: `(np.abs(M - M[i]) == 2).sum(axis=1)`. A `nan` never equals 2, so missing values take care of themselves.
+:::
+
+::: {.hint}
+Build a list of small lists and turn it into a DataFrame at the end, giving `columns=` so that it also works when the list is empty.
+:::
+
+::: {.solution}
+```python
+def audit(herd, geno, max_conflicts=1):
+    ids = geno["animal_id"].tolist()
+    row = {animal: i for i, animal in enumerate(ids)}
+    M = geno.drop(columns="animal_id").to_numpy(dtype=float)
+    found = []
+    for rec in herd.itertuples():
+        if rec.animal_id not in row:
+            continue
+        i = row[rec.animal_id]
+        conflicts = (np.abs(M - M[i]) == 2).sum(axis=1)
+        others = conflicts.copy()
+        others[i] = M.shape[1] + 1
+        for role in ("sire", "dam"):
+            parent = getattr(rec, role)
+            if parent in row and conflicts[row[parent]] > max_conflicts:
+                found.append([rec.animal_id, role, parent, int(conflicts[row[parent]]), ids[others.argmin()]])
+    table = pd.DataFrame(found, columns=["animal", "role", "parent", "conflicts", "better"])
+    return table.sort_values(["conflicts", "animal"], ascending=[False, True]).reset_index(drop=True)
+```
+
+In many herds several percent of the recorded sires are wrong, and that slows genetic progress. Your audit finds the mistakes and also proposes a better parent. With only a few SNPs the proposal may be wrong; with a few hundred it is nearly certain. A close relative can also have few conflicts, so a person should confirm each change.
+:::
+
+::::
+

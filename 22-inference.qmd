@@ -1,0 +1,720 @@
+# Statistical inference: from a sample to the truth {#sec-inference}
+
+::: {.lead}
+You weighed 40 calves, but you want to know about the breed. Inference is the art of saying something about animals you never saw, and of saying honestly how sure you are.
+:::
+
+**In this module you will** measure the uncertainty of an estimate, build confidence intervals in two ways, understand p-values by simulation, use the classic tests, and plan how many animals you need.
+
+## Population and sample
+
+The **population** is everything you want to know about. The **sample** is what you measured. A number of the population is a **parameter** (μ, σ, p: Greek or plain, fixed, unknown). A number of the sample is an **estimate** ($\bar x$, s, $\hat p$: known, but different in each sample).
+
+
+```{.python .run}
+import numpy as np, pandas as pd
+from scipy import stats
+rng = np.random.default_rng(1)
+population = rng.normal(250, 15, 1_000_000)
+for n in (10, 40, 160):
+    means = [rng.choice(population, n).mean() for _ in range(2000)]
+    print(f"n = {n:3}: the sample means vary with sd {np.std(means):.2f}; theory 15/√n = {15 / n ** .5:.2f}")
+```
+
+
+That spread of an estimate is its **standard error**. Four times more animals make it only **half** as large.
+
+**How the sample was taken matters more than its size.** If you weigh only the calves that came to the gate first, 10,000 weights will still be wrong, because the strongest come first. That is **bias**, and no formula removes it.
+
+## Confidence intervals
+
+An estimate without a measure of uncertainty is half an answer. A **95% confidence interval** for a mean is
+
+$$\bar x \pm t \cdot \frac{s}{\sqrt n}$$
+
+where t comes from Student's t distribution with n − 1 degrees of freedom (about 2 for large n). It is slightly larger than the normal value 1.96, because s is itself only an estimate.
+
+
+```{.python .run}
+kg = pd.read_csv("data/herd.csv").query("breed == 'Angus'")["weaning_weight"]
+mean, se = kg.mean(), kg.std() / len(kg) ** 0.5
+t = stats.t.ppf(0.975, len(kg) - 1)
+print(f"mean {mean:.1f} kg, 95% interval {mean - t * se:.1f} to {mean + t * se:.1f} (t = {t:.3f})")
+```
+
+
+**What does 95% mean?** Not "the truth lies in here with 95% probability". It is a promise about the *method*: if many people did this study, 95% of their intervals would contain the truth. We can watch that:
+
+
+```{.python .run}
+hits = 0
+for _ in range(4000):
+    x = rng.normal(250, 15, 12)
+    half = stats.t.ppf(0.975, 11) * x.std(ddof=1) / 12 ** 0.5
+    hits += abs(x.mean() - 250) <= half
+print(hits / 4000)
+```
+
+
+### The bootstrap: no formula needed
+
+What is the standard error of a *median*? Or of a ratio? The **bootstrap** treats the sample as a small copy of the population: draw n animals from it **with replacement**, compute the number, and repeat a few thousand times.
+
+
+:::: {#q22-01 .exercise level="medium" title="A bootstrap interval for anything"}
+
+`bootstrap(x, stat, runs, seed)` returns the 2.5% and 97.5% points of `stat` over `runs` resamples, as a tuple. Use `np.random.default_rng(seed)` and draw positions with `rng.integers(0, len(x), len(x))`.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# A bootstrap interval for anything
+def bootstrap(x, stat, runs, seed):
+    pass
+```
+
+```{.python .tests}
+_x = np.random.default_rng(3).normal(100, 10, 200)
+_lo, _hi = bootstrap(_x, np.mean, 3000, 1)
+_se = _x.std(ddof=1) / 200 ** .5
+assert abs(_lo - (_x.mean() - 1.96 * _se)) < .15 and abs(_hi - (_x.mean() + 1.96 * _se)) < .15, "For a mean it agrees with the formula"
+_l, _h = bootstrap(_x, np.median, 500, 2)
+assert _l < np.median(_x) < _h
+assert bootstrap(np.array([5.0, 5, 5]), np.mean, 50, 1) == (5, 5)
+```
+
+::: {.hint}
+Collect the values in a list, then `np.quantile(values, [0.025, 0.975])`.
+:::
+
+::: {.solution}
+```python
+def bootstrap(x, stat, runs, seed):
+    rng = np.random.default_rng(seed)
+    values = [stat(x[rng.integers(0, len(x), len(x))]) for _ in range(runs)]
+    low, high = np.quantile(values, [0.025, 0.975])
+    return float(low), float(high)
+```
+
+Drawing **with** replacement is the key: without it every resample would be the same animals. The bootstrap needs a fair sample that is not tiny, and it fails for extremes such as the maximum. If animals come in families, resample whole families.
+:::
+
+::::
+
+
+## Hypothesis tests: could it be luck?
+
+New feed: 12 calves gained 1.12 kg a day on average, 12 on the old feed 1.02. Is the feed better, or was it luck?
+
+Imagine a world where the feed makes **no** difference: the **null hypothesis**. In that world the labels "new" and "old" mean nothing, so we may shuffle them. How often does shuffling alone give a difference as large as ours?
+
+
+```{.python .run}
+new = np.array([1.21, 1.08, 1.30, 1.15, 0.98, 1.19, 1.05, 1.24, 1.11, 1.02, 1.17, 0.94])
+old = np.array([1.06, 0.95, 1.12, 0.99, 1.08, 0.91, 1.03, 1.10, 0.97, 1.05, 0.88, 1.10])
+seen = new.mean() - old.mean()
+both = np.concatenate([new, old])
+rng = np.random.default_rng(7)
+shuffled = []
+for _ in range(10_000):
+    rng.shuffle(both)
+    shuffled.append(both[:12].mean() - both[12:].mean())
+p = (np.sum(np.abs(shuffled) >= abs(seen) - 1e-12) + 1) / 10_001
+print(f"difference {seen:.3f} kg, p = {p:.4f}")
+print("t-test:", stats.ttest_ind(new, old, equal_var=False).pvalue.round(4))
+```
+
+
+The **p-value** is the chance of a result **at least this extreme in the world without an effect**. Here it is about 2%, so luck is a poor explanation. This is a **permutation test**: it uses no formula and no bell curve. The classic **t-test** is a fast approximation of it.
+
+### What a p-value is not
+
+- It is **not** the probability that the null hypothesis is true.
+- It does **not** measure the size or importance of an effect. With a million animals, a useless 10 gram difference gets a tiny p-value.
+- p = 0.06 is **not** proof of "no difference". Maybe the study was too small.
+
+So always report the **effect with its interval**, not only the p-value.
+
+
+:::: {#q22-02 .exercise level="medium" title="Permutation test for a correlation"}
+
+`perm_corr(x, y, runs, seed)` returns `(r, p)`: the correlation, and the two-sided p-value from shuffling y. Count the original as one of the runs: p = (number at least as extreme + 1) / (runs + 1).
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Permutation test for a correlation
+def perm_corr(x, y, runs, seed):
+    pass
+```
+
+```{.python .tests}
+_x = np.arange(12.0)
+_r, _p = perm_corr(_x, _x * 2 + 1, 999, 1)
+assert np.isclose(_r, 1) and _p == 0.001
+_g = np.random.default_rng(5); _a, _b = _g.normal(size=30), _g.normal(size=30)
+from scipy import stats as _st
+assert abs(perm_corr(_a, _b, 4000, 2)[1] - _st.pearsonr(_a, _b)[1]) < 0.04
+_c = _b.copy(); perm_corr(_a, _b, 10, 1)
+assert np.array_equal(_b, _c), "The data are not changed"
+```
+
+::: {.hint}
+`rng.permutation(y)` returns a shuffled **copy**; `rng.shuffle(y)` would change the data.
+:::
+
+::: {.solution}
+```python
+def perm_corr(x, y, runs, seed):
+    rng = np.random.default_rng(seed)
+    r = np.corrcoef(x, y)[0, 1]
+    extreme = sum(abs(np.corrcoef(x, rng.permutation(y))[0, 1]) >= abs(r) - 1e-12 for _ in range(runs))
+    return r, (extreme + 1) / (runs + 1)
+```
+
+Shuffling y breaks the link between the pairs but keeps both sets of values. The "+1" prevents p = 0: with 999 shuffles the smallest honest statement is 1 in 1000.
+:::
+
+::::
+
+
+## A map of the classic tests
+
+| Question | Test | SciPy |
+|---|---|---|
+| Is the mean equal to a value? | one-sample t | `ttest_1samp` |
+| Do two **separate** groups differ? | Welch's t | `ttest_ind(..., equal_var=False)` |
+| The **same** animals before and after? | paired t | `ttest_rel` |
+| Three or more groups? | ANOVA (module 23) | `f_oneway` |
+| Two groups, strange distributions? | Mann-Whitney | `mannwhitneyu` |
+| Are two categories linked? | chi-square | `chi2_contingency` |
+| The same with small counts? | Fisher's exact | `fisher_exact` |
+| Two numeric variables, straight line? | Pearson | `pearsonr` |
+| Two variables, only "more goes with more"? | Spearman (uses ranks) | `spearmanr` |
+
+
+```{.python .run}
+before = np.array([31.0, 24, 28, 35, 22, 30]); after = before + np.array([1.2, .8, 1.5, .4, 1.1, 1.3])
+print("wrong, as two groups:", stats.ttest_ind(before, after).pvalue.round(3))
+print("right, as pairs:     ", stats.ttest_rel(before, after).pvalue.round(4))
+table = np.array([[30, 20], [15, 35]])        # vaccinated / not  x  healthy / sick
+chi2, p, df, expected = stats.chi2_contingency(table, correction=False)
+print("chi-square", chi2.round(2), " p =", p.round(4), " expected:", expected.tolist())
+```
+
+
+Pairing removes the differences *between* cows (22 to 35 kg) and looks only at the change *within* each cow. The same numbers go from "nothing" to "clear".
+
+
+:::: {#q22-03 .exercise level="medium" title="Chi-square by hand"}
+
+`chi_square(table)` returns `(chi2, df, p)` for a table of counts. Expected count = row total × column total ÷ grand total. df = (rows − 1)(columns − 1). Take only `stats.chi2.sf` from SciPy.
+
+```{.python .setup}
+import numpy as np
+from scipy import stats
+```
+
+```{.python .starter}
+# Chi-square by hand
+def chi_square(table):
+    pass
+```
+
+```{.python .tests}
+_c, _d, _p = chi_square([[30, 20], [15, 35]])
+assert np.isclose(_c, 9.0909, atol=1e-4) and _d == 1 and np.isclose(_p, .00257, atol=1e-4)
+assert chi_square([[10, 20], [20, 40]])[0] == 0
+assert chi_square([[5, 9, 2], [7, 3, 8]])[1] == 2
+```
+
+::: {.hint}
+`np.outer(rows, columns) / total` builds the whole table of expected counts.
+:::
+
+::: {.solution}
+```python
+def chi_square(table):
+    observed = np.array(table, dtype=float)
+    expected = np.outer(observed.sum(axis=1), observed.sum(axis=0)) / observed.sum()
+    chi2 = ((observed - expected) ** 2 / expected).sum()
+    df = (observed.shape[0] - 1) * (observed.shape[1] - 1)
+    return float(chi2), df, float(stats.chi2.sf(chi2, df))
+```
+
+"Expected" means: what would we see if vaccination and health had nothing to do with each other, but all totals stayed the same? The test becomes unreliable when expected counts fall below about 5; then use Fisher's exact test. The simplest GWAS is this test on a 2 × 3 table: sick or healthy × genotype.
+:::
+
+::::
+
+
+## Two ways to be wrong, and power
+
+| | No real effect | Real effect |
+|---|---|---|
+| We say "effect" | **type I error** (false alarm), chance α | correct: the **power** |
+| We say "no effect" | correct | **type II error** (missed), chance β |
+
+**Power** is the chance to find an effect that exists. A study with low power wastes animals. Four things raise it: a larger effect, less variation, more animals, and a looser α. The simplest way to calculate it is to simulate the study many times:
+
+
+```{.python .run}
+def power(n, effect, sd, runs=3000, seed=1):
+    rng = np.random.default_rng(seed)
+    a = rng.normal(0, sd, (runs, n)); b = rng.normal(effect, sd, (runs, n))
+    return (stats.ttest_ind(a, b, axis=1).pvalue < 0.05).mean()
+for n in (10, 20, 40, 64, 80):
+    print(n, "animals per group -> power", power(n, effect=7.5, sd=15).round(2))
+```
+
+
+
+:::: {#q22-04 .exercise level="hard" title="How many animals per group?"}
+
+For comparing two means, the number per group is about $n = \frac{2\,(z_{1-\alpha/2} + z_{\text{power}})^2\,\sigma^2}{\delta^2}$, rounded **up**. Write `sample_size(delta, sd, alpha=0.05, power=0.8)` and `smallest_effect(n, sd, alpha=0.05, power=0.8)` (the same formula solved for δ, rounded to 2).
+
+```{.python .setup}
+import math
+from scipy import stats
+```
+
+```{.python .starter}
+# How many animals per group?
+def sample_size(delta, sd, alpha=0.05, power=0.8):
+    pass
+
+def smallest_effect(n, sd, alpha=0.05, power=0.8):
+    pass
+```
+
+```{.python .tests}
+assert sample_size(7.5, 15) == 63
+assert sample_size(3.75, 15) == 252
+assert sample_size(7.5, 15, alpha=5e-8) == 317
+assert smallest_effect(63, 15) == 7.49
+```
+
+::: {.hint}
+`stats.norm.ppf(1 - alpha / 2)` and `stats.norm.ppf(power)`.
+:::
+
+::: {.solution}
+```python
+def z_sum(alpha, power):
+    return stats.norm.ppf(1 - alpha / 2) + stats.norm.ppf(power)
+
+def sample_size(delta, sd, alpha=0.05, power=0.8):
+    return math.ceil(2 * z_sum(alpha, power) ** 2 * sd ** 2 / delta ** 2)
+
+def smallest_effect(n, sd, alpha=0.05, power=0.8):
+    return round(float(z_sum(alpha, power) * sd * math.sqrt(2 / n)), 2)
+```
+
+Half the effect needs **four times** as many animals. Do this calculation *before* the experiment: too few animals is unethical because nothing can be learned, and too many is unethical because fewer would have been enough. (The exact t-test formula adds about one more animal per group.)
+:::
+
+::::
+
+
+## Many tests: the lottery problem
+
+If you test 50,000 useless SNPs at α = 0.05, about 2,500 will look "significant". With many tickets somebody always wins. Two remedies:
+
+- **Bonferroni**: use α/m for each of m tests. Hardly any false alarm, but many real effects are missed.
+- **False discovery rate (FDR)**: accept that, for example, 5% of your *discoveries* are false. The **Benjamini-Hochberg** rule: sort the p-values, find the largest rank k with $p_{(k)} \le \frac{k}{m}\alpha$, and accept all up to k.
+
+
+:::: {#q22-05 .exercise level="hard" title="Benjamini-Hochberg"}
+
+Return a list of True/False, in the **original** order, telling which p-values are discoveries at FDR `alpha`.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Benjamini-Hochberg
+def bh(p, alpha=0.05):
+    pass
+```
+
+```{.python .tests}
+assert bh([.001, .8, .012, .021, .2]) == [True, False, True, True, False]
+assert bh([.04, .045, .05]) == [True, True, True], "The largest k counts, even if smaller ones fail"
+assert bh([.5, .9]) == [False, False]
+assert sum(bh([.01] * 5 + [.9] * 5)) == 5
+```
+
+::: {.hint}
+`order = np.argsort(p)`. Compare the sorted p-values with `alpha * np.arange(1, m + 1) / m`.
+:::
+
+::: {.hint}
+Take the **last** position where the comparison is true, and accept everything before it as well.
+:::
+
+::: {.solution}
+```python
+def bh(p, alpha=0.05):
+    p = np.array(p)
+    m, order = len(p), np.argsort(p)
+    passed = np.flatnonzero(p[order] <= alpha * np.arange(1, m + 1) / m + 1e-15)
+    accept = np.zeros(m, dtype=bool)
+    if len(passed):
+        accept[order[:passed[-1] + 1]] = True
+    return accept.tolist()
+```
+
+In the second test 0.04 fails its own limit (0.0167), but 0.05 passes its limit (0.05), and it pulls the others along. Bonferroni protects you from even one false claim. FDR suits screening, where you will check the candidates again anyway.
+:::
+
+::::
+
+
+## Field study in welfare surveys
+
+**Sampling assumption.** Pens were selected independently, then every lamb in each selected pen was measured. For a typical pen, give each pen equal weight. For a typical lamb, larger pens contribute more. A bootstrap for the pen design should resample whole pens.
+
+
+:::: {#field22 .exercise level="hard" title="Two survey targets"}
+
+Given nonempty lists of scores per pen, return (average of pen means, pooled lamb mean).
+
+```{.python .starter}
+def survey(pens):
+    # Compute one number per pen before averaging for the first target.
+    pass
+```
+
+```{.python .tests}
+assert survey([[0],[4,4,4]]) == (2,3)
+assert survey([[1,3],[2,6]]) == (3,3)
+```
+
+::: {.hint}
+Compute one number per pen before averaging for the first target.
+:::
+
+::: {.solution}
+```python
+def survey(pens):
+    from statistics import mean
+    return mean(mean(p) for p in pens), mean(x for p in pens for x in p)
+```
+
+Both means are defensible for different questions. Treating every lamb as an independent sampling unit can give falsely narrow intervals.
+:::
+
+::::
+
+
+## The maths behind it: maximum likelihood
+
+Where do estimates come from? Ask: *which parameter value makes the data I saw most likely?* If 7 of 10 cows become pregnant, the **likelihood** of p is proportional to $p^7(1-p)^3$. Take the logarithm, $7\ln p + 3\ln(1-p)$, set the derivative to zero: $\frac7p = \frac{3}{1-p}$, so p = 0.7, the sample share. For normal data the same method gives the sample mean and leads to least squares. The curvature at the top gives the standard error: **a sharp peak means a precise estimate.**
+
+
+```{.python .run}
+import matplotlib.pyplot as plt
+p = np.linspace(.01, .99, 200)
+fig, ax = plt.subplots(figsize=(6, 3))
+for k, n, c in ((7, 10, "#8fb3c7"), (70, 100, "#0b5d8c")):
+    L = stats.binom.pmf(k, n, p); ax.plot(p, L / L.max(), color=c, label=f"{k} of {n}")
+ax.set(xlabel="Pregnancy rate p", ylabel="Relative likelihood"); ax.legend(frameon=False); plt.show()
+```
+
+
+## Practice
+
+
+:::: {#q22-06 .exercise level="easy" title="Interval for a share"}
+
+For k successes in n tries use the **Wilson** interval, which also works for small samples and for 0%:
+$$\frac{\hat p + \frac{z^2}{2n} \pm z\sqrt{\frac{\hat p(1-\hat p)}{n} + \frac{z^2}{4n^2}}}{1 + \frac{z^2}{n}} \quad\text{with } z = 1.96$$
+Return `(low, high)` rounded to 3.
+
+```{.python .setup}
+import math
+```
+
+```{.python .starter}
+# Interval for a share
+def wilson(k, n, z=1.96):
+    pass
+```
+
+```{.python .tests}
+assert wilson(7, 10) == (0.397, 0.892)
+assert wilson(0, 20)[0] == 0 and wilson(0, 20)[1] == 0.161
+assert wilson(700, 1000) == (0.671, 0.728)
+```
+
+::: {.hint}
+Work out the middle, the half width and the bottom of the fraction separately.
+:::
+
+::: {.solution}
+```python
+def wilson(k, n, z=1.96):
+    p = k / n
+    middle = p + z ** 2 / (2 * n)
+    half = z * math.sqrt(p * (1 - p) / n + z ** 2 / (4 * n ** 2))
+    bottom = 1 + z ** 2 / n
+    return round((middle - half) / bottom, 3), round((middle + half) / bottom, 3)
+```
+
+No sick animal among 20 does **not** mean that the disease is absent: up to 16% could be infected. The simple formula p ± 1.96·se would give the absurd interval "0 to 0".
+:::
+
+::::
+
+
+
+:::: {#q22-07 .exercise level="medium" title="Spearman from scratch"}
+
+Spearman's correlation is the ordinary correlation of the **ranks**. Equal values get the mean of their ranks. Write `ranks(x)` (starting at 1) and `spearman(x, y)`, rounded to 4, without SciPy.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Spearman from scratch
+def ranks(x):
+    pass
+
+def spearman(x, y):
+    pass
+```
+
+```{.python .tests}
+assert list(ranks([10, 30, 20])) == [1, 3, 2]
+assert list(ranks([5, 7, 5, 9])) == [1.5, 3, 1.5, 4]
+assert spearman([1, 2, 3, 4], [1, 10, 100, 100000]) == 1
+assert spearman([1, 2, 3, 4], [9, 7, 7, 1]) == -0.9487
+assert "scipy" not in source and ".rank(" not in source
+```
+
+::: {.hint}
+The mean rank of a value v is: (number smaller than v) + (number equal to v + 1) / 2.
+:::
+
+::: {.solution}
+```python
+def ranks(x):
+    x = np.array(x)
+    return np.array([(x < v).sum() + ((x == v).sum() + 1) / 2 for v in x])
+
+def spearman(x, y):
+    return round(float(np.corrcoef(ranks(x), ranks(y))[0, 1]), 4)
+```
+
+Ranks do not care whether the relation is a line or a curve, only whether it always goes in one direction. They also tame outliers: 100,000 simply becomes "the largest".
+:::
+
+::::
+
+
+## Projects
+
+
+:::: {#j22-1 .exercise level="project" title="Beginner project: an honest comparison"}
+
+`compare(a, b)` returns a dictionary for two separate groups: `diff` (mean a − mean b), `low` and `high` (95% interval), `p` (Welch's test), and `text`. Welch: $se = \sqrt{s_a^2/n_a + s_b^2/n_b}$ and $df = \frac{(v_a + v_b)^2}{v_a^2/(n_a-1) + v_b^2/(n_b-1)}$ with $v = s^2/n$. Round numbers to 3. `text` looks like `"difference 0.100 (95% CI 0.021 to 0.179), p = 0.016"`, with `p < 0.001` for very small values.
+
+```{.python .setup}
+import numpy as np
+from scipy import stats
+```
+
+```{.python .starter}
+# Beginner project: an honest comparison
+def compare(a, b):
+    pass
+```
+
+```{.python .tests}
+_a = [1.21, 1.08, 1.30, 1.15, 0.98, 1.19, 1.05, 1.24, 1.11, 1.02, 1.17, 0.94]
+_b = [1.06, 0.95, 1.12, 0.99, 1.08, 0.91, 1.03, 1.10, 0.97, 1.05, 0.88, 1.10]
+_r = compare(_a, _b); _s = stats.ttest_ind(_a, _b, equal_var=False); _i = _s.confidence_interval()
+assert _r["p"] == round(float(_s.pvalue), 3)
+assert (_r["low"], _r["high"]) == (round(float(_i.low), 3), round(float(_i.high), 3))
+assert _r["text"] == f"difference {_r['diff']:.3f} (95% CI {_r['low']:.3f} to {_r['high']:.3f}), p = {_r['p']:.3f}"
+assert compare([1, 2, 3], [101, 102, 103])["text"].endswith("p < 0.001")
+```
+
+::: {.hint}
+p = `2 * stats.t.sf(abs(diff / se), df)`; half width = `stats.t.ppf(0.975, df) * se`.
+:::
+
+::: {.solution}
+```python
+def compare(a, b):
+    a, b = np.array(a, dtype=float), np.array(b, dtype=float)
+    va, vb = a.var(ddof=1) / len(a), b.var(ddof=1) / len(b)
+    se = np.sqrt(va + vb)
+    df = (va + vb) ** 2 / (va ** 2 / (len(a) - 1) + vb ** 2 / (len(b) - 1))
+    diff = a.mean() - b.mean()
+    half = stats.t.ppf(0.975, df) * se
+    p = float(2 * stats.t.sf(abs(diff / se), df))
+    shown = "p < 0.001" if p < 0.001 else f"p = {p:.3f}"
+    low, high = diff - half, diff + half
+    return {"diff": round(float(diff), 3), "low": round(float(low), 3), "high": round(float(high), 3), "p": round(p, 3),
+            "text": f"difference {diff:.3f} (95% CI {low:.3f} to {high:.3f}), {shown}"}
+```
+
+The sentence tells the reader the size, the uncertainty and the strength of evidence. If the interval excludes 0, then p < 0.05: they are two views of the same calculation, but the interval says much more.
+:::
+
+::::
+
+
+
+:::: {#j22-2 .exercise level="project" title="Intermediate project: a GWAS with permutation"}
+
+Data: genotypes `G` (0/1/2) and trait `y`. No loops over SNPs, please.
+
+- `scan(G, y)`: the squared correlation of every SNP with y (0 for SNPs without variation).
+- `threshold(G, y, runs, seed, alpha=0.05)`: shuffle y `runs` times, note the **largest** r² of each scan, and return the (1 − α) quantile.
+- `gwas(G, y, runs, seed)`: list of the SNP numbers with r² above the threshold, strongest first.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Intermediate project: a GWAS with permutation
+def scan(G, y):
+    pass
+
+def threshold(G, y, runs, seed, alpha=0.05):
+    pass
+
+def gwas(G, y, runs, seed):
+    pass
+```
+
+```{.python .tests}
+_r = np.random.default_rng(8); _G = _r.binomial(2, .3, (300, 400)).astype(float); _G[:, 5] = 1
+_y = _r.normal(size=300) + .9 * _G[:, 40] - .7 * _G[:, 200]
+_s = scan(_G, _y)
+assert _s.shape == (400,) and _s[5] == 0 and np.isclose(_s[40], np.corrcoef(_G[:, 40], _y)[0, 1] ** 2)
+assert gwas(_G, _y, 200, 1) == [40, 200]
+_f = np.mean([len(gwas(_G, _r.normal(size=300), 100, i)) > 0 for i in range(60)])
+assert _f < 0.16, "Without real effects, false alarms are rare"
+assert "for j" not in source
+```
+
+::: {.hint}
+Centre G and y. Then `r = Z.T @ e / sqrt(sum(Z²) * sum(e²))` handles all SNPs in one matrix product.
+:::
+
+::: {.hint}
+`np.divide(top, bottom, out=np.zeros_like(top), where=bottom > 0)` avoids dividing by zero.
+:::
+
+::: {.solution}
+```python
+def scan(G, y):
+    Z, e = G - G.mean(axis=0), y - y.mean()
+    top = (Z.T @ e) ** 2
+    bottom = (Z ** 2).sum(axis=0) * (e ** 2).sum()
+    return np.divide(top, bottom, out=np.zeros_like(top), where=bottom > 1e-12)
+
+def threshold(G, y, runs, seed, alpha=0.05):
+    rng = np.random.default_rng(seed)
+    best = [scan(G, rng.permutation(y)).max() for _ in range(runs)]
+    return np.quantile(best, 1 - alpha)
+
+def gwas(G, y, runs, seed):
+    r2 = scan(G, y)
+    hits = np.flatnonzero(r2 > threshold(G, y, runs, seed))
+    return hits[np.argsort(-r2[hits])].tolist()
+```
+
+Taking the **maximum** of each shuffled scan answers the right question: "how good does the best useless SNP look?" Unlike Bonferroni it knows that neighbouring SNPs are linked and do not count as separate tests. It assumes that animals are interchangeable, which fails when there are families or breeds. Module 26 solves that.
+:::
+
+::::
+
+
+
+:::: {#j22-3 .exercise level="project" title="Advanced project: the replication crisis in a box"}
+
+Why do so many published findings fail when repeated? Simulate it.
+
+`world(n_studies, share_real, effect, n, seed)`: each study compares two groups of `n` animals (sd 1). In a share of studies the true difference is `effect`, in the others 0 (the first `round(n_studies * share_real)` studies are real). Return a dictionary with
+
+- `power`: share of the real effects with p < 0.05;
+- `false_alarms`: share of the null studies with p < 0.05;
+- `false_findings`: among all significant studies, the share that is not real;
+- `exaggeration`: mean of |estimated difference| among significant **real** studies, divided by `effect`.
+
+`peek(start, stop, step, runs, seed)`: no real effect, but the researcher tests after `start` animals per group and again after each `step` more, up to `stop`, and stops at the first p < 0.05. Return the share of runs that claim an effect.
+
+```{.python .setup}
+import numpy as np
+from scipy import stats
+```
+
+```{.python .starter}
+# Advanced project: the replication crisis in a box
+def world(n_studies, share_real, effect, n, seed):
+    pass
+
+def peek(start, stop, step, runs, seed):
+    pass
+```
+
+```{.python .tests}
+_w = world(20000, .1, .5, 20, 1)
+assert abs(_w["power"] - .338) < .04
+assert abs(_w["false_alarms"] - .05) < .01
+assert .45 < _w["false_findings"] < .68, "More than half of the 'discoveries' are wrong"
+assert 1.4 < _w["exaggeration"] < 1.8
+assert world(20000, .1, .5, 100, 2)["exaggeration"] < 1.1, "Large studies are honest"
+assert abs(peek(20, 20, 10, 4000, 1) - .05) < .015
+assert peek(10, 100, 10, 2000, 1) > .15, "Peeking multiplies the false alarms"
+```
+
+::: {.hint}
+Draw all studies at once: arrays of shape (n_studies, n). `stats.ttest_ind(a, b, axis=1)` tests every row.
+:::
+
+::: {.hint}
+For `peek`, draw all `stop` animals first and test the slices `a[:, :m]`. A run claims an effect if **any** of its p-values is below 0.05.
+:::
+
+::: {.solution}
+```python
+def world(n_studies, share_real, effect, n, seed):
+    rng = np.random.default_rng(seed)
+    real = np.arange(n_studies) < round(n_studies * share_real)
+    a = rng.normal(size=(n_studies, n)) + np.where(real, effect, 0)[:, None]
+    b = rng.normal(size=(n_studies, n))
+    significant = stats.ttest_ind(a, b, axis=1).pvalue < 0.05
+    size = np.abs(a.mean(axis=1) - b.mean(axis=1))
+    return {"power": significant[real].mean(),
+            "false_alarms": significant[~real].mean(),
+            "false_findings": (~real[significant]).mean(),
+            "exaggeration": size[significant & real].mean() / effect}
+
+def peek(start, stop, step, runs, seed):
+    rng = np.random.default_rng(seed)
+    a, b = rng.normal(size=(runs, stop)), rng.normal(size=(runs, stop))
+    claimed = np.zeros(runs, dtype=bool)
+    for m in range(start, stop + 1, step):
+        claimed |= stats.ttest_ind(a[:, :m], b[:, :m], axis=1).pvalue < 0.05
+    return claimed.mean()
+```
+
+Nobody cheated in `world`. Still, most small "discoveries" are false when real effects are rare, and the true ones look too large, because in a small study only a lucky overestimate can reach p < 0.05. This is the **winner's curse**, well known from first GWAS reports. The cure: large samples, a plan fixed in advance, no peeking, and replication.
+:::
+
+::::
+
+
+**Read more:** [SciPy: hypothesis tests](https://docs.scipy.org/doc/scipy/tutorial/stats/hypothesis_tests.html); the "ASA statement on p-values" (2016), [doi.org/10.1080/00031305.2016.1154108](https://doi.org/10.1080/00031305.2016.1154108).

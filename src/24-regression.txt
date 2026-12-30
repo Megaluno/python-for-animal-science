@@ -1,0 +1,551 @@
+# Regression {#sec-regression}
+
+::: {.lead}
+How much more does a calf weigh at weaning for each kg at birth? Regression draws the best line through the cloud and tells you how far to trust it. It is the workhorse of science, and the start of machine learning.
+:::
+
+**In this module you will** fit a line by hand and with statsmodels, read a regression table, use several predictors and categories, check the assumptions, predict yes/no outcomes, and avoid the classic traps.
+
+## The best line
+
+A **simple linear regression** is $y = \beta_0 + \beta_1 x + e$: the **intercept** β₀, the **slope** β₁, and an **error** *e* for everything else. "Best" means the smallest sum of squared errors. Calculus (module 19) gives
+
+$$\hat\beta_1 = \frac{\sum (x - \bar x)(y - \bar y)}{\sum (x - \bar x)^2} \qquad \hat\beta_0 = \bar y - \hat\beta_1 \bar x$$
+
+@run
+import numpy as np, pandas as pd
+import statsmodels.formula.api as smf
+herd = pd.read_csv("data/herd.csv")
+angus = herd[herd["breed"] == "Angus"]
+x, y = angus["birth_weight"], angus["weaning_weight"]
+slope = ((x - x.mean()) * (y - y.mean())).sum() / ((x - x.mean()) ** 2).sum()
+print("slope", round(slope, 3), " intercept", round(y.mean() - slope * x.mean(), 2))
+model = smf.ols("weaning_weight ~ birth_weight", angus).fit()
+print(model.params.round(3).to_dict())
+@end
+
+Read the slope as a sentence with units: *among Angus calves, one more kg at birth goes with about 1.5 kg more at weaning.* "Goes with", not "causes".
+
+@ex q24-01 | easy | Fit a line
+`line(x, y)` returns `(intercept, slope, r2)`. R² is the share of the variation that the line explains: 1 − (sum of squared errors) ÷ (total sum of squares).
+@setup
+import numpy as np
+@code
+def line(x, y):
+    pass
+@test
+_a, _b, _r = line(np.array([1.0, 2, 3, 4]), np.array([3.0, 5, 7, 9]))
+assert np.allclose([_a, _b, _r], [1, 2, 1])
+_x, _y = np.array([1.0, 2, 3, 4, 5]), np.array([2.0, 1, 4, 3, 6])
+assert np.allclose(line(_x, _y)[:2], np.polyfit(_x, _y, 1)[::-1])
+assert np.isclose(line(_x, _y)[2], np.corrcoef(_x, _y)[0, 1] ** 2), "With one predictor R² is the squared correlation"
+@hint
+Work out the predictions first, then the errors.
+@sol
+def line(x, y):
+    slope = ((x - x.mean()) * (y - y.mean())).sum() / ((x - x.mean()) ** 2).sum()
+    intercept = y.mean() - slope * x.mean()
+    error = y - (intercept + slope * x)
+    return intercept, slope, 1 - (error ** 2).sum() / ((y - y.mean()) ** 2).sum()
+@why
+The line always passes through the point of means. A high R² does not prove that the model is right, and a low one does not make the slope useless: with h² = 0.3 a pedigree index has a low R² and still drives great progress.
+@end
+
+## Reading the table
+
+@run
+print(model.summary().tables[1])
+print(f"R² = {model.rsquared:.3f}   residual sd = {model.mse_resid ** .5:.1f} kg   n = {int(model.nobs)}")
+@end
+
+| Column | Question it answers |
+|---|---|
+| `coef` | how large is the effect? |
+| `std err` | how uncertain is it? |
+| `t` | effect ÷ standard error |
+| `P>|t|` | could it be luck, if the true effect were 0? |
+| `[0.025 0.975]` | the 95% interval: **look here first** |
+
+The residual standard deviation says how far a typical calf lies from the line, in kg. It is often the most useful number of all.
+
+## Several predictors at once
+
+In matrix form: $\mathbf y = \mathbf X\boldsymbol\beta + \mathbf e$. The solution projects y onto the space of the predictors (module 18):
+
+$$\hat{\boldsymbol\beta} = (\mathbf X^\top\mathbf X)^{-1}\mathbf X^\top \mathbf y$$
+
+**Each coefficient is the effect of its predictor while the others are held constant.** That little phrase is the whole power of multiple regression. Watch what happens to the birth weight when the model knows the breed and the sex:
+
+@run
+for formula in ["birth_weight", "birth_weight + C(breed)", "birth_weight + C(breed) + C(sex)"]:
+    m = smf.ols("weaning_weight ~ " + formula, herd).fit()
+    lo, hi = m.conf_int().loc["birth_weight"]
+    print(f"{formula:34} effect {m.params['birth_weight']:.2f} ({lo:.2f} to {hi:.2f})  R² {m.rsquared:.3f}")
+@end
+
+Alone, birth weight seems to add over 5 kg per kg. Most of this was the breed: small N'Dama against the large breeds. Breed was a **confounder**: it influences both variables.
+
+### Categories become columns of 0 and 1
+
+`C(breed)` turns three breeds into **two** columns: "is it Holstein?" and "is it N'Dama?". The breed left out (Angus, the first in the alphabet) is the **reference**, and each coefficient is a difference from it. Three columns would repeat the intercept (their sum is always 1), and the solution would not be unique: the **dummy variable trap**.
+
+@ex q24-02 | medium | Least squares with standard errors
+`ols(X, y)`: X already contains the column of ones. Return `(b, se, sigma)`: the coefficients, their standard errors, and the residual standard deviation. $\hat\sigma^2 = \text{SSE}/(n-k)$, and the standard errors are the square roots of the diagonal of $\hat\sigma^2(\mathbf X^\top\mathbf X)^{-1}$.
+@setup
+import numpy as np
+import statsmodels.api as sm
+@code
+def ols(X, y):
+    pass
+@test
+_r = np.random.default_rng(1); _X = np.column_stack([np.ones(50), _r.normal(size=(50, 2))]); _y = _X @ [2, 1, -1] + _r.normal(size=50)
+_b, _se, _s = ols(_X, _y); _m = sm.OLS(_y, _X).fit()
+assert np.allclose(_b, _m.params)
+assert np.allclose(_se, _m.bse)
+assert np.isclose(_s, _m.mse_resid ** .5)
+assert "sm." not in source
+@hint
+`np.linalg.solve(X.T @ X, X.T @ y)` for b. Here we do need the inverse itself, for its diagonal.
+@sol
+def ols(X, y):
+    n, k = X.shape
+    XtX = X.T @ X
+    b = np.linalg.solve(XtX, X.T @ y)
+    error = y - X @ b
+    s2 = error @ error / (n - k)
+    se = np.sqrt(s2 * np.diag(np.linalg.inv(XtX)))
+    return b, se, np.sqrt(s2)
+@why
+We divide by n − k because the model used up k pieces of information. If two predictors are almost copies of each other, XᵀX is nearly singular, its inverse explodes, and so do the standard errors. That is **collinearity**: the data cannot tell which of the two is responsible.
+@end
+
+@ex q24-03 | medium | Make the dummy columns
+`design(categories, numbers)` returns the matrix X with: a column of ones, one 0/1 column for each category except the alphabetically first, and the column of numbers. Return `(X, names)` with names such as `["intercept", "Holstein", "N'Dama", "x"]`.
+@setup
+import numpy as np
+@code
+def design(categories, numbers):
+    pass
+@test
+_X, _n = design(["H", "A", "N", "A"], [1, 2, 3, 4])
+assert _n == ["intercept", "H", "N", "x"]
+assert _X.tolist() == [[1, 1, 0, 1], [1, 0, 0, 2], [1, 0, 1, 3], [1, 0, 0, 4]]
+assert np.linalg.matrix_rank(design(list("ABCABC"), range(6))[0]) == 4, "All columns carry information"
+@hint
+`(np.array(categories) == level).astype(float)` is one dummy column.
+@sol
+def design(categories, numbers):
+    categories = np.array(categories)
+    levels = sorted(set(categories.tolist()))[1:]
+    columns = [np.ones(len(categories))]
+    columns += [(categories == level).astype(float) for level in levels]
+    columns.append(np.array(numbers, dtype=float))
+    return np.column_stack(columns), ["intercept", *levels, "x"]
+@why
+The t-test, ANOVA and regression are all the *same* model with different columns in X. Machine learning calls these columns **one-hot encoding**.
+@end
+
+### Interactions and curves
+
+`breed * birth_weight` gives each breed its own slope. `I(x**2)` adds a curve. A model with x² is still called *linear*, because it is linear in the β's.
+
+@run
+m = smf.ols("weaning_weight ~ C(breed) * birth_weight", herd).fit()
+print(m.pvalues.filter(like=":").round(3))      # do the slopes differ between breeds?
+@end
+
+## Check the assumptions
+
+::: {.callout-warning title="What really must hold"}
+You often read that all variables must be normally distributed. That is wrong. The list, from most to least important:
+
+1. **Independence**: no families, pens or repeated measurements are hidden in the data.
+2. **Linearity**: the relation is a straight line (or you added the right curve).
+3. **Equal spread**: the errors are about equally large everywhere.
+4. **Normal errors**, *not* normal x or y. It matters mainly in small samples and for prediction intervals.
+:::
+
+Plot the **residuals** (observed − predicted) against the predictions. A good plot looks like a boring cloud.
+
+@run
+import matplotlib.pyplot as plt
+from scipy import stats
+rng = np.random.default_rng(2)
+x = rng.uniform(0, 10, 150)
+cases = {"good": 3 + 2 * x + rng.normal(0, 2, 150),
+         "a curve is missing": 3 + 0.4 * x ** 2 + rng.normal(0, 2, 150),
+         "the spread grows": 3 + 2 * x + rng.normal(0, 1, 150) * x * .7}
+fig, axes = plt.subplots(1, 3, figsize=(11, 3))
+for ax, (title, y) in zip(axes, cases.items()):
+    b1, b0 = np.polyfit(x, y, 1)
+    ax.scatter(b0 + b1 * x, y - b0 - b1 * x, s=10); ax.axhline(0, color="grey"); ax.set(title=title, xlabel="Predicted")
+axes[0].set_ylabel("Residual"); fig.tight_layout(); plt.show()
+@end
+
+Remedies: a curve → add x² or transform; growing spread → model log(y); dependence → a mixed model (module 26). Look also for **influential points**: a single animal far out in x can turn the whole line. **Cook's distance** measures how much the predictions would change without it.
+
+@ex q24-04 | hard | Which animal pulls the line?
+`cooks(X, y)` returns Cook's distance for every row: $D_i = \frac{e_i^2}{k\,s^2}\cdot\frac{h_i}{(1-h_i)^2}$, where e are the residuals, s² = SSE/(n − k), and h is the diagonal of $\mathbf X(\mathbf X^\top\mathbf X)^{-1}\mathbf X^\top$ (the **leverage**).
+@setup
+import numpy as np
+import statsmodels.api as sm
+@code
+def cooks(X, y):
+    pass
+@test
+_x = np.array([1.0, 2, 3, 4, 5, 20]); _X = np.column_stack([np.ones(6), _x]); _y = np.array([1.1, 2, 2.9, 4.2, 5, 5])
+_d = cooks(_X, _y)
+assert np.allclose(_d, sm.OLS(_y, _X).fit().get_influence().cooks_distance[0])
+assert _d.argmax() == 5 and _d[5] > 1
+@hint
+The diagonal without building the large matrix: `(X @ np.linalg.inv(X.T @ X) * X).sum(axis=1)`.
+@sol
+def cooks(X, y):
+    n, k = X.shape
+    inverse = np.linalg.inv(X.T @ X)
+    h = (X @ inverse * X).sum(axis=1)
+    e = y - X @ (inverse @ X.T @ y)
+    s2 = e @ e / (n - k)
+    return e ** 2 / (k * s2) * h / (1 - h) ** 2
+@why
+The last point has a *small* residual, because it pulled the line towards itself. So you cannot find it by looking for large residuals. Leverage says "far out in x", Cook's distance says "far out **and** it matters". A rule of thumb: look closer above 4/n, worry above 1.
+@end
+
+## Predicting: two kinds of interval
+
+@run
+new = pd.DataFrame({"birth_weight": [32, 38, 44]})
+print(model.get_prediction(new).summary_frame(alpha=0.05)[["mean", "mean_ci_lower", "mean_ci_upper", "obs_ci_lower", "obs_ci_upper"]].round(1))
+@end
+
+`mean_ci` is the uncertainty of the *average* calf with this birth weight: narrow. `obs_ci`, the **prediction interval**, is for *one* new calf: wide, because calves differ. And **never extrapolate**: the line knows nothing about calves of 70 kg.
+
+## Yes or no: logistic regression
+
+Will the cow become pregnant? A straight line would predict probabilities below 0 and above 1. So we model the **log-odds**:
+
+$$\ln\frac{p}{1-p} = \beta_0 + \beta_1 x \qquad\Longleftrightarrow\qquad p = \frac{1}{1 + e^{-(\beta_0 + \beta_1 x)}}$$
+
+**Odds** are "yes : no": p = 0.8 means odds of 4 : 1. In a logistic model $e^{\beta_1}$ is the **odds ratio**: the factor by which the odds change for one more unit of x.
+
+@run
+rng = np.random.default_rng(6)
+bcs = rng.uniform(1.5, 4.5, 300)                                    # body condition score
+true_p = 1 / (1 + np.exp(-(-4 + 1.6 * bcs)))
+cows = pd.DataFrame({"bcs": bcs, "pregnant": (rng.random(300) < true_p).astype(int)})
+logit = smf.logit("pregnant ~ bcs", cows).fit(disp=0)
+print(logit.params.round(2).to_dict(), " odds ratio per point:", np.exp(logit.params["bcs"]).round(1))
+print(logit.predict(pd.DataFrame({"bcs": [2, 3, 4]})).round(2).tolist())
+@end
+
+@ex q24-05 | hard | Logistic regression by Newton's method
+`logistic(X, y, rounds=25)` returns the coefficients. Start with zeros and repeat: $p = \sigma(Xb)$, gradient $X^\top(y - p)$, matrix $H = X^\top \mathrm{diag}(p(1-p))\,X$, $b \leftarrow b + H^{-1}\,\text{gradient}$. Stop when the change is below 1e-10.
+@setup
+import numpy as np
+import statsmodels.api as sm
+@code
+def logistic(X, y, rounds=25):
+    pass
+@test
+_r = np.random.default_rng(3); _X = np.column_stack([np.ones(400), _r.normal(size=(400, 2))]); _y = (_r.random(400) < 1 / (1 + np.exp(-_X @ [.5, 1, -2]))).astype(float)
+assert np.allclose(logistic(_X, _y), sm.Logit(_y, _X).fit(disp=0).params)
+assert np.isclose(logistic(np.ones((10, 1)), np.array([1.0] * 7 + [0] * 3))[0], np.log(7 / 3)), "Without predictors: the log-odds of the share"
+assert "Logit" not in source
+@hint
+`(X * (p * (1 - p))[:, None]).T @ X` builds H without a large diagonal matrix.
+@sol
+def logistic(X, y, rounds=25):
+    b = np.zeros(X.shape[1])
+    for _ in range(rounds):
+        p = 1 / (1 + np.exp(-X @ b))
+        H = (X * (p * (1 - p))[:, None]).T @ X
+        step = np.linalg.solve(H, X.T @ (y - p))
+        b = b + step
+        if np.abs(step).max() < 1e-10:
+            break
+    return b
+@why
+The gradient Xᵀ(y − p) looks like the one for ordinary regression: "error × predictor". If one predictor separates yes from no perfectly, the coefficient grows without end, and the method fails. That is called **separation**; a small ridge penalty repairs it.
+@end
+
+### How good is a yes/no prediction?
+
+| | Predicted yes | Predicted no |
+|---|---|---|
+| Really yes | true positive (TP) | false negative (FN) |
+| Really no | false positive (FP) | true negative (TN) |
+
+**Sensitivity** (recall) = TP/(TP+FN), **specificity** = TN/(TN+FP), **precision** = TP/(TP+FP). **Accuracy** alone misleads: if 2% of the cows are sick, "all healthy" is 98% accurate and useless.
+
+Counts (cases per farm) call for **Poisson regression**. Linear, logistic and Poisson regression are members of one family, the **generalized linear models**.
+
+## Choosing a model honestly
+
+More predictors *always* raise R² on the data used for fitting, even random numbers do. Fair measures: adjusted R², **AIC** (lower is better; it charges 2 for each parameter), and best of all **cross-validation**: predict animals that were not used for fitting.
+
+@ex q24-06 | medium | Cross-validation
+`cv_rmse(X, y, k, seed)`: shuffle the rows with `np.random.default_rng(seed).permutation(n)`, cut them into k folds with `np.array_split`, and predict each fold with a least squares model fitted on the others. Return the root mean squared error over all animals.
+@setup
+import numpy as np
+@code
+def cv_rmse(X, y, k, seed):
+    pass
+@test
+_r = np.random.default_rng(1); _x = _r.normal(size=60); _y = 2 * _x + _r.normal(size=60)
+_good = np.column_stack([np.ones(60), _x]); _bad = np.column_stack([_good, _r.normal(size=(60, 30))])
+assert np.linalg.lstsq(_bad, _y, rcond=None)[1][0] < np.linalg.lstsq(_good, _y, rcond=None)[1][0], "On its own data the big model looks better"
+assert cv_rmse(_bad, _y, 10, 1) > 1.2 * cv_rmse(_good, _y, 10, 1), "On new animals it is worse"
+assert np.isclose(cv_rmse(_good, _good @ [1, 2.0], 5, 1), 0, atol=1e-9)
+_h = _good @ np.linalg.inv(_good.T @ _good) @ _good.T
+assert np.isclose(cv_rmse(_good, _y, 60, 2), np.sqrt((((_y - _h @ _y) / (1 - np.diag(_h))) ** 2).mean())), "Leaving out one at a time"
+@hint
+For each fold: `train = np.setdiff1d(np.arange(n), fold)`.
+@sol
+def cv_rmse(X, y, k, seed):
+    n = len(y)
+    errors = np.empty(n)
+    for fold in np.array_split(np.random.default_rng(seed).permutation(n), k):
+        train = np.setdiff1d(np.arange(n), fold)
+        b = np.linalg.lstsq(X[train], y[train], rcond=None)[0]
+        errors[fold] = y[fold] - X[fold] @ b
+    return np.sqrt((errors ** 2).mean())
+@why
+Thirty columns of pure noise improved the fit and ruined the predictions: this is **overfitting**. If animals are related, keep whole families together in one fold; otherwise the model sees the brother of every test animal.
+@end
+
+## Field study in milk prediction
+
+**Model assumptions.** For a straight conditional mean, residuals should show no systematic curve against fitted values. The usual simple standard errors also rely on independent errors with common variance. Normal errors support exact small-sample t intervals. Repeated cows call for grouped methods.
+
+@ex field24 | hard | Find offsetting errors
+For equal nonempty lists observed and predicted return (mean signed residual, mean absolute error). Use observed minus predicted.
+@code
+def errors(y,p):
+    # Take absolute values before averaging the second quantity.
+    pass
+@test
+assert errors([8,12],[10,10]) == (0,2)
+assert errors([4],[7]) == (-3,3)
+@hint
+Take absolute values before averaging the second quantity.
+@sol
+def errors(y,p):
+    from statistics import mean
+    r = [a-b for a,b in zip(y,p)]
+    return mean(r),mean(map(abs,r))
+@why
+An unbiased average can hide large individual misses. Inspect residuals by lactation stage as well.
+@end
+
+## The maths behind it: regression to the mean
+
+The word "regression" comes from Francis Galton. He saw that very tall parents have tall children, but not *as* tall. The slope of offspring on mid-parent is the heritability, which is below 1. An animal with an extreme record was partly lucky, and luck is not inherited. The same happens without genes: the worst pens this month will on average look better next month, *whatever you do*. That is why every trial needs a control group.
+
+## Practice
+
+@ex q24-07 | easy | Confusion table
+`scores(truth, predicted)` gets lists of 0/1 and returns a dictionary with `sensitivity`, `specificity`, `precision` and `accuracy`, rounded to 3; `None` if the bottom of a fraction is 0.
+@code
+def scores(truth, predicted):
+    pass
+@test
+assert scores([1, 1, 1, 0, 0, 0, 0, 0], [1, 1, 0, 1, 0, 0, 0, 0]) == {"sensitivity": .667, "specificity": .8, "precision": .667, "accuracy": .75}
+assert scores([0, 0, 1], [0, 0, 0]) == {"sensitivity": 0, "specificity": 1, "precision": None, "accuracy": .667}
+@hint
+Count the four pairs with `zip`.
+@sol
+def scores(truth, predicted):
+    pairs = list(zip(truth, predicted))
+    tp, fn, fp, tn = (pairs.count(x) for x in ((1, 1), (1, 0), (0, 1), (0, 0)))
+    def share(a, b):
+        return round(a / b, 3) if b else None
+    return {"sensitivity": share(tp, tp + fn), "specificity": share(tn, tn + fp),
+            "precision": share(tp, tp + fp), "accuracy": share(tp + tn, len(pairs))}
+@why
+The second case is the lazy model that never predicts "yes": accuracy 67%, sensitivity 0. Choose the measure by the cost of each mistake.
+@end
+
+@ex q24-08 | medium | Heritability by regression
+`h2_midparent(offspring, sire, dam)` returns `(h2, se)`: the slope of offspring on the mean of both parents, and its standard error. Leave out rows with any `nan`.
+@setup
+import numpy as np
+@code
+def h2_midparent(offspring, sire, dam):
+    pass
+@test
+_r = np.random.default_rng(5); _n = 6000; _A = _r.normal(0, 6 ** .5, (_n, 2)); _P = _A + _r.normal(0, 2, (_n, 2))
+_o = _A.mean(1) + _r.normal(0, 3 ** .5, _n) + _r.normal(0, 2, _n); _o[3] = np.nan
+_h, _s = h2_midparent(_o, _P[:, 0], _P[:, 1])
+assert abs(_h - .6) < .06
+assert .01 < _s < .03
+@hint
+A mask of complete rows first. The standard error of a slope: √(SSE/(n − 2) ÷ Σ(x − x̄)²).
+@sol
+def h2_midparent(offspring, sire, dam):
+    x = (sire + dam) / 2
+    ok = ~np.isnan(x + offspring)
+    x, y = x[ok], offspring[ok]
+    dx = x - x.mean()
+    slope = (dx * (y - y.mean())).sum() / (dx ** 2).sum()
+    error = y - y.mean() - slope * dx
+    se = np.sqrt((error ** 2).sum() / (len(x) - 2) / (dx ** 2).sum())
+    return slope, se
+@why
+Simulated with Var(A) = 6 and Var(E) = 4, so h² = 0.6. On **one** parent the slope is only h²/2, because the calf gets half of its genes there. Adding the arrays spreads `nan` from any of them: a short way to find complete rows.
+@end
+
+## Projects
+
+@ex j24-1 | project | Beginner project: a regression report
+`report(df, formula, predictor)` fits the model with statsmodels and returns a dictionary: `effect`, `low`, `high`, `p` (rounded to 3), `r2` (3), `rmse` (residual sd, 2), `n`, and `verdict`: `"positive"` or `"negative"` if the 95% interval excludes 0, otherwise `"unclear"`. Then `compare_models(df, formulas)`: a list of `(formula, AIC rounded to 1)`, best first.
+@setup
+import pandas as pd
+import statsmodels.formula.api as smf
+@code
+def report(df, formula, predictor):
+    pass
+
+def compare_models(df, formulas):
+    pass
+@test
+_h = pd.read_csv("data/herd.csv")
+_r = report(_h, "weaning_weight ~ birth_weight + C(breed) + C(sex)", "birth_weight"); _m = smf.ols("weaning_weight ~ birth_weight + C(breed) + C(sex)", _h).fit()
+assert _r["effect"] == round(_m.params["birth_weight"], 3) and _r["n"] == 120 and _r["r2"] == round(_m.rsquared, 3)
+assert _r["rmse"] == round(_m.mse_resid ** .5, 2)
+assert _r["low"] < _r["effect"] < _r["high"]
+assert report(_h, "weaning_weight ~ C(sex)", "C(sex)[T.M]")["verdict"] in ("positive", "unclear", "negative")
+_c = compare_models(_h, ["weaning_weight ~ birth_weight", "weaning_weight ~ C(breed) + C(sex)"])
+assert _c[0][0] == "weaning_weight ~ C(breed) + C(sex)" and _c[0][1] < _c[1][1]
+@hint
+`model.conf_int().loc[predictor]` gives the interval, `model.nobs` the number of animals.
+@sol
+def report(df, formula, predictor):
+    m = smf.ols(formula, df).fit()
+    low, high = m.conf_int().loc[predictor]
+    verdict = "positive" if low > 0 else "negative" if high < 0 else "unclear"
+    return {"effect": round(float(m.params[predictor]), 3), "low": round(float(low), 3), "high": round(float(high), 3),
+            "p": round(float(m.pvalues[predictor]), 3), "r2": round(float(m.rsquared), 3),
+            "rmse": round(float(m.mse_resid ** 0.5), 2), "n": int(m.nobs), "verdict": verdict}
+
+def compare_models(df, formulas):
+    return sorted(((f, round(float(smf.ols(f, df).fit().aic), 1)) for f in formulas), key=lambda x: x[1])
+@why
+"Unclear" is an honest verdict. It does not mean "no effect"; look at how wide the interval is. AIC compares models only if they were fitted to exactly the same animals, so check `n` when values are missing.
+@end
+
+@ex j24-2 | project | Intermediate project: a screening test with ROC
+A model gives each cow a risk score.
+
+- `roc(truth, score)`: for every distinct score, used as the limit "score ≥ limit → sick", compute (1 − specificity, sensitivity). Begin with (0, 0) and order the points by falling limit. Return a list of tuples.
+- `auc(truth, score)`: the area under the ROC curve = the probability that a random sick cow has a higher score than a random healthy one (ties count ½). Round to 4.
+- `best_limit(truth, score, cost_missed, cost_alarm)`: the limit with the lowest total cost. If tied, take the highest limit.
+@setup
+import numpy as np
+@code
+def roc(truth, score):
+    pass
+
+def auc(truth, score):
+    pass
+
+def best_limit(truth, score, cost_missed, cost_alarm):
+    pass
+@test
+_t, _s = [0, 0, 1, 1], [.1, .4, .35, .8]
+assert roc(_t, _s) == [(0, 0), (0, .5), (.5, .5), (.5, 1), (1, 1)]
+assert auc(_t, _s) == .75
+assert auc([0, 1], [.5, .5]) == .5
+assert best_limit(_t, _s, 10, 1) == .35
+assert best_limit(_t, _s, 1, 10) == .8
+_r = np.random.default_rng(2); _T = _r.random(300) < .3; _S = _r.normal(size=300) + _T
+_p = np.array(roc(_T, _S)); assert abs(((_p[1:, 0] - _p[:-1, 0]) * (_p[1:, 1] + _p[:-1, 1]) / 2).sum() - auc(_T, _S)) < 1e-3, "The area by strips agrees with the pair rule"
+@hint
+AUC with broadcasting: `diff = sick[:, None] - healthy[None, :]`, then the mean of `(diff > 0) + 0.5 * (diff == 0)`.
+@sol
+def roc(truth, score):
+    truth, score = np.array(truth, dtype=bool), np.array(score)
+    points = [(0, 0)]
+    for limit in sorted(set(score.tolist()), reverse=True):
+        called = score >= limit
+        points.append((float(called[~truth].mean()), float(called[truth].mean())))
+    return points
+
+def auc(truth, score):
+    truth, score = np.array(truth, dtype=bool), np.array(score, dtype=float)
+    diff = score[truth][:, None] - score[~truth][None, :]
+    return round(float(((diff > 0) + 0.5 * (diff == 0)).mean()), 4)
+
+def best_limit(truth, score, cost_missed, cost_alarm):
+    truth, score = np.array(truth, dtype=bool), np.array(score)
+    def cost(limit):
+        called = score >= limit
+        return cost_missed * (truth & ~called).sum() + cost_alarm * (~truth & called).sum()
+    return min(sorted(set(score.tolist()), reverse=True), key=cost)
+@why
+The AUC judges the *ranking*, with no limit chosen: 0.5 is a coin, 1.0 is perfect. The limit itself is a decision about money and welfare, not about statistics: when a missed case is expensive, accept more false alarms.
+@end
+
+@ex j24-3 | project | Advanced project: a GWAS that knows about breeds
+`gwas(G, y, covariates)`: test each SNP in the model *y ~ 1 + covariates + SNP*. Return arrays `(beta, se, p)`; a SNP without variation (after correction) gets `nan`. **No loop over SNPs**: by the Frisch-Waugh theorem you may remove the covariates from y and from all SNPs by projection, and then do simple regressions. Degrees of freedom: n − (1 + covariates) − 1.
+
+`lambda_gc(p)`: median of χ² (1 df) ÷ 0.4549, ignoring `nan`.
+
+`pcs(G, k)`: the first k principal component scores.
+@setup
+import numpy as np
+from scipy import stats
+import statsmodels.api as sm
+@code
+def gwas(G, y, covariates=None):
+    pass
+
+def lambda_gc(p):
+    pass
+
+def pcs(G, k):
+    pass
+@test
+_r = np.random.default_rng(12); _n, _m = 300, 1500
+_b = _r.integers(0, 2, _n); _f = np.clip(.5 + _r.normal(0, .2, (2, _m)), .05, .95)
+_G = _r.binomial(2, _f[_b]).astype(float); _G[:, 9] = 1
+_y = 6 * _b + 1.2 * _G[:, 100] + _r.normal(size=_n)
+_C = pcs(_G, 1)
+_B, _S, _P = gwas(_G, _y, _C)
+_o = sm.OLS(_y, np.column_stack([np.ones(_n), _C, _G[:, 100]])).fit()
+assert np.allclose([_B[100], _S[100], _P[100]], [_o.params[-1], _o.bse[-1], _o.pvalues[-1]]), "The same as a full regression"
+assert np.isnan(_P[9])
+_raw = gwas(_G, _y)[2]
+assert lambda_gc(_raw) > 3, "Without correction the breeds create false signals everywhere"
+assert .8 < lambda_gc(_P) < 1.25, "One principal component repairs it"
+assert int(np.nanargmin(_P)) == 100
+assert "for " not in source.split("def lambda_gc")[0]
+@hint
+Projection: with `Q, _ = np.linalg.qr(np.column_stack([np.ones(n), covariates]))`, the corrected data are `A - Q @ (Q.T @ A)`.
+@hint
+After correction: beta = Zᵀe / ΣZ², SSE = Σe² − beta²·ΣZ², se = √(SSE/df/ΣZ²).
+@sol
+def gwas(G, y, covariates=None):
+    n = len(y)
+    X = np.ones((n, 1)) if covariates is None else np.column_stack([np.ones(n), covariates])
+    Q, _ = np.linalg.qr(X)
+    Z = G - Q @ (Q.T @ G)
+    e = y - Q @ (Q.T @ y)
+    ss = (Z ** 2).sum(axis=0)
+    ss = np.where(ss < 1e-9, np.nan, ss)
+    beta = Z.T @ e / ss
+    df = n - X.shape[1] - 1
+    se = np.sqrt((e @ e - beta ** 2 * ss) / df / ss)
+    return beta, se, 2 * stats.t.sf(np.abs(beta / se), df)
+
+def lambda_gc(p):
+    p = p[~np.isnan(p)]
+    return float(np.median(stats.chi2.isf(p, 1)) / 0.4549)
+
+def pcs(G, k):
+    U, S, _ = np.linalg.svd(G - G.mean(axis=0), full_matrices=False)
+    return U[:, :k] * S[:k]
+@why
+Heavy breed A has other allele frequencies than light breed B at hundreds of SNPs, so all of these SNPs "predict" weight. This is **population stratification**. The principal components describe the breed, and holding them constant removes the false signals. For close relatives a few components are not enough; the mixed model of module 26 takes over.
+@end
+
+**Read more:** [statsmodels: formulas](https://www.statsmodels.org/stable/example_formulas.html), [regression diagnostics](https://www.statsmodels.org/stable/examples/notebooks/generated/regression_diagnostics.html).

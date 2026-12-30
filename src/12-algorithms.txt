@@ -1,0 +1,610 @@
+# Data structures and algorithms {#sec-algorithms}
+
+::: {.lead}
+Two programs give the same answer. One needs a second, the other needs a year. The difference is the algorithm.
+:::
+
+**In this module you will** measure how work grows, search and sort well, use stacks, queues and graphs, and align two DNA sequences with dynamic programming.
+
+## Big-O: how does the work grow?
+
+Do not ask "how many seconds?", because that depends on the computer. Ask "if the data become 10 times larger, how much more work is it?"
+
+| Name | Work for *n* items | 10× more data means | Example |
+|---|---|---|---|
+| O(1) | constant | the same | look up a key in a dict |
+| O(log n) | halving | a little more | binary search |
+| O(n) | once through | 10× | find the maximum |
+| O(n log n) | sorting | about 13× (from 1,000 to 10,000) | `sorted` |
+| O(n²) | every pair | 100× | compare all animals with each other |
+| O(2ⁿ) | every subset | hopeless | try all groups of bulls |
+
+@run
+import time
+ids = [f"BT{i}" for i in range(20_000)]
+as_set = set(ids)
+wanted = ids[-300:]
+t = time.perf_counter(); sum(w in ids for w in wanted); slow = time.perf_counter() - t
+t = time.perf_counter(); sum(w in as_set for w in wanted); fast = time.perf_counter() - t
+print(f"list {slow * 1000:.1f} ms, set {fast * 1000:.3f} ms")
+@end
+
+A list is searched from the start. A set or dictionary works out **where** the item must be, using a **hash**, a number computed from the key, and goes straight there.
+
+@ex q12-01 | medium | From O(n²) to O(n)
+`shared(a, b)` returns the IDs that appear in both lists, in the order of `a`. The code is right but far too slow for 100,000 IDs. Make it fast.
+@code
+def shared(a, b):
+    result = []
+    for x in a:
+        for y in b:
+            if x == y:
+                result.append(x)
+    return result
+@test
+assert shared(["c", "a", "b"], ["a", "c", "z"]) == ["c", "a"]
+assert shared([], ["a"]) == []
+import time as _t
+_a = [f"x{i}" for i in range(60000)]; _b = [f"x{i}" for i in range(30000, 90000)]
+_s = _t.perf_counter(); _n = len(shared(_a[:300], _b[:300])); _small = _t.perf_counter() - _s
+assert "set(" in source or "dict" in source, "A set or dict does the searching"
+assert len(shared(_a, _b)) == 30000 if "set(" in source or "dict" in source else False, "60,000 IDs, quickly"
+@hint
+Turn `b` into a set **once**, before the loop.
+@sol
+def shared(a, b):
+    in_b = set(b)
+    return [x for x in a if x in in_b]
+@why
+The slow version makes 60,000 × 60,000 = 3.6 billion comparisons, the fast one about 120,000 steps. `if x in set(b)` *inside* the comprehension would rebuild the set each time and be slow again.
+@end
+
+## Binary search: halve the problem
+
+Looking for a name in a phone book, you open it in the middle and throw away one half. A **sorted** list of a million positions needs only 20 steps, because $2^{20} \approx 1{,}000{,}000$.
+
+@run
+def binary_search(sorted_list, target):
+    low, high, steps = 0, len(sorted_list) - 1, 0
+    while low <= high:
+        steps += 1
+        middle = (low + high) // 2
+        if sorted_list[middle] == target:
+            return middle, steps
+        if sorted_list[middle] < target:
+            low = middle + 1            # it must be to the right
+        else:
+            high = middle - 1           # it must be to the left
+    return None, steps
+positions = list(range(0, 3_000_000, 3))
+print(binary_search(positions, 299_997))
+print(binary_search(positions, 299_998))
+@end
+
+@ex q12-02 | hard | The nearest SNP
+Given a **sorted** list of SNP positions and a gene position, return the closest SNP position. If two are equally close, return the smaller. Use `bisect`, which does a binary search for you.
+@code
+from bisect import bisect_left
+
+def nearest(positions, gene):
+    i = bisect_left(positions, gene)    # where gene would be inserted
+@test
+assert nearest([100, 500, 900], 520) == 500
+assert nearest([100, 500, 900], 5) == 100
+assert nearest([100, 500, 900], 5000) == 900
+assert nearest([100, 500], 300) == 100
+assert nearest([100, 500], 500) == 500
+@hint
+The closest one is either at index `i` or at `i - 1`. Watch both ends of the list.
+@hint
+`positions[max(0, i - 1):i + 1]` gives one or two candidates. Use `min` with a key.
+@sol
+from bisect import bisect_left
+
+def nearest(positions, gene):
+    i = bisect_left(positions, gene)
+    candidates = positions[max(0, i - 1):i + 1]
+    return min(candidates, key=lambda p: abs(p - gene))
+@why
+`min` returns the first of equals, and the smaller position comes first, so ties are settled. A slice never crashes at the end of a list.
+@end
+
+## Sorting: what happens inside
+
+**Merge sort** splits the list in two, sorts each half in the same way, and merges two sorted halves, which is easy. This is **divide and conquer**.
+
+@run
+def merge_sort(items):
+    if len(items) <= 1:
+        return items
+    middle = len(items) // 2
+    left, right = merge_sort(items[:middle]), merge_sort(items[middle:])
+    merged = []
+    while left and right:
+        merged.append(left.pop(0) if left[0] <= right[0] else right.pop(0))
+    return merged + left + right
+print(merge_sort([38, 27, 43, 3, 9]))
+@end
+
+In real work always use `sorted`. Knowing the inside tells you *why* it costs O(n log n): there are log₂ n levels of halving, and each level touches all n items.
+
+## Stacks and queues
+
+@run
+stack = []                         # last in, first out: a pile of plates
+stack.append("a"); stack.append("b")
+print(stack.pop())
+from collections import deque      # first in, first out: cows at the milking parlour
+queue = deque(["BT001", "BT002"])
+queue.append("BT003")
+print(queue.popleft(), list(queue))
+@end
+
+`list.pop(0)` works as a queue too, but it moves every other item, so it is O(n). `deque` does it in O(1).
+
+@ex q12-03 | medium | Balanced RNA folds
+RNA folds onto itself. A fold is written with brackets and dots: `"((..))"`. Return `True` if every `(` is closed by a later `)`.
+@code
+def balanced(fold):
+    pass
+@test
+assert balanced("((..))") is True
+assert balanced("((..)") is False
+assert balanced("))((") is False
+assert balanced("....") is True
+assert balanced("(.)(.)") is True
+@hint
+For `(`, put its position on a stack. For `)`, take one off, but first check that there is one.
+@hint
+At the end the stack must be empty.
+@sol
+def balanced(fold):
+    stack = []
+    for i, c in enumerate(fold):
+        if c == "(":
+            stack.append(i)
+        elif c == ")":
+            if not stack:
+                return False
+            stack.pop()
+    return not stack
+@why
+Counting brackets is not enough: `"))(("` has equal numbers. With the stack you could also return **which** positions pair up, because the last one opened is the first one closed.
+@end
+
+## Linked lists and trees
+
+In a **linked list** each item knows only the next one, like cows walking in a line. Inserting in the middle is cheap; finding number 500 is slow.
+
+@run
+class Node:
+    def __init__(self, value, next=None):
+        self.value, self.next = value, next
+chain = Node("exon1", Node("intron", Node("exon2")))
+chain.next = chain.next.next            # splice out the intron
+node = chain
+while node:
+    print(node.value, end=" -> ")
+    node = node.next
+print("end")
+@end
+
+A **tree** is a linked structure where each node can have several children. Pedigrees, phylogenies (family trees of species) and folders are all trees.
+
+### Binary search trees
+
+In a **binary search tree** every node has at most two children. Everything on the left is smaller and everything on the right is larger, so each step of a search throws away one side.
+
+@run
+class TreeNode:
+    def __init__(self, value):
+        self.value, self.left, self.right = value, None, None
+    def add(self, value):
+        if value < self.value:
+            if self.left: self.left.add(value)
+            else: self.left = TreeNode(value)
+        elif value > self.value:            # equal values are ignored
+            if self.right: self.right.add(value)
+            else: self.right = TreeNode(value)
+    def in_order(self):                      # left, then me, then right
+        if self.left: yield from self.left.in_order()
+        yield self.value
+        if self.right: yield from self.right.in_order()
+
+root = TreeNode(500)
+for position in [200, 900, 100, 300, 700]:
+    root.add(position)
+print(list(root.in_order()))
+@end
+
+Visiting the nodes "left, me, right" gives them **in sorted order**, for free. But the order of adding matters: if you add 1, 2, 3, 4 … the tree becomes one long line, and a search is as slow as in a list. Such a tree is **unbalanced**.
+
+@ex q12-08 | hard | Height and balance
+A tree is written as nested tuples `(value, left, right)`, with `None` for "no child". `height(tree)` is the number of nodes on the longest way down (`None` → 0). `is_balanced(tree)` is `True` when, at **every** node, the heights of the two sides differ by at most 1.
+@code
+def height(tree):
+    pass
+
+def is_balanced(tree):
+    pass
+@test
+_line = (1, None, (2, None, (3, None, None)))
+_good = (2, (1, None, None), (3, None, None))
+assert height(None) == 0
+assert height(_line) == 3
+assert height(_good) == 2
+assert is_balanced(_good) is True
+assert is_balanced(_line) is False
+assert is_balanced(None) is True
+assert is_balanced((5, (3, (2, (1, None, None), None), None), (8, None, (9, None, (10, None, None))))) is False, "Both sides are equally high, but not balanced inside"
+@hint
+Height: 1 + the larger height of the two children.
+@hint
+Balanced means three things: the two heights are close, the left side is balanced, **and** the right side is balanced.
+@sol
+def height(tree):
+    if tree is None:
+        return 0
+    return 1 + max(height(tree[1]), height(tree[2]))
+
+def is_balanced(tree):
+    if tree is None:
+        return True
+    _, left, right = tree
+    return abs(height(left) - height(right)) <= 1 and is_balanced(left) and is_balanced(right)
+@why
+You wrote the same recursion for the depth of a pedigree in module 6. The last test looks fine from the top, because both sides have height 3, yet each side is a line. "At every node" is the important part of the rule.
+@end
+
+## Graphs: anything with connections
+
+A **graph** is a set of **nodes** joined by **edges**. Farms that trade animals, proteins that bind and genes that switch each other on are all graphs.
+
+A disease starts on farm A. Which farms can it reach, and in how many steps? **Breadth-first search** visits the direct neighbours first, then their neighbours.
+
+@run
+trade = {"A": ["B", "C"], "B": ["D"], "C": ["D"], "D": ["E"], "E": [], "F": ["A"]}
+def spread(start):
+    distance, queue = {start: 0}, deque([start])
+    while queue:
+        farm = queue.popleft()
+        for neighbour in trade[farm]:
+            if neighbour not in distance:          # not visited yet
+                distance[neighbour] = distance[farm] + 1
+                queue.append(neighbour)
+    return distance
+print(spread("A"))
+@end
+
+@ex q12-04 | hard | Who is connected?
+Animals are linked when they are related. Return the groups of connected animals as a list of sorted lists, with the groups in order of their first name. `links` is a list of pairs, and a link works both ways.
+@code
+def groups(animals, links):
+    pass
+@test
+assert groups(["a", "b", "c", "d", "e"], [("a", "c"), ("d", "e")]) == [["a", "c"], ["b"], ["d", "e"]]
+assert groups(["a", "b", "c"], [("a", "b"), ("b", "c")]) == [["a", "b", "c"]]
+assert groups([], []) == []
+@hint
+First build a dictionary of neighbours, and add each link in both directions.
+@hint
+For each animal not visited yet, run a breadth-first search. Everything it finds is one group.
+@sol
+from collections import deque
+
+def groups(animals, links):
+    near = {a: [] for a in animals}
+    for a, b in links:
+        near[a].append(b)
+        near[b].append(a)
+    seen, result = set(), []
+    for start in sorted(animals):
+        if start in seen:
+            continue
+        seen.add(start)
+        group, queue = [], deque([start])
+        while queue:
+            x = queue.popleft()
+            group.append(x)
+            for y in near[x]:
+                if y not in seen:
+                    seen.add(y)
+                    queue.append(y)
+        result.append(sorted(group))
+    return result
+@why
+These are called **connected components**. In a genetic evaluation, herds that share no relatives cannot be compared fairly, so this check comes before any ranking of bulls.
+@end
+
+## Measure before you optimise
+
+People guess badly which part of a program is slow. A **profiler** counts the calls and the time of each function.
+
+@run
+import cProfile, io, pstats
+def gc_count(s): return s.count("G") + s.count("C")
+def slow_windows(dna, size): return [gc_count(dna[i:i + size]) for i in range(len(dna) - size + 1)]
+def fast_windows(dna, size):                       # update the count instead of counting again
+    now = gc_count(dna[:size]); out = [now]
+    for i in range(size, len(dna)):
+        now += (dna[i] in "GC") - (dna[i - size] in "GC")
+        out.append(now)
+    return out
+dna = "ATGCGT" * 3000
+print(slow_windows(dna, 500) == fast_windows(dna, 500))
+prof = cProfile.Profile(); prof.runcall(slow_windows, dna, 500)
+text = io.StringIO(); pstats.Stats(prof, stream=text).sort_stats("cumulative").print_stats(4)
+print("\n".join(text.getvalue().splitlines()[-8:]))
+@end
+
+Work in this order: first make it **right**, then **measure**, then improve the slowest part only. The usual cures, from best to last: a better algorithm; a set or dict in place of a list; NumPy in place of a loop; several processes.
+
+**Memory counts too.** A Python float is a full object of 24 bytes plus 8 bytes for its place in the list. In a NumPy array it takes 8 bytes.
+
+**Several cores.** Python threads take turns, so they do not speed up calculations in the standard version of Python. Separate **processes** do. This works on your computer, not on this page:
+
+```python
+from multiprocessing import Pool
+def analyse(chromosome):
+    ...                                       # one independent job
+if __name__ == "__main__":
+    with Pool(4) as pool:                     # four workers
+        results = pool.map(analyse, range(1, 30))
+```
+
+Give each worker a large piece, such as a whole chromosome. With tiny pieces the workers spend their time on messages and not on work.
+
+## Dynamic programming: remember the small answers
+
+How similar are `GATTACA` and `GACTATA`? We may add gaps. There are too many possible alignments to try, but the best one for long sequences is built from the best ones for shorter pieces.
+
+Fill a table. Cell (i, j) is the best score for the first i letters of one and the first j letters of the other. The last column of an alignment has only three options: letter against letter, or a gap in one of the two.
+
+$$S_{i,j} = \max\begin{cases} S_{i-1,j-1} + \text{match or mismatch} \\ S_{i-1,j} + \text{gap} \\ S_{i,j-1} + \text{gap} \end{cases}$$
+
+@run
+def score_table(a, b, match=1, mismatch=-1, gap=-2):
+    S = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+    for i in range(1, len(a) + 1): S[i][0] = i * gap       # only gaps
+    for j in range(1, len(b) + 1): S[0][j] = j * gap
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            same = match if a[i - 1] == b[j - 1] else mismatch
+            S[i][j] = max(S[i-1][j-1] + same, S[i-1][j] + gap, S[i][j-1] + gap)
+    return S
+for row in score_table("GATT", "GCT"):
+    print(row)
+@end
+
+The bottom right cell is the answer. This is the **Needleman-Wunsch** algorithm from 1970, still the basis of sequence comparison.
+
+@ex q12-05 | hard | Longest common subsequence
+Return the **length** of the longest series of letters that appears in both texts in the same order, not necessarily side by side. `"AACCTTGG"` and `"ACACTGTGA"` share `"AACTGG"`, so the answer is 6.
+@code
+def lcs_length(a, b):
+    pass
+@test
+assert lcs_length("AACCTTGG", "ACACTGTGA") == 6
+assert lcs_length("ATG", "ATG") == 3
+assert lcs_length("AAA", "TTT") == 0
+assert lcs_length("", "ATG") == 0
+assert lcs_length("ACGT" * 60, "TGCA" * 60) > 100, "Long sequences work too"
+@hint
+The table starts with zeros in the first row and column.
+@hint
+If the letters are equal: diagonal + 1. If not: the larger of the cell above and the cell to the left.
+@sol
+def lcs_length(a, b):
+    L = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            if a[i - 1] == b[j - 1]:
+                L[i][j] = L[i - 1][j - 1] + 1
+            else:
+                L[i][j] = max(L[i - 1][j], L[i][j - 1])
+    return L[-1][-1]
+@why
+This is an alignment that scores 1 for a match and 0 for everything else. Trying all subsequences would be O(2ⁿ); the table needs only len(a) × len(b) cells.
+@end
+
+## Field study in sensor calibration
+
+For a sorted list, each comparison with the middle can rule out half the remaining values. That makes a threshold lookup cheap even on a long trace.
+
+@ex field12 | medium | First acceptable reading
+Return the first index at or above x in a sorted list. Return its length if none qualifies. Use binary search.
+@code
+def first_at(values, x):
+    # Think of inserting x just before its equals.
+    pass
+@test
+assert first_at([1,4,4,8],4) == 1
+assert first_at([],2) == 0
+assert first_at([2,4],5) == 2
+assert first_at([2,4],1) == 0
+@hint
+Think of inserting x just before its equals.
+@sol
+def first_at(values, x):
+    from bisect import bisect_left
+    return bisect_left(values, x)
+@why
+bisect_left gives the number of entries strictly below x. Sorting the trace first would destroy time order, so only use this on sorted measurements.
+@end
+
+## The maths behind it: logarithms and halving
+
+$\log_2(n)$ answers "how often can I halve n until 1 is left?"
+
+@run
+import math
+for n in (8, 1000, 1_000_000, 2_700_000_000):
+    print(f"{n:>13,}  {math.log2(n):5.1f} halvings")
+@end
+
+A search through the whole cattle genome needs about 32 halvings. That is why software first builds a sorted **index** of the genome and then finds millions of reads quickly.
+
+## Practice
+
+@ex q12-06 | medium | Greedy crossing plan
+You have a list of bulls as `(name, cost, value)` and a budget. A **greedy** rule: go through the bulls by value per euro, highest first (ties by name), and take each one that still fits. Return the chosen names in that order.
+@code
+def greedy(bulls, budget):
+    pass
+@test
+assert greedy([("A", 10, 50), ("B", 5, 30), ("C", 8, 16)], 15) == ["B", "A"]
+assert greedy([("A", 10, 50)], 5) == []
+assert greedy([("Z", 1, 2), ("Y", 2, 4), ("X", 9, 9)], 3) == ["Y", "Z"]
+@hint
+Sort with `key=lambda b: (-b[2] / b[1], b[0])`.
+@sol
+def greedy(bulls, budget):
+    chosen = []
+    for name, cost, value in sorted(bulls, key=lambda b: (-b[2] / b[1], b[0])):
+        if cost <= budget:
+            chosen.append(name)
+            budget -= cost
+    return chosen
+@why
+Greedy algorithms are fast and simple, but not always the best. Bulls costing 6, 5, 5 with values 7, 5, 5 and a budget of 10: greedy takes only the first (7), the best choice is the other two (10). The advanced project finds the true best.
+@end
+
+@ex q12-07 | medium | Order the work
+Some analysis steps need others first. `needs` maps each step to the steps it depends on. Return an order in which everything can be done; among the steps that are ready, always take the alphabetically first. Raise `ValueError` if the steps wait for each other in a circle.
+@code
+def work_order(needs):
+    pass
+@test
+assert work_order({"gwas": ["qc", "pheno"], "qc": ["raw"], "raw": [], "pheno": []}) == ["pheno", "raw", "qc", "gwas"]
+assert work_order({}) == []
+assert raises(ValueError, work_order, {"a": ["b"], "b": ["a"]})
+@hint
+Repeat: list the steps whose needs are all done, take the smallest, mark it as done.
+@hint
+If no step is ready but some are left, there is a circle.
+@sol
+def work_order(needs):
+    done = []
+    left = dict(needs)
+    while left:
+        ready = sorted(s for s, n in left.items() if all(x in done for x in n))
+        if not ready:
+            raise ValueError("the steps wait for each other")
+        done.append(ready[0])
+        del left[ready[0]]
+    return done
+@why
+This is a **topological sort**. Workflow tools such as Snakemake do the same, and so does sorting a pedigree so that parents come before their offspring.
+@end
+
+## Projects
+
+@ex j12-1 | project | Beginner project: sort a pedigree
+Many programs demand that parents appear **before** their offspring. `sort_pedigree(records)` gets tuples `(animal, sire, dam)` in any order, with `None` for unknown parents, and returns them in a correct order. Among animals that are ready, keep the input order. A parent who has no record of its own counts as known. Raise `ValueError` if an animal is its own ancestor.
+@code
+def sort_pedigree(records):
+    pass
+@test
+_p = [("G", "C", "D"), ("C", "A", "B"), ("A", None, None), ("B", None, None)]
+assert [r[0] for r in sort_pedigree(_p)] == ["A", "B", "C", "G"]
+assert sort_pedigree([]) == []
+assert raises(ValueError, sort_pedigree, [("X", "Y", None), ("Y", "X", None)])
+@hint
+Keep the set of animals that still wait. An animal is ready when neither parent is in that set.
+@hint
+Go round after round: place all ready animals and keep the others for the next round. If a round places nobody, there is a circle.
+@sol
+def sort_pedigree(records):
+    waiting, ordered = list(records), []
+    while waiting:
+        names = {r[0] for r in waiting}
+        ready = [r for r in waiting if r[1] not in names and r[2] not in names]
+        if not ready:
+            raise ValueError("an animal is its own ancestor")
+        ordered += ready
+        waiting = [r for r in waiting if r not in ready]
+    return ordered
+@why
+Each round peels off one generation. Circles do occur in real pedigrees, usually after a typing error, and they would trap a naive program in an endless loop.
+@end
+
+@ex j12-2 | project | Intermediate project: full alignment with traceback
+Return the two aligned sequences **and** the score: `align("GATT", "GCT")` → `("GATT", "GC-T", -1)` for match 1, mismatch −1, gap −2. When several paths are equally good, prefer the diagonal, then a gap in `b` (coming from above).
+@code
+def align(a, b, match=1, mismatch=-1, gap=-2):
+    pass
+@test
+assert align("ATG", "ATG") == ("ATG", "ATG", 3)
+assert align("ATGC", "AGC") == ("ATGC", "A-GC", 1)
+assert align("", "AT") == ("--", "AT", -4)
+_x, _y, _s = align("GATTACA", "GACTATA")
+assert len(_x) == len(_y)
+assert _x.replace("-", "") == "GATTACA" and _y.replace("-", "") == "GACTATA"
+assert _s == 3
+@hint
+First fill the score table as in the lesson. Then start at the bottom right and walk back to the top left.
+@hint
+At (i, j): if both are above 0 and the cell equals diagonal + match or mismatch, take both letters. Otherwise, if i > 0 and the cell equals the one above + gap, take a letter of `a` and `-`. Otherwise take `-` and a letter of `b`.
+@hint
+You collect the letters backwards, so reverse them at the end.
+@sol
+def align(a, b, match=1, mismatch=-1, gap=-2):
+    n, m = len(a), len(b)
+    S = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        S[i][0] = i * gap
+    for j in range(1, m + 1):
+        S[0][j] = j * gap
+
+    def pair(i, j):
+        return match if a[i - 1] == b[j - 1] else mismatch
+
+    for i in range(1, n + 1):
+        for j in range(1, m + 1):
+            S[i][j] = max(S[i-1][j-1] + pair(i, j), S[i-1][j] + gap, S[i][j-1] + gap)
+
+    top, bottom, i, j = [], [], n, m
+    while i > 0 or j > 0:
+        if i > 0 and j > 0 and S[i][j] == S[i-1][j-1] + pair(i, j):
+            top.append(a[i-1]); bottom.append(b[j-1]); i -= 1; j -= 1
+        elif i > 0 and S[i][j] == S[i-1][j] + gap:
+            top.append(a[i-1]); bottom.append("-"); i -= 1
+        else:
+            top.append("-"); bottom.append(b[j-1]); j -= 1
+    return "".join(reversed(top)), "".join(reversed(bottom)), S[n][m]
+@why
+The table holds only scores, but the path is hidden in it: at each cell, ask which neighbour could have produced this number. Notice the tests that remove the gaps and expect the original sequence back; they catch almost every traceback bug.
+@end
+
+@ex j12-3 | project | Advanced project: the best team of bulls
+Bulls are `(name, cost, value)` with whole-number costs. Return `(best total value, sorted list of names)` for the choice of bulls with the **highest total value** within the budget. Each bull can be bought once. Greedy is not good enough. (This is the **knapsack problem**.) The tests have a single best answer.
+@code
+def best_team(bulls, budget):
+    pass
+@test
+assert best_team([("A", 6, 7), ("B", 5, 5), ("C", 5, 5)], 10) == (10, ["B", "C"])
+assert best_team([("A", 6, 7)], 5) == (0, [])
+_b = [(f"B{i:02}", 3 + i * 7 % 11, 5 + i * i % 17) for i in range(30)]
+_v, _n = best_team(_b, 60)
+assert _v == sum(v for n, c, v in _b if n in _n)
+assert sum(c for n, c, v in _b if n in _n) <= 60
+assert _v == 187
+@hint
+Keep a table: for each budget from 0 to the full budget, the best value so far and the bulls that give it.
+@hint
+For each bull, go through the budgets **from high to low**. Compare "without this bull" with "value of (budget − cost) plus this bull". Why from high to low? So that the same bull is not used twice.
+@sol
+def best_team(bulls, budget):
+    best = [(0, ())] * (budget + 1)            # best[b] = (value, names) with b euros
+    for name, cost, value in bulls:
+        for b in range(budget, cost - 1, -1):  # downwards: each bull at most once
+            old_value, old_names = best[b - cost]
+            if old_value + value > best[b][0]:
+                best[b] = (old_value + value, old_names + (name,))
+    value, names = best[budget]
+    return value, sorted(names)
+@why
+Thirty bulls form 2³⁰ ≈ a billion teams. The table needs only 30 × 61 steps. The key question of dynamic programming was the same as in alignment: *what does the best answer look like if I remove the last decision?*
+@end
+
+**Read more:** [Time complexity of Python operations](https://wiki.python.org/moin/TimeComplexity), [bisect](https://docs.python.org/3/library/bisect.html), [collections.deque](https://docs.python.org/3/library/collections.html#collections.deque).

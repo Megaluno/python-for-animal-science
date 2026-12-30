@@ -1,0 +1,341 @@
+# When can learning generalise? {#sec-theory}
+
+::: {.lead}
+A student tries 200 rules for identifying active lambs and reports only the best. How much could that score reflect luck? Learning theory studies what a sample can tell us about future errors.
+:::
+
+## One rule or many
+
+Risk is average loss under the population distribution. Empirical risk averages a sample. For a fixed rule with independent identically distributed losses between zero and one, Hoeffding’s inequality bounds the chance of a deviation at least ε by 2 exp(−2nε²). A union bound adds the failure probabilities for H candidate rules fixed in advance. The rules need not be independent of each other.
+
+
+```{.python .run}
+from math import log,sqrt
+for H in [1,200]:
+    print(round(sqrt(log(2*H/.05)/(2*500)),3))
+```
+
+
+These simultaneous error allowances, about 0.061 and 0.097, illustrate **uniform convergence**. If every estimate is within ε, the empirical winner is within 2ε of the best population rule. One ε pays for comparing the winner to its estimate, the other for comparing the best rule to its estimate.
+
+
+:::: {#q37-1 .exercise level="easy" title="Choose a sample size"}
+
+Return the smallest integer n satisfying 2H exp(−2nε²) ≤ delta.
+
+```{.python .starter}
+def needed(H,eps,delta):
+    # Choose a sample size
+    pass
+```
+
+```{.python .tests}
+assert needed(1,.1,.05)==185
+assert needed(2,.5,.5)==5
+```
+
+::: {.hint}
+Take logarithms and round up.
+:::
+
+::: {.solution}
+```python
+def needed(H,eps,delta):
+    from math import log,ceil
+    return ceil(log(2*H/delta)/(2*eps**2))
+```
+
+Halving the target deviation quadruples the unrounded requirement.
+:::
+
+::::
+
+
+## Complexity is a choice
+
+PAC means probably approximately correct. Specify a tolerable excess error and failure probability before collecting data. A small class can miss the signal (bias). A rich class may follow noise. VC dimension counts the largest number of points for which every binary labelling is possible. A one-way threshold on a line can label a single point either way but cannot mark a smaller point positive and a larger one negative.
+
+Rademacher complexity measures how well a class fits random signs on the observed inputs. A covering number counts representatives needed to approximate all rules to a chosen tolerance. Both can help when simply counting models is impossible. A sample bound alone says nothing about whether finding a good rule is computationally affordable.
+
+
+:::: {#q37-2 .exercise level="medium" title="Count possible targets"}
+
+Return the number of binary labellings of n distinct points, including n=0.
+
+```{.python .starter}
+def patterns(n):
+    # Count possible targets
+    pass
+```
+
+```{.python .tests}
+assert patterns(0)==1
+assert patterns(4)==16
+```
+
+::: {.hint}
+Each additional point doubles the options.
+:::
+
+::: {.solution}
+```python
+def patterns(n):
+    return 2**n
+```
+
+Shattering requires realising every pattern.
+:::
+
+::::
+
+
+## Alternatives to counting
+
+Non-uniform bounds give rule h a failure budget δ times a preassigned weight π(h). The weights must sum to at most one. Compression arguments charge for how many observations and extra bits reconstruct a rule. Stability asks how much a prediction loss changes after replacing one training case. Strong convexity from an L2 penalty can support stability under bounded gradients.
+
+PAC-Bayes bounds compare a data-dependent distribution Q over rules with a data-independent prior P. A common cost is KL(Q‖P), the average log ratio under Q. This is different from the entropy of class predictions. For multiclass models, maximising entropy subject to expected feature constraints leads to exponential-family probabilities. Conditional maximum entropy normalises these scores separately for each input.
+
+
+:::: {#q37-3 .exercise level="hard" title="An information cost"}
+
+Return KL(Q‖P) in natural units for aligned probability lists and positive P. Skip zero terms of Q.
+
+```{.python .starter}
+def kl(q,p):
+    # An information cost
+    pass
+```
+
+```{.python .tests}
+assert kl([.5,.5],[.5,.5])==0
+assert abs(kl([1,0],[.5,.5])-.69314718)<1e-7
+```
+
+::: {.hint}
+Weight the log ratios by Q.
+:::
+
+::: {.solution}
+```python
+def kl(q,p):
+    from math import log
+    return sum(a*log(a/b) for a,b in zip(q,p) if a)
+```
+
+Concentrating on a rule with low prior mass costs more.
+:::
+
+::::
+
+
+## Independent practice
+
+
+:::: {#q37-4 .exercise level="medium" title="Trace · Choose a sample size"}
+
+What happens if required error is halved? Set `choice` to the number of the best answer.
+
+1. Half the sample
+2. About four times the sample
+3. Twice the sample
+
+```{.python .starter}
+# Trace · Choose a sample size
+```
+
+```{.python .tests}
+assert choice == 2
+```
+
+::: {.hint}
+Take logarithms and round up.
+:::
+
+::: {.solution}
+```python
+choice = 2
+```
+
+About four times the sample Halving the target deviation quadruples the unrounded requirement.
+:::
+
+::::
+
+
+
+:::: {#q37-5 .exercise level="hard" title="Diagnose · Count possible targets"}
+
+How many labellings must a class realise to shatter three points? Set `choice` to the number of the best answer.
+
+1. 3
+2. 6
+3. 8
+
+```{.python .starter}
+# Diagnose · Count possible targets
+```
+
+```{.python .tests}
+assert choice == 3
+```
+
+::: {.hint}
+Each additional point doubles the options.
+:::
+
+::: {.solution}
+```python
+choice = 3
+```
+
+8 Shattering requires realising every pattern.
+:::
+
+::::
+
+
+
+:::: {#q37-6 .exercise level="extreme" title="Challenge · An information cost"}
+
+For which choice is KL zero? Set `choice` to the number of the best answer.
+
+1. Q equals P
+2. Q concentrated on a rare rule
+3. Any uniform P
+
+```{.python .starter}
+# Challenge · An information cost
+```
+
+```{.python .tests}
+assert choice == 1
+```
+
+::: {.hint}
+Weight the log ratios by Q.
+:::
+
+::: {.solution}
+```python
+choice = 1
+```
+
+Q equals P Concentrating on a rule with low prior mass costs more.
+:::
+
+::::
+
+
+## Projects
+
+
+:::: {#j37-1 .exercise level="project" title="Beginner project · Compare survey designs"}
+
+Return a simultaneous radius capped at 1 for H fixed rules and n independent observations at failure delta. Compare counting lambs with counting independent pens. Reject n≤0.
+
+```{.python .starter}
+def radius(H,n,delta):
+    # Compare survey designs
+    pass
+```
+
+```{.python .tests}
+assert radius(100,1,.05)==1
+assert abs(radius(1,500,.05)-.060736)<.00001
+assert raises(ValueError,radius,2,0,.1)
+```
+
+::: {.hint}
+Solve the inequality for epsilon.
+:::
+
+::: {.solution}
+```python
+def radius(H,n,delta):
+    from math import log,sqrt
+    if n<=0:
+        raise ValueError()
+    return min(1,sqrt(log(2*H/delta)/(2*n)))
+```
+
+The pen-level calculation requires independent bounded pen losses. A cap of one is uninformative.
+:::
+
+::::
+
+
+
+:::: {#j37-2 .exercise level="project" title="Intermediate project · Test a hypothesis class"}
+
+Given a nonempty binary matrix of candidate predictions by animal, decide whether its columns collectively form a shattered sample. Rows are rules. Reject ragged rows.
+
+```{.python .starter}
+def shattered(rows):
+    # Test a hypothesis class
+    pass
+```
+
+```{.python .tests}
+assert shattered([[0],[1],[1]]) is True
+assert shattered([[0,0],[0,1],[1,1]]) is False
+assert raises(ValueError,shattered,[[1],[1,0]])
+```
+
+::: {.hint}
+Count unique label vectors.
+:::
+
+::: {.solution}
+```python
+def shattered(rows):
+    n=len(rows[0])
+    if any(len(r)!=n for r in rows):
+        raise ValueError()
+    return len(set(map(tuple,rows)))==2**n
+```
+
+Duplicating rules cannot supply a missing labelling. Failure here does not preclude shattering some other sample.
+:::
+
+::::
+
+
+
+:::: {#j37-3 .exercise level="project" title="Advanced project · Measure random-sign fit"}
+
+For small samples enumerate all ±1 sign vectors. Return the average over signs of the largest signed dot product with any rule row, divided by sample size. Compare a fixed rule with all four ±1 rules on two animals. Analyse runtime.
+
+```{.python .starter}
+def complexity(rows):
+    # Measure random-sign fit
+    pass
+```
+
+```{.python .tests}
+assert complexity([[1,-1]])==0
+assert complexity([[1,1],[-1,-1]])==.5
+assert complexity([[1,1],[1,-1],[-1,1],[-1,-1]])==1
+```
+
+::: {.hint}
+Maximise separately for each sign pattern, then average.
+:::
+
+::: {.solution}
+```python
+def complexity(rows):
+    from itertools import product
+    from statistics import mean
+    n=len(rows[0])
+    def best(s):
+        return max(sum(a*b for a,b in zip(s,r)) for r in rows)
+    return mean(best(s) for s in product([-1,1],repeat=n))/n
+```
+
+The full class always matches the signs. Exact work grows as 2ⁿ times rules times n. Monte Carlo signs make a larger audit feasible.
+:::
+
+::::
+
+
+**Further reading** · [Understanding Machine Learning](https://www.cs.huji.ac.il/~shais/UnderstandingMachineLearning/) · [Model evaluation](https://scikit-learn.org/stable/modules/model_evaluation.html)

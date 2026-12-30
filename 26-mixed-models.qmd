@@ -1,0 +1,780 @@
+# Mixed models, BLUP and heritability {#sec-mixed}
+
+::: {.lead}
+Relatives resemble each other. Ordinary statistics calls that a problem, because the observations are not independent. Animal breeding turned it into its greatest tool: every relative is information.
+:::
+
+**In this module you will** tell fixed from random effects, build and solve Henderson's mixed model equations, estimate breeding values from pedigree and SNPs, estimate heritability with REML, and run a GWAS that copes with families.
+
+## Fixed or random?
+
+$$\mathbf y = \mathbf X\mathbf b + \mathbf Z\mathbf u + \mathbf e$$
+
+- **Fixed effects b**: a few levels you want to correct for or compare: sex, year, feed. They are plain unknown numbers.
+- **Random effects u**: many levels that are a *sample* from a population: animals, sires, pens. They have a distribution: $\mathbf u \sim N(0, \mathbf G)$.
+- **Errors e**: $N(0, \mathbf I\sigma^2_e)$.
+
+**X** and **Z** connect each record with its effects. The key question: would I be happy to say "this one is a draw from a bell curve"? If yes, treat it as random, and it will be shrunk according to how much information it has.
+
+
+```{.python .run}
+import numpy as np, pandas as pd
+import statsmodels.formula.api as smf
+rng = np.random.default_rng(8)
+sires = rng.normal(0, 7, 50)                              # true sire effects, variance 49
+n_calves = rng.integers(2, 40, 50)
+data = pd.DataFrame([(s, sex, 230 + sires[s] + 12 * (sex == "M") + rng.normal(0, 15))
+                     for s in range(50) for sex in rng.choice(["F", "M"], n_calves[s])], columns=["sire", "sex", "kg"])
+model = smf.mixedlm("kg ~ sex", data, groups="sire").fit()
+print("sex difference   ", model.params["sex[T.M]"].round(1), " (true 12)")
+print("sire variance    ", model.cov_re.iloc[0, 0].round(1), " (true 49)")
+print("residual variance", round(model.scale, 1), " (true 225)")
+```
+
+
+Even 50 sires with about 1000 calves give only a rough sire variance. Variances are much harder to estimate than means, which is why heritability studies need thousands of animals.
+
+### From sire variance to heritability
+
+Half sibs share a quarter of the additive variance, so $\sigma^2_{\text{sire}} = \frac14\sigma^2_A$, and
+
+$$h^2 = \frac{4\,\sigma^2_{\text{sire}}}{\sigma^2_{\text{sire}} + \sigma^2_e}$$
+
+
+:::: {#q26-01 .exercise level="medium" title="Heritability from half sibs"}
+
+With **equal** family sizes (rows = sires, columns = calves) the classic ANOVA gives: MSB (between sires) estimates $\sigma^2_e + n\sigma^2_s$ and MSW estimates $\sigma^2_e$. Return `(var_sire, var_error, h2)`.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Heritability from half sibs
+def half_sib(Y):
+    pass
+```
+
+```{.python .tests}
+_r = np.random.default_rng(3); _Y = _r.normal(0, 5, (3000, 1)) + _r.normal(0, 15, (3000, 20))
+_s, _e, _h = half_sib(_Y)
+assert abs(_s - 25) < 2.5 and abs(_e - 225) < 5 and abs(_h - .4) < .04
+_a = np.array([[1.0, 3], [5, 7]])
+assert np.allclose(half_sib(_a), [7, 2, 28 / 9])
+```
+
+::: {.hint}
+MSB = n · Σ(sire mean − grand mean)² ÷ (s − 1); MSW = the mean of the variances inside the rows (ddof=1).
+:::
+
+::: {.solution}
+```python
+def half_sib(Y):
+    s, n = Y.shape
+    msb = n * Y.mean(axis=1).var(ddof=1)
+    msw = Y.var(axis=1, ddof=1).mean()
+    var_sire = (msb - msw) / n
+    return var_sire, msw, 4 * var_sire / (var_sire + msw)
+```
+
+The tiny second example gives h² above 3, which is impossible. With few animals such estimates are wild, and can also be negative. Always report a standard error, and distrust heritabilities from small data.
+:::
+
+::::
+
+
+## BLUP: Henderson's equations
+
+C. R. Henderson showed that all estimates come from one system of equations. For the **animal model**, where every animal has its own breeding value and $\mathrm{Var}(\mathbf u) = \mathbf A\sigma^2_A$ with the relationship matrix **A** from module 6:
+
+$$\begin{bmatrix} \mathbf X^\top\mathbf X & \mathbf X^\top\mathbf Z \\ \mathbf Z^\top\mathbf X & \mathbf Z^\top\mathbf Z + \mathbf A^{-1}\alpha \end{bmatrix} \begin{bmatrix} \hat{\mathbf b} \\ \hat{\mathbf u} \end{bmatrix} = \begin{bmatrix} \mathbf X^\top\mathbf y \\ \mathbf Z^\top\mathbf y \end{bmatrix} \qquad \alpha = \frac{\sigma^2_e}{\sigma^2_A} = \frac{1-h^2}{h^2}$$
+
+Look closely: without $\mathbf A^{-1}\alpha$ it would be ordinary regression. That one term does the shrinking, and it lets information flow between relatives. The solution $\hat{\mathbf b}$ is called **BLUE** (best linear unbiased *estimator*), $\hat{\mathbf u}$ is **BLUP** (best linear unbiased *predictor*).
+
+
+```{.python .run}
+def relationship(ped):
+    """ped: list of (sire, dam) as row numbers, None = unknown; parents come first."""
+    n = len(ped); A = np.zeros((n, n))
+    for j, (s, d) in enumerate(ped):
+        for p in (s, d):
+            if p is not None: A[j, :j] += 0.5 * A[p, :j]
+        A[:j, j] = A[j, :j]
+        A[j, j] = 1 + (0.5 * A[s, d] if None not in (s, d) else 0)
+    return A
+
+# animals 0-7; only animals 3 to 7 have a record: gain before weaning, in kg
+ped = [(None, None), (None, None), (None, None), (0, None), (2, 1), (0, 1), (3, 4), (2, 5)]
+y = np.array([4.5, 2.9, 3.9, 3.5, 5.0]); sex = np.array([0, 1, 1, 0, 0]); recorded = [3, 4, 5, 6, 7]
+X = np.column_stack([sex == 0, sex == 1]).astype(float)
+Z = np.eye(8)[recorded]
+alpha = 40 / 20
+A = relationship(ped)
+left = np.block([[X.T @ X, X.T @ Z], [Z.T @ X, Z.T @ Z + np.linalg.inv(A) * alpha]])
+right = np.concatenate([X.T @ y, Z.T @ y])
+solution = np.linalg.solve(left, right)
+print("sexes  ", solution[:2].round(3))
+print("animals", solution[2:].round(3))
+```
+
+
+These are the numbers of the classic example in R. A. Mrode's textbook, so you can compare your solution with the book. Animals 0, 1 and 2 have **no record**, yet they get a breeding value, from their descendants. That is the magic of **A**.
+
+
+:::: {#q26-02 .exercise level="hard" title="Your own BLUP program"}
+
+`blup(y, X, Z, K, h2)` solves the mixed model equations for any relationship matrix K (pedigree or genomic) and returns `(b, u, reliability)`. Reliability: $r^2_i = 1 - \frac{C^{ii}\,\alpha}{K_{ii}}$, where $C^{ii}$ is the diagonal of the **inverse of the left side** that belongs to animal i, and α = (1 − h²)/h².
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Your own BLUP program
+def blup(y, X, Z, K, h2):
+    pass
+```
+
+```{.python .tests}
+_y = np.array([20.0, -4, 6]); _b, _u, _r = blup(_y, np.zeros((3, 0)), np.eye(3), np.eye(3), .25)
+assert np.allclose(_u, _y * .25) and np.allclose(_r, .25), "Unrelated animals: h² × record, reliability h²"
+_K = np.array([[1, .5, .5], [.5, 1, .25], [.5, .25, 1.0]])
+_b, _u, _r = blup(np.array([10.0, 0]), np.ones((2, 1)), np.eye(3)[1:], _K, .4)
+assert np.isclose(_b[0], 5)
+assert _u[1] > _u[0] > _u[2] or np.isclose(_u[0], 0)
+_g = np.random.default_rng(1); _W = _g.normal(size=(40, 90)); _K = _W @ _W.T / 90; _v = _g.normal(size=40); _X = np.ones((40, 1))
+_V = .3 * _K + .7 * np.eye(40); _Vi = np.linalg.inv(_V); _bb = np.linalg.solve(_X.T @ _Vi @ _X, _X.T @ _Vi @ _v)
+_b, _u, _r = blup(_v, _X, np.eye(40), _K, .3)
+assert np.allclose(_b, _bb) and np.allclose(_u, .3 * _K @ _Vi @ (_v - _X @ _bb)), "Two roads to the same answer"
+assert (_r > 0).all() and (_r < 1).all()
+```
+
+::: {.hint}
+`np.block([[...], [...]])` builds the left side. X may have zero columns; `np.block` can handle that.
+:::
+
+::: {.hint}
+The inverse gives both: solution = C @ right side, and its diagonal gives the reliability.
+:::
+
+::: {.solution}
+```python
+def blup(y, X, Z, K, h2):
+    alpha = (1 - h2) / h2
+    k = X.shape[1]
+    left = np.block([[X.T @ X, X.T @ Z], [Z.T @ X, Z.T @ Z + np.linalg.inv(K) * alpha]])
+    C = np.linalg.inv(left)
+    solution = C @ np.concatenate([X.T @ y, Z.T @ y])
+    reliability = 1 - np.diag(C)[k:] * alpha / np.diag(K)
+    return solution[:k], solution[k:], reliability
+```
+
+The first test shows the simplest breeding value: h² × own deviation. The last one shows the equivalent form $\hat{\mathbf u} = \sigma^2_A\mathbf K\mathbf Z^\top\mathbf V^{-1}(\mathbf y - \mathbf X\hat{\mathbf b})$. Henderson's form is preferred for millions of animals, because **A⁻¹** is almost empty and can be written down directly from the pedigree, without inverting anything.
+:::
+
+::::
+
+
+### The inverse of A, directly
+
+For each animal, Henderson's rules add a few numbers. With $d_i$ = the share of the variance that is *not* explained by the parents (ignoring inbreeding): 1 with no known parent, ¾ with one, ½ with two; let w = 1/d. Then add **w** at (i, i), **−w/2** at (i, parent) and (parent, i), and **w/4** at (parent, parent) for each pair of known parents.
+
+
+:::: {#q26-03 .exercise level="hard" title="Henderson's rules"}
+
+`a_inverse(ped)` builds A⁻¹ with these rules, ignoring inbreeding. `ped` is a list of `(sire, dam)` row numbers or `None`.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Henderson's rules
+def a_inverse(ped):
+    pass
+```
+
+```{.python .tests}
+assert np.allclose(a_inverse([(None, None), (None, None), (0, 1)]), [[1.5, .5, -1], [.5, 1.5, -1], [-1, -1, 2]])
+_p = [(None, None), (None, None), (None, None), (0, None), (2, 1), (0, 1), (0, 4), (2, 3)]
+_n = len(_p); _A = np.zeros((_n, _n))
+for _j, _q in enumerate(_p):
+    for _x in _q:
+        if _x is not None: _A[_j, :_j] += .5 * _A[_x, :_j]
+    _A[:_j, _j] = _A[_j, :_j]; _A[_j, _j] = 1
+assert np.allclose(a_inverse(_p) @ _A, np.eye(_n)), "It really is the inverse"
+```
+
+::: {.hint}
+Known parents: `[p for p in (sire, dam) if p is not None]`. Then d = 1 − 0.25 × their number.
+:::
+
+::: {.solution}
+```python
+def a_inverse(ped):
+    n = len(ped)
+    Ai = np.zeros((n, n))
+    for i, parents in enumerate(ped):
+        known = [p for p in parents if p is not None]
+        w = 1 / (1 - 0.25 * len(known))
+        Ai[i, i] += w
+        for p in known:
+            Ai[i, p] -= w / 2
+            Ai[p, i] -= w / 2
+            for q in known:
+                Ai[p, q] += w / 4
+    return Ai
+```
+
+Each animal touches at most 9 cells, so the inverse for 10 million animals has fewer than 90 million numbers, where a normal inversion would need 10²¹ steps. This discovery (Henderson, 1976) made national evaluations possible on the computers of the time.
+:::
+
+::::
+
+
+## Genomic BLUP
+
+Replace **A**, the *expected* relationship, by **G**, the *realised* one from SNPs (module 13). Full sibs share 50% **on average**, but really somewhere between about 40 and 60%. G sees the difference, and so it can tell two brothers apart on the day they are born. **Single-step** evaluation combines A and G when only some animals are genotyped.
+
+GBLUP and SNP-BLUP (ridge regression) are the same model in two forms: predicting animals or predicting SNP effects.
+
+
+```{.python .run}
+rng = np.random.default_rng(4)
+n, m = 400, 1000
+M = rng.binomial(2, rng.uniform(.1, .5, m), (n, m)).astype(float)
+effects = np.where(rng.random(m) < .1, rng.normal(size=m), 0)
+tbv = (M - M.mean(0)) @ effects; tbv = tbv / tbv.std() * 10              # true breeding values, sd 10
+y = 250 + tbv + rng.normal(0, 12.2, n)                                   # h² = 0.4
+p = M.mean(0) / 2; W = M - 2 * p
+G = W @ W.T / (2 * (p * (1 - p)).sum()) + np.eye(n) * 1e-3
+V = .4 * G + .6 * np.eye(n); Vi = np.linalg.inv(V)
+mu = Vi.sum(0) @ y / Vi.sum(); u = .4 * G @ Vi @ (y - mu)
+print("accuracy of own record:", np.corrcoef(y, tbv)[0, 1].round(2), " theory √h² = 0.63")
+print("accuracy of GBLUP:     ", np.corrcoef(u, tbv)[0, 1].round(2))
+```
+
+
+These animals are unrelated, so relatives add little. With real families the gain is much larger, above all for animals **without** a record.
+
+## REML: estimating the variances
+
+BLUP needs the variances. **REML** (restricted maximum likelihood) chooses the values that make the data most likely, after removing the fixed effects, so that the loss of degrees of freedom is respected. It is an optimization problem (module 20). A trick makes it fast: rotate the data with the eigenvectors of K (module 18), and the related animals become independent.
+
+With $\mathbf K = \mathbf U\mathbf D\mathbf U^\top$, $\tilde{\mathbf y} = \mathbf U^\top\mathbf y$, $\tilde{\mathbf X} = \mathbf U^\top\mathbf X$, each rotated observation has variance $\sigma^2_P\,(h^2 d_i + 1 - h^2)$.
+
+
+:::: {#q26-04 .exercise level="hard" title="REML in one dimension"}
+
+`reml_h2(y, X, K)` returns `(h2, var_p)`. For a given h²: $w_i = 1/(h^2 d_i + 1 - h^2)$, weighted least squares for b, $\hat\sigma^2_P = \frac{\sum w_i r_i^2}{n-k}$, and minimise
+
+$$(n-k)\ln\hat\sigma^2_P - \sum\ln w_i + \ln\det(\tilde{\mathbf X}^\top\mathbf W\tilde{\mathbf X})$$
+
+over h² from 0.001 to 0.999 with `minimize_scalar(..., bounds=..., method="bounded")`.
+
+```{.python .setup}
+import numpy as np
+from scipy.optimize import minimize_scalar
+```
+
+```{.python .starter}
+# REML in one dimension
+def reml_h2(y, X, K):
+    pass
+```
+
+```{.python .tests}
+_r = np.random.default_rng(7); _W = _r.normal(size=(500, 300)); _K = _W @ _W.T / 300; _X = np.column_stack([np.ones(500), _r.normal(size=500)])
+_h = [reml_h2(_X @ [5, 2] + 4 * _W @ _r.normal(size=300) / 300 ** .5 * .5 ** .5 + 4 * .5 ** .5 * _r.normal(size=500), _X, _K) for _ in range(12)]
+assert abs(np.mean([a for a, _ in _h]) - .5) < .09
+assert abs(np.mean([v for _, v in _h]) - 16) < 2
+assert reml_h2(_r.normal(size=500), _X, _K)[0] < .25, "No genetic variance: h² near 0"
+```
+
+::: {.hint}
+Rotate **once** outside the function that is minimised: `d, U = np.linalg.eigh(K)`.
+:::
+
+::: {.hint}
+`np.linalg.slogdet(XtWX)[1]` gives the log determinant safely.
+:::
+
+::: {.solution}
+```python
+def reml_h2(y, X, K):
+    d, U = np.linalg.eigh(K)
+    yt, Xt = U.T @ y, U.T @ X
+    n, k = X.shape
+
+    def pieces(h2):
+        w = 1 / (h2 * d + 1 - h2)
+        XtWX = Xt.T @ (Xt * w[:, None])
+        b = np.linalg.solve(XtWX, Xt.T @ (w * yt))
+        var_p = (w * (yt - Xt @ b) ** 2).sum() / (n - k)
+        return w, XtWX, var_p
+
+    def loss(h2):
+        w, XtWX, var_p = pieces(h2)
+        return (n - k) * np.log(var_p) - np.log(w).sum() + np.linalg.slogdet(XtWX)[1]
+
+    h2 = float(minimize_scalar(loss, bounds=(0.001, 0.999), method="bounded").x)
+    return h2, float(pieces(h2)[2])
+```
+
+Without the rotation, every trial value of h² would need the inverse of a 500 × 500 matrix. With it, each trial costs almost nothing. This idea is used in GEMMA, EMMAX and FaST-LMM. The variance $\sigma^2_P$ here refers to an animal with K = 1 on the diagonal.
+:::
+
+::::
+
+
+## GWAS with a mixed model
+
+Principal components (module 24) handle a few breeds. For *families*, put all relationships in the model:
+
+$$\mathbf y = \mathbf X\mathbf b + \mathbf x_{\text{SNP}}\,\beta + \mathbf u + \mathbf e \qquad \mathbf u \sim N(0, \mathbf K\sigma^2_A)$$
+
+Rotate once, then test each SNP with weighted regression. The advanced project builds it.
+
+## Field study in dairy genetics
+
+**Partial pooling.** In a random-intercept model let between-sire variance be B and independent residual variance W. A group mean based on n offspring has noise variance W/n. Its estimated deviation shrinks by B/(B+W/n) under the simple Gaussian model with known population mean. Shared housing can masquerade as sire variation.
+
+
+:::: {#field26 .exercise level="hard" title="Compare evidence across families"}
+
+Return the shrunken mean given observed mean, overall mean, n, B and W. Use the overall mean for zero records. Assume B and W positive.
+
+```{.python .starter}
+def pool(obs,overall,n,B,W):
+    # Shrink the deviation, then add the overall mean back.
+    pass
+```
+
+```{.python .tests}
+assert pool(14,10,1,1,3) == 11
+assert pool(14,10,3,1,3) == 12
+assert pool(14,10,0,1,3) == 10
+```
+
+::: {.hint}
+Shrink the deviation, then add the overall mean back.
+:::
+
+::: {.solution}
+```python
+def pool(obs,overall,n,B,W):
+    return overall + n*B/(n*B+W)*(obs-overall)
+```
+
+Precision grows with offspring count. This simplified example assumes unrelated groups. A pedigree model also shares information through relatives.
+:::
+
+::::
+
+
+## The maths behind it: accuracy and genetic gain
+
+Everything in this module serves one formula, the **breeder's equation per year**:
+
+$$\Delta G = \frac{i \cdot r \cdot \sigma_A}{L}$$
+
+- *i*: selection intensity (module 21)
+- *r*: **accuracy**, the correlation of estimated and true breeding value = √reliability
+- $\sigma_A$: the additive genetic standard deviation
+- *L*: the generation interval in years
+
+In the progeny test era a dairy bull was proven with r ≈ 0.9 but was about 6 years old. A genomic bull has r ≈ 0.75 but can be used at under 2 years. 0.75/2 is far more than 0.9/6: **a slightly worse estimate, much earlier, wins.**
+
+## Practice
+
+
+:::: {#q26-05 .exercise level="easy" title="Genetic gain per year"}
+
+`gain(i, r, sd_a, L)` returns the yearly gain (3 decimals). `best_plan(plans)` gets a dictionary name → `(i, r, sd_a, L)` and returns the name with the highest gain.
+
+```{.python .starter}
+# Genetic gain per year
+def gain(i, r, sd_a, L):
+    pass
+
+def best_plan(plans):
+    pass
+```
+
+```{.python .tests}
+assert gain(2.0, 0.9, 600, 6) == 180
+assert best_plan({"progeny": (2.0, .9, 600, 6), "genomic": (2.2, .75, 600, 2)}) == "genomic"
+```
+
+::: {.hint}
+`max(plans, key=...)` over the names.
+:::
+
+::: {.solution}
+```python
+def gain(i, r, sd_a, L):
+    return round(i * r * sd_a / L, 3)
+
+def best_plan(plans):
+    return max(plans, key=lambda name: gain(*plans[name]))
+```
+
+A real plan has four paths (sires of bulls, sires of cows, dams of bulls, dams of cows), each with its own i, r and L: add the four i·r·σ and divide by the sum of the four L.
+:::
+
+::::
+
+
+
+:::: {#q26-06 .exercise level="medium" title="Accuracy of simple evaluations"}
+
+Return the accuracy (square root of the reliability), rounded to 3:
+
+- `own_record(h2, n, t)`: the mean of n records on the animal itself, with **repeatability** t (the correlation between two records of the same animal): $r^2 = \frac{n h^2}{1 + (n-1)t}$
+- `progeny(h2, n)`: n half-sib progeny: $r^2 = \frac{n}{n + k}$ with $k = \frac{4 - h^2}{h^2}$
+- `progeny_needed(h2, r)`: the smallest number of progeny for at least accuracy r.
+
+```{.python .setup}
+import math
+```
+
+```{.python .starter}
+# Accuracy of simple evaluations
+def own_record(h2, n, t):
+    pass
+
+def progeny(h2, n):
+    pass
+
+def progeny_needed(h2, r):
+    pass
+```
+
+```{.python .tests}
+assert own_record(.25, 1, .4) == .5
+assert own_record(.25, 4, .4) == .674
+assert progeny(.25, 15) == .707
+assert progeny_needed(.25, .9) == 64
+assert progeny_needed(.05, .9) == 337
+```
+
+::: {.hint}
+Solve r² = n/(n + k) for n: n = k·r²/(1 − r²). Round up.
+:::
+
+::: {.solution}
+```python
+def own_record(h2, n, t):
+    return round(math.sqrt(n * h2 / (1 + (n - 1) * t)), 3)
+
+def progeny(h2, n):
+    k = (4 - h2) / h2
+    return round(math.sqrt(n / (n + k)), 3)
+
+def progeny_needed(h2, r):
+    k = (4 - h2) / h2
+    return math.ceil(k * r ** 2 / (1 - r ** 2) - 1e-9)
+```
+
+The accuracy of own records has a ceiling of √(h²/t), however often you measure. Progeny have no ceiling. For fertility and health (h² near 0.05) hundreds of daughters are needed, which is why these traits improved so little before genomic selection.
+:::
+
+::::
+
+
+
+:::: {#q26-07 .exercise level="medium" title="Pens as a random effect"}
+
+Use `smf.mixedlm`. `pen_model(df)` has the columns `kg`, `feed` and `pen`. Fit *kg ~ feed* with a random pen effect and return `(effect, se, icc)` for the feed coefficient, rounded to 2, where ICC = pen variance ÷ (pen + residual variance).
+
+```{.python .setup}
+import numpy as np, pandas as pd
+import statsmodels.formula.api as smf
+```
+
+```{.python .starter}
+# Pens as a random effect
+def pen_model(df):
+    pass
+```
+
+```{.python .tests}
+_r = np.random.default_rng(2); _rows = []
+for _p in range(40):
+    _e = _r.normal(0, 4); _rows += [(100 + 5 * (_p % 2) + _e + _r.normal(0, 4), "AB"[_p % 2], _p) for _ in range(10)]
+_d = pd.DataFrame(_rows, columns=["kg", "feed", "pen"])
+_f, _s, _i = pen_model(_d); _m = _d.groupby(["feed", "pen"]).kg.mean()
+assert abs(_f - (_m["B"].mean() - _m["A"].mean())) < .01
+assert abs(_s - np.sqrt(_m["A"].var() / 20 + _m["B"].var() / 20)) < .06, "The standard error respects the pens"
+assert .3 < _i < .7
+```
+
+::: {.hint}
+`m.params["feed[T.B]"]`, `m.bse[...]`; the pen variance is `m.cov_re.iloc[0, 0]` and the residual variance `m.scale`.
+:::
+
+::: {.solution}
+```python
+def pen_model(df):
+    m = smf.mixedlm("kg ~ feed", df, groups="pen").fit()
+    pen = float(m.cov_re.iloc[0, 0])
+    name = next(p for p in m.params.index if p.startswith("feed"))
+    return round(float(m.params[name]), 2), round(float(m.bse[name]), 2), round(pen / (pen + float(m.scale)), 2)
+```
+
+This is the elegant answer to pseudoreplication from module 23: all pigs are used, and the standard error is honest. The **intraclass correlation** says how alike two animals of the same pen are. For large balanced data it agrees with the analysis of pen means.
+:::
+
+::::
+
+
+## Projects
+
+
+:::: {#j26-1 .exercise level="project" title="Beginner project: a sire evaluation"}
+
+Records: a DataFrame with `sire`, `herd` and `kg`. Sires are unrelated random effects, herds are fixed. `evaluate(df, h2)` solves the mixed model equations with $\alpha = \sigma^2_e/\sigma^2_s = (4 - h^2)/h^2$ and returns a DataFrame with the sire as index and the columns `calves`, `epd` (the sire effect, 2 decimals) and `reliability` (3 decimals: $1 - C^{ii}\alpha$), sorted by `epd`, highest first.
+
+```{.python .setup}
+import numpy as np, pandas as pd
+```
+
+```{.python .starter}
+# Beginner project: a sire evaluation
+def evaluate(df, h2):
+    pass
+```
+
+```{.python .tests}
+_d = pd.DataFrame({"sire": list("AAABBC"), "herd": [1, 1, 2, 1, 2, 2], "kg": [250.0, 255, 230, 240, 215, 245]})
+_e = evaluate(_d, .4)
+assert set(_e.columns) == {"calves", "epd", "reliability"} and _e.loc["A", "calves"] == 3
+assert _e["epd"].tolist() == sorted(_e["epd"], reverse=True) and abs(_e["epd"].sum()) < .02
+assert _e.index[-1] == "B"
+_r = np.random.default_rng(5); _s = _r.normal(0, 5, 60); _i = _r.integers(0, 60, 3000); _hd = (_i + _r.integers(0, 25, 3000)) % 40
+_D = pd.DataFrame({"sire": _i, "herd": _hd, "kg": 200 + _hd + _s[_i] + _r.normal(0, 15, 3000)})
+_o = evaluate(_D, .4)
+assert np.corrcoef(_o.sort_index()["epd"], _s)[0, 1] > .85
+assert .6 < _o["reliability"].mean() < .95
+```
+
+::: {.hint}
+`pd.get_dummies(df["herd"]).to_numpy(float)` gives X, and the same for sires gives Z. All herd columns, and no extra intercept.
+:::
+
+::: {.solution}
+```python
+def evaluate(df, h2):
+    X = pd.get_dummies(df["herd"]).to_numpy(float)
+    sires = pd.get_dummies(df["sire"])
+    Z, y = sires.to_numpy(float), df["kg"].to_numpy(float)
+    alpha = (4 - h2) / h2
+    k = X.shape[1]
+    left = np.block([[X.T @ X, X.T @ Z], [Z.T @ X, Z.T @ Z + alpha * np.eye(Z.shape[1])]])
+    C = np.linalg.inv(left)
+    u = (C @ np.concatenate([X.T @ y, Z.T @ y]))[k:]
+    table = pd.DataFrame({"calves": Z.sum(axis=0).astype(int), "epd": u.round(2),
+                          "reliability": (1 - np.diag(C)[k:] * alpha).round(3)}, index=sires.columns)
+    return table.sort_values("epd", ascending=False)
+```
+
+EPD means *expected progeny difference*, which is half of the breeding value. Herd and sire are estimated **together**, so a bull used in good herds gets no bonus. That works only if herds share bulls: remember the connected groups of module 12.
+:::
+
+::::
+
+
+
+:::: {#j26-2 .exercise level="project" title="Intermediate project: pedigree against genome"}
+
+Compare two evaluations of young animals **without** records.
+
+- `gblup(y, train, K, h2)`: `y` holds the records of the animals in `train` (row numbers). With one overall mean, return the predicted u for **all** animals of K: $\hat{\mathbf u} = h^2\mathbf K_{\cdot,t}\mathbf V^{-1}(\mathbf y - \hat\mu)$, $\mathbf V = h^2\mathbf K_{tt} + (1-h^2)\mathbf I$, $\hat\mu$ by generalised least squares.
+- `vanraden(M)`: G from genotypes (add 0.001 to the diagonal).
+- `compare(M, A, tbv, y, train, h2)`: `(accuracy with A, accuracy with G)`: the correlation with the true breeding values among the animals that are **not** in training, rounded to 3.
+
+```{.python .setup}
+import numpy as np
+def make_population(seed):
+    """60 sires x 120 dams, then 5 full sibs per dam. Returns M, A, tbv, y, train."""
+    r = np.random.default_rng(seed); m = 600
+    hap = r.random((180, 2, m)) < r.uniform(.2, .8, m)
+    def gamete(h):
+        switch = r.random((m,)) < .02; switch[0] = r.random() < .5
+        return np.where(np.cumsum(switch) % 2 == 0, h[0], h[1])
+    kids, parents = [], []
+    for dam in range(120):
+        for _ in range(5):
+            kids.append(np.stack([gamete(hap[dam % 60]), gamete(hap[60 + dam])])); parents.append((dam % 60, 60 + dam))
+    M = np.concatenate([hap, np.array(kids)]).sum(axis=1).astype(float)
+    n = len(M); A = np.eye(n)
+    for i, (s, d) in enumerate(parents): A[180 + i, s] = A[s, 180 + i] = A[180 + i, d] = A[d, 180 + i] = .5
+    P = np.zeros((600, 180))
+    for i, (s, d) in enumerate(parents): P[i, s] = P[i, d] = .5
+    A[180:, 180:] = P @ P.T; A[range(180, n), range(180, n)] = 1
+    tbv = (M - M.mean(0)) @ (r.normal(size=m) * (r.random(m) < .15)); tbv = tbv / tbv.std()
+    y = 10 + tbv + r.normal(0, 1.5 ** .5, n)
+    train = np.array([i for i in range(n) if i < 180 or (i - 180) % 5 != 4])
+    return M, A, tbv, y[train], train
+```
+
+```{.python .starter}
+# Intermediate project: pedigree against genome
+def vanraden(M):
+    pass
+
+def gblup(y, train, K, h2):
+    pass
+
+def compare(M, A, tbv, y, train, h2):
+    pass
+```
+
+```{.python .tests}
+_K = np.array([[1, .5, 0], [.5, 1, 0], [0, 0, 1.0]])
+assert np.allclose(gblup(np.array([3.0, 1.0]), np.array([0, 2]), _K, .5), [.5, .25, -.5])
+_a, _g = compare(*[(lambda t: (t[0], t[1], t[2], t[3], t[4], .4))(make_population(1))][0])
+assert .3 < _a < _g, "Genomic relationships know more than the pedigree"
+_x = np.array([compare(*make_population(s), .4) for s in (2, 3)]).mean(0)
+assert _x[1] > _x[0] + .05
+```
+
+::: {.hint}
+`K[np.ix_(train, train)]` picks a sub-matrix; `K[:, train]` picks columns.
+:::
+
+::: {.hint}
+GLS mean: with `Vi1 = solve(V, ones)`: mu = Vi1 @ y / Vi1.sum().
+:::
+
+::: {.solution}
+```python
+def vanraden(M):
+    p = M.mean(axis=0) / 2
+    W = M - 2 * p
+    return W @ W.T / (2 * (p * (1 - p)).sum()) + 0.001 * np.eye(len(M))
+
+def gblup(y, train, K, h2):
+    V = h2 * K[np.ix_(train, train)] + (1 - h2) * np.eye(len(train))
+    weights = np.linalg.solve(V, np.ones(len(train)))
+    mu = weights @ y / weights.sum()
+    return h2 * K[:, train] @ np.linalg.solve(V, y - mu)
+
+def compare(M, A, tbv, y, train, h2):
+    test = np.setdiff1d(np.arange(len(tbv)), train)
+    def accuracy(K):
+        return round(float(np.corrcoef(gblup(y, train, K, h2)[test], tbv[test])[0, 1]), 3)
+    return accuracy(A), accuracy(vanraden(M))
+```
+
+The pedigree gives all five full sibs the *same* prediction, the parent average. The genome sees which half each sib inherited, the **Mendelian sampling**, which is half of all genetic variation. That is why breeding companies genotype calves.
+:::
+
+::::
+
+
+
+:::: {#j26-3 .exercise level="project" title="Advanced project: a mixed-model GWAS engine"}
+
+Combine everything (this is the method of EMMAX):
+
+1. `prepare(y, X, K)`: rotate with the eigenvectors of K and estimate h² by REML **once**, without any SNP. Return a dictionary with what you need later, including `h2`.
+2. `scan(state, G)`: test every SNP with weighted least squares in the rotated data: weights $w_i = 1/(h^2 d_i + 1 - h^2)$. Return arrays `(beta, p)`, using the t distribution with n − k − 1 degrees of freedom (k = columns of X). No loop over SNPs.
+3. `lambda_gc(p)`: as in module 24.
+
+```{.python .setup}
+import numpy as np
+from scipy import stats
+from scipy.optimize import minimize_scalar
+def families(seed, n_fam=60, size=8, m=1200):
+    """Full-sib families; the trait is polygenic plus one large SNP (number 77)."""
+    r = np.random.default_rng(seed); hap = r.random((n_fam * 2, 2, m)) < r.uniform(.2, .8, m)
+    cut = lambda h: np.where((np.cumsum(np.r_[r.random() < .5, r.random(m - 1) < .02]) % 2) == 0, h[0], h[1])
+    G = np.array([[cut(hap[2 * f]), cut(hap[2 * f + 1])] for f in range(n_fam) for _ in range(size)]).sum(axis=1).astype(float)
+    u = (G - G.mean(0)) @ r.normal(size=m); u = u / u.std()
+    x = G[:, 77] - G[:, 77].mean()
+    return G, 1.0 * u + .55 * x / x.std() + r.normal(0, .6, len(G))
+def kinship(G):
+    p = G.mean(0) / 2; W = G - 2 * p; return W @ W.T / (2 * (p * (1 - p)).sum())
+```
+
+```{.python .starter}
+# Advanced project: a mixed-model GWAS engine
+def prepare(y, X, K):
+    pass
+
+def scan(state, G):
+    pass
+
+def lambda_gc(p):
+    pass
+```
+
+```{.python .tests}
+_G, _y = families(3); _X = np.ones((len(_y), 1)); _K = kinship(_G)
+_st = prepare(_y, _X, _K); _b, _p = scan(_st, _G)
+assert .4 < _st["h2"] < .95
+_e = _y - _y.mean(); _Z = _G - _G.mean(0); _r2 = (_Z.T @ _e) ** 2 / ((_Z ** 2).sum(0) * (_e @ _e)); _n = len(_y)
+_plain = 2 * stats.t.sf(np.sqrt(_r2 * (_n - 2) / (1 - _r2)), _n - 2)
+assert lambda_gc(_plain) > 1.8, "Ordinary regression is inflated by the families"
+assert .7 < lambda_gc(_p) < 1.25, "The mixed model is calm"
+assert abs(int(_p.argmin()) - 77) <= 5 and _p[77] < 1e-5
+_V = _st["h2"] * _K + (1 - _st["h2"]) * np.eye(_n); _Vi = np.linalg.inv(_V); _XX = np.column_stack([_X, _G[:, 5]])
+_B = np.linalg.solve(_XX.T @ _Vi @ _XX, _XX.T @ _Vi @ _y)
+assert np.isclose(_b[5], _B[1]), "The same as full generalised least squares"
+```
+
+::: {.hint}
+Multiply rotated y, X and G by √w (row by row). After this step everything is **ordinary** least squares, so you can reuse the projection trick of module 24.
+:::
+
+::: {.hint}
+`U.T @ G` is the most expensive step, and it is needed only once.
+:::
+
+::: {.solution}
+```python
+def weights(h2, d):
+    return 1 / (h2 * d + 1 - h2)
+
+def prepare(y, X, K):
+    d, U = np.linalg.eigh(K)
+    d = np.clip(d, 0, None)
+    yt, Xt = U.T @ y, U.T @ X
+    n, k = X.shape
+
+    def loss(h2):
+        w = weights(h2, d)
+        XtWX = Xt.T @ (Xt * w[:, None])
+        b = np.linalg.solve(XtWX, Xt.T @ (w * yt))
+        var = (w * (yt - Xt @ b) ** 2).sum() / (n - k)
+        return (n - k) * np.log(var) - np.log(w).sum() + np.linalg.slogdet(XtWX)[1]
+
+    h2 = float(minimize_scalar(loss, bounds=(0.001, 0.999), method="bounded").x)
+    root = np.sqrt(weights(h2, d))
+    Q, _ = np.linalg.qr(Xt * root[:, None])
+    e = yt * root
+    return {"h2": h2, "U": U, "root": root, "Q": Q, "e": e - Q @ (Q.T @ e), "df": n - k - 1}
+
+def scan(state, G):
+    Z = (state["U"].T @ G) * state["root"][:, None]
+    Z = Z - state["Q"] @ (state["Q"].T @ Z)
+    e = state["e"]
+    ss = (Z ** 2).sum(axis=0)
+    ss = np.where(ss < 1e-9, np.nan, ss)
+    beta = Z.T @ e / ss
+    se = np.sqrt((e @ e - beta ** 2 * ss) / state["df"] / ss)
+    return beta, 2 * stats.t.sf(np.abs(beta / se), state["df"])
+
+def lambda_gc(p):
+    p = p[~np.isnan(p)]
+    return float(np.median(stats.chi2.isf(p, 1)) / 0.4549)
+```
+
+You have written, in about 40 lines, the engine behind many published livestock GWAS. It joins eigenvectors (18), optimization (20), likelihood (22), projection (24) and relationships (26). One refinement: the tested SNP is also part of K, which costs some power; leaving out the SNP's own chromosome from K (**LOCO**) solves that. Compare your results with `plink2 --glm` and with GEMMA.
+:::
+
+::::
+
+
+**Read more:** Mrode, *Linear Models for the Prediction of the Genetic Merit of Animals* (CABI); VanRaden (2008); [statsmodels: mixed models](https://www.statsmodels.org/stable/mixed_linear.html).

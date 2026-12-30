@@ -1,0 +1,824 @@
+# Practice: visualisation {#sec-practice-15 .unnumbered}
+
+::: {.lead}
+You learn to program by programming. Everything on this page is checked in your browser.
+:::
+
+The **warm-up set** checks the basics. The **problem set** is harder and mixes in Rosalind-style questions and games. The three **projects** at the end grow from beginner to advanced. Solve an example by hand before you type, and open the hints one at a time.
+
+## Warm-up set
+
+@ex p15-01 | easy | Labelled line plot
+`growth_plot(days, weights)` draws weight vs day as a line with circle markers; x label `"Day"`, y label `"Weight (kg)"`, title `"Calf growth"`. Return `fig, ax`.
+@code
+def growth_plot(days, weights):
+    # YOUR CODE HERE
+    pass
+@setup
+import numpy as np
+import matplotlib.pyplot as plt
+x = np.arange(0, 10)
+fig, ax = plt.subplots(figsize=(5, 3))
+fig, ax = plt.subplots(figsize=(5, 3.5))
+fig, axes = plt.subplots(1, 3, figsize=(12, 3.5))
+@test
+fig, ax = growth_plot([0, 30, 60, 90], [30, 55, 80, 110])
+assert ax.get_title() == "Calf growth"
+assert ax.get_xlabel() == "Day" and ax.get_ylabel() == "Weight (kg)"
+assert len(ax.lines) == 1 and ax.lines[0].get_marker() == "o"
+assert list(ax.lines[0].get_ydata()) == [30, 55, 80, 110]
+@hint
+`fig, ax = plt.subplots()`, then `ax.plot(..., marker="o")` and three `ax.set_...` calls.
+@sol
+def growth_plot(days, weights):
+    fig, ax = plt.subplots()
+    ax.plot(days, weights, marker="o")
+    ax.set_xlabel("Day")
+    ax.set_ylabel("Weight (kg)")
+    ax.set_title("Calf growth")
+    return fig, ax
+@why
+`fig` is the sheet of paper and `ax` is the drawing area. Everything you draw or label is a method of `ax`. A plot without units on its axes cannot be read by anyone else.
+@end
+
+
+@ex p15-02 | easy | Histogram with a fixed number of bins
+`weight_hist(weights, bins)` draws a histogram with that many bins, black bar edges, x label `"Weight (kg)"`, y label `"Count"`, and a vertical dashed red line at the mean (`ax.axvline`). Return `fig, ax`.
+@code
+def weight_hist(weights, bins):
+    # YOUR CODE HERE
+    pass
+@setup
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+x = np.arange(0, 10)
+fig, ax = plt.subplots(figsize=(5, 3))
+fig, ax = plt.subplots(figsize=(5, 3.5))
+rng = np.random.default_rng(1)
+cattle = pd.DataFrame({"breed": np.repeat(["Bunaji", "Holstein", "NDama"], 30),
+                       "weight": np.concatenate([rng.normal(360, 30, 30), rng.normal(650, 50, 30), rng.normal(290, 25, 30)])})
+cattle["height"] = cattle["weight"] * 0.18 + rng.normal(0, 6, 90)
+fig, axes = plt.subplots(1, 3, figsize=(12, 3.5))
+@test
+fig, ax = weight_hist(cattle["weight"], 12)
+assert len(ax.patches) == 12
+assert ax.get_xlabel() == "Weight (kg)" and ax.get_ylabel() == "Count"
+assert len(ax.lines) == 1 and abs(ax.lines[0].get_xdata()[0] - cattle["weight"].mean()) < 1e-9
+@hint
+`ax.hist(weights, bins=bins, edgecolor="black")`; `ax.axvline(x, color="red", linestyle="--")`.
+@sol
+def weight_hist(weights, bins):
+    fig, ax = plt.subplots()
+    ax.hist(weights, bins=bins, edgecolor="black")
+    ax.axvline(np.mean(weights), color="red", linestyle="--")
+    ax.set_xlabel("Weight (kg)")
+    ax.set_ylabel("Count")
+    return fig, ax
+@why
+Each histogram bar is a "patch" — that's how the checker counts bins.
+@end
+
+
+@ex p15-03 | easy | Significance stars (pure function)
+Write `stars2(p)` returning `"***"` if p < 0.001, `"**"` if p < 0.01, `"*"` if p < 0.05, else `"ns"`.
+@code
+def stars2(p):
+    # YOUR CODE HERE
+    pass
+@test
+assert stars2(0.0001) == "***"
+assert stars2(0.001) == "**"
+assert stars2(0.009) == "**"
+assert stars2(0.049) == "*"
+assert stars2(0.05) == "ns"
+@hint
+Check from the **smallest** threshold up — first match wins.
+@sol
+def stars2(p):
+    if p < 0.001:
+        return "***"
+    elif p < 0.01:
+        return "**"
+    elif p < 0.05:
+        return "*"
+    return "ns"
+@why
+If you tested `p < 0.05` first, every tiny p-value would get one star. Order of `elif` = order of strictness. Boundaries: 0.05 exactly is **not** < 0.05.
+@end
+
+
+@ex p15-04 | medium | Mean ± SD bar chart from a DataFrame
+`breed_bars(df)` groups `df` by `breed`, and draws one bar per breed (alphabetical order) with height = mean weight and error bar = standard deviation. Tick labels = breed names, y label `"Mean weight (kg)"`. Return `fig, ax`.
+@code
+def breed_bars(df):
+    # YOUR CODE HERE
+    pass
+@setup
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+fig, ax = plt.subplots(figsize=(5, 3))
+data = pd.DataFrame({"control_preference": [0.72, 0.81, 0.76], "control_error": [0.05, 0.04, 0.06],
+                     "drug_preference": [0.51, 0.78, 0.68], "drug_error": [0.04, 0.03, 0.05],
+                     "pvalue": [2.4e-4, 5.6e-2, 1.3e-3]}, index=["WT", "W458Y", "S547V"])
+pos = np.arange(len(data))
+fig, ax = plt.subplots(figsize=(5, 3.5))
+rng = np.random.default_rng(1)
+cattle = pd.DataFrame({"breed": np.repeat(["Bunaji", "Holstein", "NDama"], 30),
+                       "weight": np.concatenate([rng.normal(360, 30, 30), rng.normal(650, 50, 30), rng.normal(290, 25, 30)])})
+cattle["height"] = cattle["weight"] * 0.18 + rng.normal(0, 6, 90)
+fig, axes = plt.subplots(1, 3, figsize=(12, 3.5))
+@test
+fig, ax = breed_bars(cattle)
+heights = [round(p.get_height(), 6) for p in ax.patches]
+expected = cattle.groupby("breed")["weight"].mean().round(6).tolist()
+assert heights == expected
+assert [t.get_text() for t in ax.get_xticklabels()] == ["Bunaji", "Holstein", "NDama"]
+assert ax.get_ylabel() == "Mean weight (kg)"
+@hint
+`df.groupby("breed")["weight"].agg(["mean", "std"])` gives both numbers. Then `ax.bar(pos, means, yerr=sds)`.
+@sol
+def breed_bars(df):
+    summary = df.groupby("breed")["weight"].agg(["mean", "std"])   # index sorted alphabetically
+    pos = np.arange(len(summary))
+    fig, ax = plt.subplots()
+    ax.bar(pos, summary["mean"], yerr=summary["std"], capsize=5, edgecolor="black")
+    ax.set_xticks(pos)
+    ax.set_xticklabels(summary.index)
+    ax.set_ylabel("Mean weight (kg)")
+    return fig, ax
+@why
+**Summarise with pandas, draw with Matplotlib.** Keeping the two steps apart makes both easy.
+@end
+
+
+@ex p15-05 | medium | Scatter coloured by group, with legend
+`scatter_by_breed(df)` draws `height` vs `weight`, **one `ax.scatter` call per breed** (alphabetical), each with `label=breed`, and shows a legend titled `"Breed"`. Return `fig, ax`.
+@code
+def scatter_by_breed(df):
+    # YOUR CODE HERE
+    pass
+@setup
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+fig, ax = plt.subplots(figsize=(5, 3))
+fig, ax = plt.subplots(figsize=(5, 3.5))
+rng = np.random.default_rng(1)
+cattle = pd.DataFrame({"breed": np.repeat(["Bunaji", "Holstein", "NDama"], 30),
+                       "weight": np.concatenate([rng.normal(360, 30, 30), rng.normal(650, 50, 30), rng.normal(290, 25, 30)])})
+cattle["height"] = cattle["weight"] * 0.18 + rng.normal(0, 6, 90)
+fig, axes = plt.subplots(1, 3, figsize=(12, 3.5))
+@test
+fig, ax = scatter_by_breed(cattle)
+leg = ax.get_legend()
+assert leg is not None and leg.get_title().get_text() == "Breed"
+assert [t.get_text() for t in leg.get_texts()] == ["Bunaji", "Holstein", "NDama"]
+assert len(ax.collections) == 3
+@hint
+`for breed, group in df.groupby("breed"):` gives each sub-table. `ax.legend(title=...)`.
+@sol
+def scatter_by_breed(df):
+    fig, ax = plt.subplots()
+    for breed, group in df.groupby("breed"):      # iterate over (name, sub-DataFrame)
+        ax.scatter(group["weight"], group["height"], label=breed, alpha=0.7)
+    ax.set_xlabel("Weight (kg)")
+    ax.set_ylabel("Height (cm)")
+    ax.legend(title="Breed")
+    return fig, ax
+@why
+Looping over `groupby` is a superb pattern: one sub-DataFrame per group. Seaborn's `hue=` does the same internally.
+@end
+
+
+@ex p15-06 | medium | Two panels and saving to SVG
+`two_panel(df, path)` makes a figure with **2 side-by-side axes**: left a seaborn boxplot of weight by breed, right a histogram of all weights. Give the left one the title `"By breed"` and the right `"All animals"`, save the figure to `path` as SVG, and return `fig, axes`.
+@code
+def two_panel(df, path):
+    # YOUR CODE HERE
+    pass
+@setup
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+fig, ax = plt.subplots(figsize=(5, 3))
+fig, ax = plt.subplots(figsize=(5, 3.5))
+rng = np.random.default_rng(1)
+cattle = pd.DataFrame({"breed": np.repeat(["Bunaji", "Holstein", "NDama"], 30),
+                       "weight": np.concatenate([rng.normal(360, 30, 30), rng.normal(650, 50, 30), rng.normal(290, 25, 30)])})
+cattle["height"] = cattle["weight"] * 0.18 + rng.normal(0, 6, 90)
+fig, axes = plt.subplots(1, 3, figsize=(12, 3.5))
+@test
+import os
+fig, axes = two_panel(cattle, "two_panel.svg")
+assert len(fig.axes) == 2
+assert axes[0].get_title() == "By breed" and axes[1].get_title() == "All animals"
+assert os.path.exists("two_panel.svg") and open("two_panel.svg").read(200).lstrip().startswith("<?xml")
+@hint
+`plt.subplots(1, 2)` returns an array of 2 axes. Pass `ax=axes[0]` to seaborn. `fig.savefig(path, format="svg")`.
+@sol
+def two_panel(df, path):
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+    sns.boxplot(data=df, x="breed", y="weight", ax=axes[0])
+    axes[0].set_title("By breed")
+    axes[1].hist(df["weight"], bins=15, edgecolor="black")
+    axes[1].set_title("All animals")
+    fig.tight_layout()
+    fig.savefig(path, format="svg")
+    return fig, axes
+@why
+Call `savefig` **before** `plt.show()` — after showing, some backends hand you an empty figure. SVG is vector: perfect for journals.
+@end
+
+
+## Problem set
+
+@ex s15-01 | medium | Base composition bar chart
+*Source: Edabit-style (bar chart)*
+
+`composition_plot(seq)` draws one bar per base A, C, G, T (in that order) with heights = counts, colours `green, blue, orange, red`, black edges, the count written above each bar (`ax.text`, centred), y label `"Count"` and title `"Base composition (n=<length>)"`. Return `fig, ax`.
+@code
+def composition_plot(seq):
+    # YOUR CODE HERE
+    pass
+@setup
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.colors as mcolors
+rng = np.random.default_rng(42)
+gw = pd.DataFrame({"chrom": np.repeat([1, 2, 3], [120, 80, 100]),
+                   "pos": np.concatenate([np.sort(rng.integers(1, 1_000_000, n)) for n in (120, 80, 100)])})
+gw["p"] = rng.uniform(1e-4, 1, len(gw))
+@test
+fig, ax = composition_plot("AAACCGTTTTGA")
+assert [round(p.get_height()) for p in ax.patches] == [4, 2, 2, 4]
+assert [mcolors.to_hex(p.get_facecolor()) for p in ax.patches] == [mcolors.to_hex(c) for c in ["green", "blue", "orange", "red"]]
+assert ax.get_title() == "Base composition (n=12)" and ax.get_ylabel() == "Count"
+assert sorted(t.get_text() for t in ax.texts) == ["2", "2", "4", "4"]
+assert [t.get_text() for t in ax.get_xticklabels()] == ["A", "C", "G", "T"]
+plt.show(); print("✅")
+@hint
+`ax.bar(labels, heights, color=[...], edgecolor="black")`; with text labels on the x axis you can pass the label as the x coordinate of `ax.text`.
+@sol
+def composition_plot(seq):
+    bases = ["A", "C", "G", "T"]
+    counts = [seq.count(b) for b in bases]
+    fig, ax = plt.subplots(figsize=(4, 3))
+    ax.bar(bases, counts, color=["green", "blue", "orange", "red"], edgecolor="black")
+    for x, c in zip(bases, counts):
+        ax.text(x, c + 0.05 * max(counts), str(c), ha="center")      # a little above the bar
+    ax.set_ylabel("Count")
+    ax.set_title(f"Base composition (n={len(seq)})")
+    return fig, ax
+@why
+`zip` pairs each bar with its count, so the label sits at the right place. Putting n in the title tells the reader how much data stands behind the bars.
+@end
+
+
+@ex s15-02 | medium | GC skew with the minimum marked
+*Source: Bioinformatics (origin of replication)*
+
+`skew_plot(genome)` plots the skew curve (Skew₀…Skewₙ: the running count of G minus C) as a line, marks **all** minimum positions with red dots (`ax.scatter`), draws a dashed horizontal line at the minimum, labels axes `"Position"` / `"G − C skew"` and returns `fig, ax`.
+@code
+def skew_plot(genome):
+    # YOUR CODE HERE
+    pass
+@setup
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+rng = np.random.default_rng(42)
+gw = pd.DataFrame({"chrom": np.repeat([1, 2, 3], [120, 80, 100]),
+                   "pos": np.concatenate([np.sort(rng.integers(1, 1_000_000, n)) for n in (120, 80, 100)])})
+gw["p"] = rng.uniform(1e-4, 1, len(gw))
+@test
+g = "TAAAGACTGCCGAGAGGCCAACACGAGTGCTAGAACGAGGGGCGTAAACGCGGGTCCGAT"
+fig, ax = skew_plot(g)
+line = ax.lines[0]
+assert len(line.get_ydata()) == len(g) + 1 and line.get_ydata()[0] == 0
+assert ax.collections[0].get_offsets()[:, 0].tolist() == [11, 24]
+assert any(l.get_linestyle() == "--" for l in ax.lines[1:])
+assert ax.get_xlabel() == "Position" and ax.get_ylabel() == "G − C skew"
+plt.show(); print("✅")
+@hint
+Compute the skew array with `cumsum` (set 08), then: `ax.plot`, `ax.scatter(mins, skew[mins])`, `ax.axhline(..., linestyle="--")`. Note the label uses the Unicode minus "−".
+@sol
+def skew_plot(genome):
+    g = np.array(list(genome))
+    skew = np.concatenate([[0], np.cumsum((g == "G").astype(int) - (g == "C").astype(int))])
+    mins = np.flatnonzero(skew == skew.min())
+    fig, ax = plt.subplots(figsize=(7, 3))
+    ax.plot(np.arange(len(skew)), skew, color="black")
+    ax.scatter(mins, skew[mins], color="red", zorder=3, label="minimum")
+    ax.axhline(skew.min(), linestyle="--", color="grey")
+    ax.set_xlabel("Position")
+    ax.set_ylabel("G − C skew")
+    ax.legend()
+    return fig, ax
+@why
+The skew goes up at G and down at C, so its lowest point marks where the strand bias changes, which in many bacteria is near the origin of replication. `zorder` draws the dots on top of the line.
+@end
+
+
+@ex s15-03 | hard | Manhattan plot
+*Source: GWAS / selection scans*
+
+`manhattan(df, alpha=0.05)` draws −log₁₀(p) against cumulative position (chromosome offsets = sum of previous chromosomes' max positions), one `ax.scatter` **per chromosome** alternating colours `"#1f4e79"` / `"#7fa7d1"`, a red dashed Bonferroni line at −log₁₀(alpha/n), x ticks at the **middle** of each chromosome labelled with the chromosome number, x label `"Chromosome"`, y label `"-log10(p)"`. Return `fig, ax`.
+@code
+def manhattan(df, alpha=0.05):
+    # YOUR CODE HERE
+    pass
+@setup
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import matplotlib.colors as mcolors
+rng = np.random.default_rng(42)
+gw = pd.DataFrame({"chrom": np.repeat([1, 2, 3], [120, 80, 100]),
+                   "pos": np.concatenate([np.sort(rng.integers(1, 1_000_000, n)) for n in (120, 80, 100)])})
+gw["p"] = rng.uniform(1e-4, 1, len(gw))
+gw.loc[[30, 150, 260], "p"] = [1e-9, 5e-8, 2e-10]
+@test
+fig, ax = manhattan(gw)
+assert len(ax.collections) == 3
+cols = [mcolors.to_hex(c.get_facecolor()[0]) for c in ax.collections]
+assert cols == ["#1f4e79", "#7fa7d1", "#1f4e79"]
+thr = [l for l in ax.lines if l.get_linestyle() == "--"][0]
+assert np.isclose(thr.get_ydata()[0], -np.log10(0.05 / len(gw)))
+assert [t.get_text() for t in ax.get_xticklabels()] == ["1", "2", "3"]
+y_all = np.concatenate([c.get_offsets()[:, 1] for c in ax.collections])
+assert np.isclose(y_all.max(), 9.69897, atol=1e-4)
+plt.show(); print("✅")
+@hint
+Reuse `cum_pos` logic from set 07 to get x; y = −log10(p).
+@hint
+Loop `for k, (chrom, sub) in enumerate(d.groupby("chrom"))` and pick `colors[k % 2]`.
+@hint
+`(sub.x.min() + sub.x.max()) / 2` per chromosome; then `set_xticks` + `set_xticklabels`.
+@sol
+def manhattan(df, alpha=0.05):
+    d = df.sort_values(["chrom", "pos"]).copy()
+    offsets = d.groupby("chrom")["pos"].max().cumsum().shift(fill_value=0)
+    d["x"] = d["pos"] + d["chrom"].map(offsets)
+    d["y"] = -np.log10(d["p"])
+    fig, ax = plt.subplots(figsize=(9, 3.5))
+    colors = ["#1f4e79", "#7fa7d1"]
+    ticks, labels = [], []
+    for k, (chrom, sub) in enumerate(d.groupby("chrom")):
+        ax.scatter(sub["x"], sub["y"], s=8, color=colors[k % 2])
+        ticks.append((sub["x"].min() + sub["x"].max()) / 2)
+        labels.append(str(chrom))
+    ax.axhline(-np.log10(alpha / len(d)), color="red", linestyle="--")
+    ax.set_xticks(ticks)
+    ax.set_xticklabels(labels)
+    ax.set_xlabel("Chromosome")
+    ax.set_ylabel("-log10(p)")
+    ax.spines[["top", "right"]].set_visible(False)
+    return fig, ax
+@why
+The Manhattan plot is how you'll present selection signatures (iHS, XP-EHH, FST windows) in your thesis — same code, different y-statistic.
+@end
+
+
+@ex s15-04 | hard | Relationship heatmap
+*Source: Quantitative genetics (GRM)*
+
+`grm_heatmap(G, ids)` shows a square matrix with `ax.imshow` using the diverging colormap `"RdBu_r"`, symmetric colour limits (±max|G|), a colorbar labelled `"Relationship"`, animal IDs as x and y tick labels, and each value written in its cell with 2 decimals. Return `fig, ax`.
+@code
+def grm_heatmap(G, ids):
+    # YOUR CODE HERE
+    pass
+@setup
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+rng = np.random.default_rng(42)
+gw = pd.DataFrame({"chrom": np.repeat([1, 2, 3], [120, 80, 100]),
+                   "pos": np.concatenate([np.sort(rng.integers(1, 1_000_000, n)) for n in (120, 80, 100)])})
+gw["p"] = rng.uniform(1e-4, 1, len(gw))
+de = pd.DataFrame({"gene": [f"g{i}" for i in range(300)], "log2fc": rng.normal(0, 1.2, 300), "p": rng.uniform(0, 1, 300)})
+@test
+Gs = np.array([[1.02, 0.45, -0.1], [0.45, 0.98, 0.05], [-0.1, 0.05, 1.10]])
+fig, ax = grm_heatmap(Gs, ["A1", "A2", "A3"])
+im = ax.images[0]
+assert im.get_cmap().name == "RdBu_r" and im.get_clim() == (-1.10, 1.10)
+assert [t.get_text() for t in ax.get_yticklabels()] == ["A1", "A2", "A3"]
+assert sorted(t.get_text() for t in ax.texts) == sorted(f"{v:.2f}" for v in Gs.ravel())
+assert fig.axes[1].get_ylabel() == "Relationship"            # the colorbar axis
+plt.show(); print("✅")
+@hint
+`im = ax.imshow(G, cmap=..., vmin=..., vmax=...)`, `fig.colorbar(im, ax=ax).set_label(...)`. In `imshow`, cell (row i, column j) is at x = j, y = i.
+@sol
+def grm_heatmap(G, ids):
+    vmax = np.abs(G).max()
+    fig, ax = plt.subplots(figsize=(4, 3.5))
+    im = ax.imshow(G, cmap="RdBu_r", vmin=-vmax, vmax=vmax)
+    cbar = fig.colorbar(im, ax=ax)
+    cbar.set_label("Relationship")
+    ax.set_xticks(range(len(ids)))
+    ax.set_xticklabels(ids)
+    ax.set_yticks(range(len(ids)))
+    ax.set_yticklabels(ids)
+    for i in range(G.shape[0]):
+        for j in range(G.shape[1]):
+            ax.text(j, i, f"{G[i, j]:.2f}", ha="center", va="center", fontsize=8)   # x = column, y = row!
+    return fig, ax
+@why
+Symmetric limits around 0 keep "white = unrelated" — with a diverging map, asymmetric limits mislead the reader.
+@end
+
+
+@ex s15-05 | hard | Draw the rook's moves
+*Source: Game (chess)*
+
+`draw_rook(square)` draws an 8 × 8 chessboard with `ax.imshow` (alternating dark/light cells, a1 dark), puts a rook symbol `"♜"` on `square` with `ax.text`, and draws **green hollow circles** (`ax.scatter(..., facecolors="none", edgecolors="lime")`) on every square the rook can reach. Column ticks `a…h`, row ticks `1…8` with row 1 at the **bottom**. Return `fig, ax, moves` where `moves` is the sorted list of reachable squares.
+@code
+def draw_rook(square):
+    # YOUR CODE HERE
+    pass
+@setup
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+rng = np.random.default_rng(42)
+gw = pd.DataFrame({"chrom": np.repeat([1, 2, 3], [120, 80, 100]),
+                   "pos": np.concatenate([np.sort(rng.integers(1, 1_000_000, n)) for n in (120, 80, 100)])})
+gw["p"] = rng.uniform(1e-4, 1, len(gw))
+de = pd.DataFrame({"gene": [f"g{i}" for i in range(300)], "log2fc": rng.normal(0, 1.2, 300), "p": rng.uniform(0, 1, 300)})
+@test
+fig, ax, moves = draw_rook("d4")
+assert moves == sorted(['a4', 'b4', 'c4', 'e4', 'f4', 'g4', 'h4', 'd1', 'd2', 'd3', 'd5', 'd6', 'd7', 'd8'])
+pts = ax.collections[0].get_offsets()
+assert len(pts) == 14
+assert [t.get_text() for t in ax.get_xticklabels()] == list("abcdefgh")
+assert [t.get_text() for t in ax.texts] == ["♜"]
+assert ax.texts[0].get_position() == (3, 3)                  # d4 -> column 3, row 3 (0-based)
+assert ax.get_ylim()[0] < ax.get_ylim()[1]                    # row 1 at the bottom
+plt.show(); print("✅")
+@hint
+Three layers: the board (an image), the piece (text), the moves (scatter). Use 0-based (column, row) coordinates for all of them.
+@hint
+`np.indices((8, 8)).sum(axis=0) % 2` gives 0/1 alternating cells.
+@hint
+`imshow(..., origin="lower")` — by default images put row 0 at the top.
+@hint
+`ax.scatter(xs, ys, facecolors="none", edgecolors="lime")`.
+@sol
+def draw_rook(square):
+    cols = "abcdefgh"
+    c, r = cols.index(square[0]), int(square[1]) - 1           # 0-based column and row
+    board = np.indices((8, 8)).sum(axis=0) % 2                 # checkerboard: (row + col) % 2
+    fig, ax = plt.subplots(figsize=(4, 4))
+    ax.imshow(board, cmap="gray", vmin=-0.5, vmax=1.5, origin="lower")   # origin lower -> row 1 at bottom
+    ax.text(c, r, "♜", ha="center", va="center", fontsize=22, color="crimson")
+    targets = [(c, rr) for rr in range(8) if rr != r] + [(cc, r) for cc in range(8) if cc != c]
+    xs, ys = zip(*targets)
+    ax.scatter(xs, ys, s=250, facecolors="none", edgecolors="lime", linewidths=2)
+    ax.set_xticks(range(8)); ax.set_xticklabels(list(cols))
+    ax.set_yticks(range(8)); ax.set_yticklabels([str(i) for i in range(1, 9)])
+    moves = sorted(cols[x] + str(y + 1) for x, y in targets)
+    return fig, ax, moves
+@why
+Layering an image, text and markers in the same data coordinates is how you annotate gels, microscopy images and plate maps.
+@end
+
+
+@ex s15-06 | hard | PCA of genotypes
+*Source: Population genetics*
+
+`pca_plot(G, labels)`: centre each SNP column, compute principal components with `np.linalg.svd`, scatter PC1 vs PC2 **one scatter per group** (alphabetical, with `label=`), axis labels `"PC1 (xx.x%)"` and `"PC2 (xx.x%)"` with the percentage of variance explained (1 decimal), and a legend. Return `fig, ax, pcs` where `pcs` is the n × 2 array of scores.
+@code
+def pca_plot(G, labels):
+    # YOUR CODE HERE
+    pass
+@setup
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+rng = np.random.default_rng(42)
+gw = pd.DataFrame({"chrom": np.repeat([1, 2, 3], [120, 80, 100]),
+                   "pos": np.concatenate([np.sort(rng.integers(1, 1_000_000, n)) for n in (120, 80, 100)])})
+gw["p"] = rng.uniform(1e-4, 1, len(gw))
+freqs = {"Bunaji": rng.uniform(0.05, 0.5, 200), "Holstein": rng.uniform(0.5, 0.95, 200), "NDama": rng.uniform(0.2, 0.8, 200)}
+geno = np.vstack([rng.binomial(2, f, size=(20, 200)) for f in freqs.values()])
+breeds = np.repeat(list(freqs), 20)
+@test
+fig, ax, pcs = pca_plot(geno, breeds)
+assert pcs.shape == (60, 2)
+assert [t.get_text() for t in ax.get_legend().get_texts()] == ["Bunaji", "Holstein", "NDama"]
+X = geno - geno.mean(axis=0)
+ev = np.linalg.svd(X, compute_uv=False) ** 2
+assert ax.get_xlabel() == f"PC1 ({100 * ev[0] / ev.sum():.1f}%)"
+m = {b: pcs[breeds == b, 0].mean() for b in ["Bunaji", "Holstein"]}
+assert abs(m["Bunaji"] - m["Holstein"]) > 5                       # breeds separate on PC1
+plt.show(); print("✅")
+@hint
+PCA = SVD of the centred matrix: `U, S, Vt = np.linalg.svd(X, full_matrices=False)`; scores = `U * S`.
+@hint
+Proportional to `S**2`.
+@sol
+def pca_plot(G, labels):
+    X = G - G.mean(axis=0)                           # centre SNPs
+    U, S, Vt = np.linalg.svd(X, full_matrices=False)
+    pcs = U[:, :2] * S[:2]                           # sample scores
+    var = S ** 2 / np.sum(S ** 2) * 100              # % variance per component
+    fig, ax = plt.subplots(figsize=(5, 4))
+    for group in sorted(set(labels)):
+        mask = np.asarray(labels) == group
+        ax.scatter(pcs[mask, 0], pcs[mask, 1], label=group, alpha=0.8)
+    ax.set_xlabel(f"PC1 ({var[0]:.1f}%)")
+    ax.set_ylabel(f"PC2 ({var[1]:.1f}%)")
+    ax.legend(title="Breed")
+    return fig, ax, pcs
+@why
+This is the first figure of almost every livestock population-structure paper (with PLINK/EIGENSOFT doing the SVD). You now know exactly what those tools compute.
+@end
+
+
+@ex s15-07 | hard | Volcano plot with labelled top genes
+*Source: Transcriptomics*
+
+`volcano(df, fc=1, alpha=0.05)` plots log2FC (x) vs −log10(p) (y) with **three** scatters in this order: not significant (grey), up (red: log2FC > fc and p < alpha), down (blue: log2FC < −fc and p < alpha). Dashed lines at x = ±fc and y = −log10(alpha). Label the 3 genes with the smallest p using `ax.annotate` with an arrow. Return `fig, ax`.
+@code
+def volcano(df, fc=1, alpha=0.05):
+    # YOUR CODE HERE
+    pass
+@setup
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+rng = np.random.default_rng(42)
+gw = pd.DataFrame({"chrom": np.repeat([1, 2, 3], [120, 80, 100]),
+                   "pos": np.concatenate([np.sort(rng.integers(1, 1_000_000, n)) for n in (120, 80, 100)])})
+gw["p"] = rng.uniform(1e-4, 1, len(gw))
+de = pd.DataFrame({"gene": [f"g{i}" for i in range(300)], "log2fc": rng.normal(0, 1.2, 300), "p": rng.uniform(0, 1, 300)})
+de.loc[:2, ["gene", "log2fc", "p"]] = [["DGAT1", 3.5, 1e-12], ["ABCG2", -3.0, 1e-10], ["GHR", 2.8, 1e-9]]
+@test
+fig, ax = volcano(de)
+ns, up, down = ax.collections[:3]
+lfc, p = de["log2fc"], de["p"]
+assert len(up.get_offsets()) == ((lfc > 1) & (p < 0.05)).sum()
+assert len(down.get_offsets()) == ((lfc < -1) & (p < 0.05)).sum()
+assert len(ns.get_offsets()) + len(up.get_offsets()) + len(down.get_offsets()) == len(de)
+assert sorted(t.get_text() for t in ax.texts) == ["ABCG2", "DGAT1", "GHR"]
+assert sum(l.get_linestyle() == "--" for l in ax.lines) == 3
+plt.show(); print("✅")
+@hint
+Build 3 boolean masks (up, down, rest) and call `ax.scatter` once per mask.
+@hint
+`df.nsmallest(3, "p")`, then `ax.annotate(text, xy=point, xytext=(dx, dy), textcoords="offset points", arrowprops=dict(arrowstyle="->"))`.
+@sol
+def volcano(df, fc=1, alpha=0.05):
+    x, y = df["log2fc"], -np.log10(df["p"])
+    up = (df["log2fc"] > fc) & (df["p"] < alpha)
+    down = (df["log2fc"] < -fc) & (df["p"] < alpha)
+    ns = ~(up | down)
+    fig, ax = plt.subplots(figsize=(5, 4))
+    for mask, color, lab in [(ns, "lightgrey", "n.s."), (up, "red", "up"), (down, "blue", "down")]:
+        ax.scatter(x[mask], y[mask], s=10, color=color, label=lab)
+    for v in (-fc, fc):
+        ax.axvline(v, linestyle="--", color="grey")
+    ax.axhline(-np.log10(alpha), linestyle="--", color="grey")
+    for _, row in df.nsmallest(3, "p").iterrows():
+        ax.annotate(row["gene"], xy=(row["log2fc"], -np.log10(row["p"])),
+                    xytext=(10, -10), textcoords="offset points", arrowprops=dict(arrowstyle="->"))
+    ax.set_xlabel("log2 fold change")
+    ax.set_ylabel("-log10(p)")
+    ax.legend()
+    return fig, ax
+@why
+Three True/False masks split the genes into groups that never overlap. −log10 turns tiny p-values into tall points: p = 0.001 becomes 3.
+@end
+
+
+@ex s15-08 | extreme | Four-panel publication figure
+*Source: Scientific figure assembly*
+
+`figure_panels(seq, gwas_df, G, labels, path)` builds ONE 2 × 2 figure reusing the **drawing logic** of earlier problems (refactor them so they can draw into a given `ax`): (A) base composition, (B) Manhattan plot, (C) PCA, (D) histogram of `-log10(p)`. Add bold panel letters `A`–`D` in the top-left corner of each panel **in axes coordinates** (`transform=ax.transAxes`), call `fig.tight_layout()`, save to `path` (PNG, dpi=200) and return `fig`.
+@code
+def figure_panels(seq, gwas_df, G, labels, path):
+    # YOUR CODE HERE
+    pass
+@setup
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+rng = np.random.default_rng(42)
+gw = pd.DataFrame({"chrom": np.repeat([1, 2, 3], [120, 80, 100]),
+                   "pos": np.concatenate([np.sort(rng.integers(1, 1_000_000, n)) for n in (120, 80, 100)])})
+gw["p"] = rng.uniform(1e-4, 1, len(gw))
+gw.loc[[30, 150, 260], "p"] = [1e-9, 5e-8, 2e-10]
+freqs = {"Bunaji": rng.uniform(0.05, 0.5, 200), "Holstein": rng.uniform(0.5, 0.95, 200), "NDama": rng.uniform(0.2, 0.8, 200)}
+geno = np.vstack([rng.binomial(2, f, size=(20, 200)) for f in freqs.values()])
+breeds = np.repeat(list(freqs), 20)
+@test
+import os
+fig = figure_panels("AAACCGTTTTGA", gw, geno, breeds, "panels.png")
+assert len(fig.axes) == 4
+letters = [[t.get_text() for t in ax.texts if t.get_text() in "ABCD" and t.get_text()] for ax in fig.axes]
+assert letters == [["A"], ["B"], ["C"], ["D"]]
+assert all(t.get_transform() == ax.transAxes for ax in fig.axes for t in ax.texts if t.get_text() in list("ABCD"))
+assert os.path.getsize("panels.png") > 20_000
+from matplotlib.image import imread
+h, w = imread("panels.png").shape[:2]
+assert abs(w / fig.get_size_inches()[0] - 200) < 2              # saved at 200 dpi
+plt.show(); print("✅")
+@hint
+Refactor: write helper functions `draw_x(ax, data)` that draw into a **given** axis instead of creating their own figure. Then make `plt.subplots(2, 2)` and call one helper per panel.
+@hint
+`ax.text(-0.1, 1.05, "A", transform=ax.transAxes, fontweight="bold")` — (0,0) is the bottom-left of the axis and (1,1) the top-right, whatever the data range.
+@hint
+`fig.savefig(path, dpi=200)`.
+@sol
+def _composition(ax, seq):
+    bases = ["A", "C", "G", "T"]
+    counts = [seq.count(b) for b in bases]
+    ax.bar(bases, counts, color=["green", "blue", "orange", "red"], edgecolor="black")
+    ax.set_ylabel("Count")
+
+def _manhattan(ax, df, alpha=0.05):
+    d = df.sort_values(["chrom", "pos"]).copy()
+    d["x"] = d["pos"] + d["chrom"].map(d.groupby("chrom")["pos"].max().cumsum().shift(fill_value=0))
+    d["y"] = -np.log10(d["p"])
+    for k, (chrom, sub) in enumerate(d.groupby("chrom")):
+        ax.scatter(sub["x"], sub["y"], s=5, color=["#1f4e79", "#7fa7d1"][k % 2])
+    ax.axhline(-np.log10(alpha / len(d)), color="red", linestyle="--")
+    ax.set_ylabel("-log10(p)")
+
+def _pca(ax, G, labels):
+    X = G - G.mean(axis=0)
+    U, S, _ = np.linalg.svd(X, full_matrices=False)
+    pcs = U[:, :2] * S[:2]
+    for g in sorted(set(labels)):
+        m = np.asarray(labels) == g
+        ax.scatter(pcs[m, 0], pcs[m, 1], s=12, label=g)
+    ax.legend(fontsize=7)
+    ax.set_xlabel("PC1"); ax.set_ylabel("PC2")
+
+def figure_panels(seq, gwas_df, G, labels, path):
+    fig, axes = plt.subplots(2, 2, figsize=(9, 7))
+    _composition(axes[0, 0], seq)
+    _manhattan(axes[0, 1], gwas_df)
+    _pca(axes[1, 0], G, labels)
+    axes[1, 1].hist(-np.log10(gwas_df["p"]), bins=30, color="grey", edgecolor="black")
+    axes[1, 1].set_xlabel("-log10(p)")
+    for ax, letter in zip(axes.ravel(), "ABCD"):
+        ax.text(-0.12, 1.05, letter, transform=ax.transAxes, fontsize=14, fontweight="bold", va="bottom")
+    fig.tight_layout()
+    fig.savefig(path, dpi=200)
+    return fig
+@why
+Separating "draw into an ax" from "create the figure" is what makes plotting code reusable — and it's exactly how journals' multi-panel figures are built.
+@end
+
+
+## Projects
+
+@ex j15-1 | project | Beginner project: growth curves for a report
+`growth_chart(data)` gets a dictionary: animal → list of `(day, kg)`. Draw one line with markers for each animal (label = the ID), axis labels `"Age (days)"` and `"Weight (kg)"`, a legend, the title `"Growth of 2 calves"` (with the right number), and a y axis that starts at 0. Return `ax`.
+@setup
+import matplotlib.pyplot as plt
+@code
+def growth_chart(data):
+    pass
+@test
+_a = growth_chart({"BT081": [(0, 40), (100, 140), (205, 245)], "BT085": [(0, 41), (205, 230)]})
+assert len(_a.lines) == 2
+assert list(_a.lines[0].get_xdata()) == [0, 100, 205]
+assert list(_a.lines[1].get_ydata()) == [41, 230]
+assert [t.get_text() for t in _a.get_legend().get_texts()] == ["BT081", "BT085"]
+assert (_a.get_xlabel(), _a.get_ylabel(), _a.get_title()) == ("Age (days)", "Weight (kg)", "Growth of 2 calves")
+assert _a.get_ylim()[0] == 0
+@hint
+`days, kg = zip(*points)` splits a list of pairs into two series.
+@sol
+def growth_chart(data):
+    fig, ax = plt.subplots(figsize=(6, 4))
+    for animal, points in data.items():
+        days, kg = zip(*points)
+        ax.plot(days, kg, marker="o", label=animal)
+    ax.set(xlabel="Age (days)", ylabel="Weight (kg)", title=f"Growth of {len(data)} calves")
+    ax.set_ylim(bottom=0)
+    ax.legend(frameon=False)
+    return ax
+@why
+`zip(*points)` is `zip` used backwards: it turns rows into columns. The markers show where you really measured; the line between them is only a guess.
+@end
+
+@ex j15-2 | project | Intermediate project: a Q-Q plot with lambda
+Before trusting a GWAS, compare its p-values with what pure luck would give. `qq_plot(p)` draws:
+
+- one scatter: x = expected and y = observed −log10(p), both sorted from small to large. The expected p-values are (i − 0.5)/n for i = 1 … n;
+- the diagonal from (0, 0) to the largest expected value, as a line;
+- the title `"lambda = 1.00"` (2 decimals): the **inflation factor**, median(χ²)/0.4549, where χ² = `scipy.stats.chi2.isf(p, 1)`.
+
+Return `(ax, lam)`.
+@setup
+import matplotlib.pyplot as plt
+import numpy as np
+from scipy import stats
+@code
+def qq_plot(p):
+    pass
+@test
+_p = (np.arange(1, 1001) - 0.5) / 1000
+_a, _l = qq_plot(np.random.default_rng(1).permutation(_p))
+assert abs(_l - 1) < 0.01
+_xy = _a.collections[0].get_offsets()
+assert np.allclose(_xy[:, 0], _xy[:, 1]), "Perfect luck lies on the diagonal"
+assert abs(_xy[:, 0].max() - 3.30103) < 1e-4
+assert _a.get_title() == "lambda = 1.00"
+_l2 = qq_plot(stats.chi2.sf(1.5 * stats.chi2.isf(_p, 1), 1))[1]
+assert abs(_l2 - 1.5) < 0.01, "Inflated tests are recognised"
+@hint
+`np.sort(p)` puts the smallest first. Take −log10 of sorted observed and sorted expected values; then the pairs match.
+@sol
+def qq_plot(p):
+    p = np.sort(np.asarray(p))
+    n = len(p)
+    expected = -np.log10((np.arange(1, n + 1) - 0.5) / n)
+    observed = -np.log10(p)
+    lam = float(np.median(stats.chi2.isf(p, 1)) / 0.4549)
+    fig, ax = plt.subplots(figsize=(4.5, 4.5))
+    ax.scatter(expected[::-1], observed[::-1], s=8)
+    ax.plot([0, expected.max()], [0, expected.max()], color="grey")
+    ax.set(xlabel="Expected −log10(p)", ylabel="Observed −log10(p)", title=f"lambda = {lam:.2f}")
+    return ax, lam
+@why
+If most points follow the diagonal and only the last few rise, the study is healthy and those few SNPs are interesting. If the **whole** line rises (lambda well above 1), something affects all SNPs, usually mixed breeds or relatives. Part II shows how a mixed model repairs this.
+@end
+
+@ex j15-3 | project | Advanced project: a one-page herd dashboard
+`dashboard(herd, geno)` returns a figure with **four** panels (2 × 2), in this order:
+
+1. a histogram of `weaning_weight`, one per breed, with a legend; title `"Spread"`
+2. bars of the mean `weaning_weight` per breed in alphabetical order, y from 0; title `"Breed means"`
+3. PC1 against PC2 of the genotypes, one scatter per breed in alphabetical order; title `"Genetic structure"`
+4. mean `weaning_weight` by birth year as a line; title `"Trend"`
+
+The figure title (`suptitle`) is `"Herd dashboard: 120 animals"` with the right number. Fill missing genotypes with the column mean. Rows of `geno` may be in another order than in `herd`.
+@setup
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+@code
+def dashboard(herd, geno):
+    pass
+@test
+_h, _g = pd.read_csv("data/herd.csv"), pd.read_csv("data/genotypes.csv")
+_f = dashboard(_h, _g.sample(frac=1, random_state=1))
+assert [a.get_title() for a in _f.axes] == ["Spread", "Breed means", "Genetic structure", "Trend"]
+assert _f._suptitle.get_text() == "Herd dashboard: 120 animals"
+_m = _h.groupby("breed")["weaning_weight"].mean()
+assert np.allclose([p.get_height() for p in _f.axes[1].patches], _m)
+assert _f.axes[0].get_legend() is not None
+assert len(_f.axes[2].collections) == 3
+_c = [c.get_offsets().mean(axis=0) for c in _f.axes[2].collections]; _s = [c.get_offsets().std(axis=0).max() for c in _f.axes[2].collections]
+assert min(np.linalg.norm(_c[i] - _c[j]) for i, j in ((0, 1), (0, 2), (1, 2))) > max(_s), "The breeds separate, so the rows match the right animals"
+assert list(_f.axes[3].lines[0].get_xdata()) == sorted(pd.to_datetime(_h["birth_date"]).dt.year.unique())
+@hint
+Bring the genotypes into the right order: `geno.set_index("animal_id").loc[herd["animal_id"]]`.
+@hint
+PCA as in the lesson: subtract the column means, then `np.linalg.svd(Z, full_matrices=False)`; the coordinates are `U * S`.
+@hint
+Use one dictionary breed → colour in **all** panels, so that a colour always means the same.
+@sol
+def dashboard(herd, geno):
+    breeds = sorted(herd["breed"].unique())
+    colour = dict(zip(breeds, ["#c1440e", "#0b5d8c", "#3a7d44", "#7a5195", "#b8860b"]))
+    fig, axes = plt.subplots(2, 2, figsize=(10, 7))
+    a, b, c, d = axes.ravel()
+
+    for breed in breeds:
+        a.hist(herd.loc[herd["breed"] == breed, "weaning_weight"], bins=12, alpha=0.6, color=colour[breed], label=breed)
+    a.set(title="Spread", xlabel="Weaning weight (kg)", ylabel="Animals")
+    a.legend(frameon=False)
+
+    means = herd.groupby("breed")["weaning_weight"].mean()
+    b.bar(means.index, means, color=[colour[x] for x in means.index])
+    b.set_ylim(bottom=0)
+    b.set(title="Breed means", ylabel="Weaning weight (kg)")
+
+    G = geno.set_index("animal_id").loc[herd["animal_id"]]
+    Z = (G - G.mean()).fillna(0).to_numpy()
+    U, S, _ = np.linalg.svd(Z, full_matrices=False)
+    pcs = U * S
+    for breed in breeds:
+        rows = (herd["breed"] == breed).to_numpy()
+        c.scatter(pcs[rows, 0], pcs[rows, 1], s=15, color=colour[breed])
+    c.set(title="Genetic structure", xlabel="PC1", ylabel="PC2")
+
+    trend = herd.groupby(pd.to_datetime(herd["birth_date"]).dt.year)["weaning_weight"].mean()
+    d.plot(trend.index, trend, marker="o", color="#444444")
+    d.set(title="Trend", xlabel="Birth year", ylabel="Weaning weight (kg)")
+    d.set_xticks(trend.index)
+
+    fig.suptitle(f"Herd dashboard: {len(herd)} animals")
+    fig.tight_layout()
+    return fig
+@why
+Matching the rows by ID is the step that separates a correct dashboard from a beautiful wrong one: with shuffled genotypes, the colours in panel 3 would be random. After subtracting the means, a missing genotype filled with 0 is the same as filling in the column mean.
+@end

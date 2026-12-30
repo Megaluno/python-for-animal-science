@@ -1,0 +1,739 @@
+# Spatial data and maps {#sec-spatial}
+
+::: {.lead}
+Disease spreads to the neighbour, and grass grows where it rains. *Where* something happens is often the best clue to *why*.
+:::
+
+**In this module you will** calculate distances on the globe, draw maps, test whether cases cluster, estimate values between measured points, and correct for location in an analysis.
+
+## Where on Earth?
+
+A place is given by **latitude** (−90 south pole to +90 north pole) and **longitude** (−180 to +180, from Greenwich). They are angles, not kilometres. One degree of latitude is always about 111 km. One degree of longitude is 111 km at the equator and shrinks to 0 at the poles: 111 × cos(latitude).
+
+::: {.callout-warning title="Two classic mistakes"}
+- Swapping them. GPS lists usually give *latitude, longitude*; maps and most software want *x, y*, which is **longitude, latitude**.
+- Using Pythagoras on degrees. At 60° north, one degree east is only half as far as one degree north.
+:::
+
+The **haversine formula** gives the distance over the curved surface:
+
+$$d = 2R\arcsin\sqrt{\sin^2\tfrac{\Delta\varphi}{2} + \cos\varphi_1\cos\varphi_2\sin^2\tfrac{\Delta\lambda}{2}} \qquad R = 6371 \text{ km}$$
+
+
+:::: {#q28-01 .exercise level="easy" title="Distance on the globe"}
+
+Write `haversine(lat1, lon1, lat2, lon2)` in km. It must also work with NumPy arrays.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Distance on the globe
+def haversine(lat1, lon1, lat2, lon2):
+    pass
+```
+
+```{.python .tests}
+assert abs(haversine(0, 0, 1, 0) - 111.19) < .01
+assert abs(haversine(60, 0, 60, 1) - 55.6) < .1
+assert abs(haversine(9.06, 7.49, 55.75, 37.62) - 5835) < 60, "Abuja to Moscow"
+assert haversine(10, 5, 10, 5) == 0
+assert haversine(np.zeros(3), 0, np.array([0, 1, 2]), 0).shape == (3,)
+```
+
+::: {.hint}
+Turn all angles into radians first: `np.radians`.
+:::
+
+::: {.solution}
+```python
+def haversine(lat1, lon1, lat2, lon2):
+    lat1, lon1, lat2, lon2 = map(np.radians, (lat1, lon1, lat2, lon2))
+    a = np.sin((lat2 - lat1) / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2) ** 2
+    return 2 * 6371 * np.arcsin(np.sqrt(a))
+```
+
+Because it is written with NumPy functions, broadcasting gives a whole distance table for free: `haversine(lat[:, None], lon[:, None], lat, lon)`. The Earth is not a perfect ball, so expect errors of up to about 0.5%.
+:::
+
+::::
+
+
+## A first map
+
+`farms.csv` holds 60 invented farms with the number of animals tested and the number of cases of a disease.
+
+
+```{.python .run}
+import numpy as np, pandas as pd, matplotlib.pyplot as plt
+farms = pd.read_csv("data/farms.csv")
+farms["rate"] = farms["cases"] / farms["animals"]
+fig, ax = plt.subplots(figsize=(6, 4.6))
+dots = ax.scatter(farms["lon"], farms["lat"], s=farms["animals"], c=farms["rate"], cmap="YlOrRd", edgecolor="grey")
+fig.colorbar(dots, label="Share of sick animals")
+ax.set_aspect(1 / np.cos(np.radians(farms["lat"].mean())))        # equal km in both directions
+ax.set(xlabel="Longitude", ylabel="Latitude", title="Dot size = animals tested"); plt.show()
+```
+
+
+A map of raw **counts** mostly shows where many animals live. Map **rates**, and show the number of animals too, because the rate of a tiny farm is uncertain (module 25).
+
+### Flat coordinates in km
+
+For a small region, turn degrees into km around a centre: $x = 111.19\cos(\bar\varphi)(\lambda - \bar\lambda)$, $y = 111.19(\varphi - \bar\varphi)$. This is a simple **projection**. No flat map can keep all angles, areas and distances right; GIS programs offer hundreds of **coordinate reference systems**, named by EPSG codes (4326 = plain latitude and longitude).
+
+
+```{.python .run}
+lat0, lon0 = farms["lat"].mean(), farms["lon"].mean()
+farms["x"] = 111.19 * np.cos(np.radians(lat0)) * (farms["lon"] - lon0)
+farms["y"] = 111.19 * (farms["lat"] - lat0)
+xy = farms[["x", "y"]].to_numpy()
+D = np.sqrt(((xy[:, None] - xy[None]) ** 2).sum(axis=2))
+print("region:", farms[["x", "y"]].agg(["min", "max"]).round(0).to_dict("list"))
+nearest = np.where(np.eye(60, dtype=bool), np.inf, D).min(axis=1)
+print("mean distance to the nearest farm:", nearest.mean().round(1), "km")
+```
+
+
+## Do neighbours resemble each other? Moran's I
+
+"Everything is related to everything else, but near things are more related than distant things" is Tobler's first law of geography. **Moran's I** measures it: a correlation between each place and its neighbours.
+
+$$I = \frac{n}{\sum_{ij} w_{ij}}\cdot\frac{\sum_{ij} w_{ij}(z_i - \bar z)(z_j - \bar z)}{\sum_i (z_i - \bar z)^2}$$
+
+The weights $w_{ij}$ say who is a neighbour, for example 1 if closer than 25 km. Around 0: no pattern. Positive: clusters. Negative: a chessboard.
+
+
+:::: {#q28-02 .exercise level="medium" title="Moran's I with a permutation test"}
+
+`moran(z, W)` returns I. `moran_test(z, W, runs, seed)` returns `(I, p)`: shuffle the values over the places, and count how often I is **at least as large** as the real one: p = (count + 1)/(runs + 1).
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Moran's I with a permutation test
+def moran(z, W):
+    pass
+
+def moran_test(z, W, runs, seed):
+    pass
+```
+
+```{.python .tests}
+_g = np.array([(i, j) for i in range(8) for j in range(8)]); _W = (np.abs(_g[:, None] - _g[None]).sum(2) == 1).astype(float)
+assert np.isclose(moran(((_g.sum(1)) % 2).astype(float), _W), -1), "A chessboard"
+assert moran(_g[:, 0].astype(float), _W) > .8, "A smooth trend"
+_i, _p = moran_test(_g[:, 0].astype(float), _W, 199, 1)
+assert _p == .005
+_r = np.random.default_rng(3); _ps = [moran_test(_r.normal(size=64), _W, 99, s)[1] for s in range(60)]
+assert .35 < np.mean(_ps) < .65, "Without a pattern p is spread evenly"
+```
+
+::: {.hint}
+With d = z − mean: the double sum is `d @ W @ d`.
+:::
+
+::: {.solution}
+```python
+def moran(z, W):
+    d = z - z.mean()
+    return len(z) / W.sum() * (d @ W @ d) / (d @ d)
+
+def moran_test(z, W, runs, seed):
+    rng = np.random.default_rng(seed)
+    seen = moran(z, W)
+    larger = sum(moran(rng.permutation(z), W) >= seen - 1e-12 for _ in range(runs))
+    return seen, (larger + 1) / (runs + 1)
+```
+
+Spatial data break the rule of independence in the same way as time series and families do. If I is clearly positive, a normal t-test between regions is far too optimistic. Always state how you defined neighbours, because the result depends on it.
+:::
+
+::::
+
+
+
+```{.python .run}
+W = ((D < 25) & (D > 0)).astype(float)
+z = farms["rate"].to_numpy(); d = z - z.mean()
+print("neighbours per farm:", W.sum(1).mean().round(1), " Moran's I =", (60 / W.sum() * (d @ W @ d) / (d @ d)).round(2))
+```
+
+
+## Finding the hot spot
+
+Where exactly is the cluster? The **scan statistic** (Kulldorff) lays circles of all sizes around every farm and asks which circle holds more cases than its share of animals explains. For a circle with c cases, where E are expected out of C in total, the score is
+
+$$\text{LLR} = c\ln\frac{c}{E} + (C - c)\ln\frac{C - c}{C - E} \quad\text{if } c > E\text{, otherwise } 0$$
+
+
+:::: {#q28-03 .exercise level="hard" title="Scan for a cluster"}
+
+`scan(D, animals, cases, max_share=0.5)`: for each farm as the centre, add farms in order of distance (starting with itself) while the circle holds at most `max_share` of all animals. E = C × (animals inside ÷ all animals). Return `(best LLR, sorted list of the farm numbers in the best circle)`.
+
+```{.python .setup}
+import numpy as np, pandas as pd
+```
+
+```{.python .starter}
+# Scan for a cluster
+def scan(D, animals, cases, max_share=0.5):
+    pass
+```
+
+```{.python .tests}
+_x = np.arange(10.0); _D = np.abs(_x[:, None] - _x[None]); _n = np.full(10, 100); _c = np.array([2, 2, 2, 20, 22, 21, 2, 2, 2, 2])
+_l, _f = scan(_D, _n, _c)
+assert _f == [3, 4, 5]
+_E = 77 * .3; assert np.isclose(_l, 63 * np.log(63 / _E) + 14 * np.log(14 / (77 - _E)))
+assert np.isclose(scan(_D, _n, np.full(10, 5))[0], 0)
+_d = pd.read_csv("data/farms.csv"); _xy = np.column_stack([(_d.lon - 8.5) * 109.6, (_d.lat - 10.2) * 110.6])
+_DD = np.sqrt(((_xy[:, None] - _xy[None]) ** 2).sum(2)); _L, _F = scan(_DD, _d.animals.to_numpy(), _d.cases.to_numpy())
+assert np.linalg.norm(_xy[_F].mean(0)) < 15, "The planted hot spot at 10.2 N, 8.5 E is found"
+```
+
+::: {.hint}
+`order = np.argsort(D[i], kind="stable")`, then `np.cumsum(animals[order])` and `np.cumsum(cases[order])` give all circles around farm i at once.
+:::
+
+::: {.hint}
+Watch out for C − c = 0: the term 0 · ln 0 counts as 0.
+:::
+
+::: {.solution}
+```python
+def scan(D, animals, cases, max_share=0.5):
+    N, C = animals.sum(), cases.sum()
+
+    def score(c, E):
+        if c <= E:
+            return 0.0
+        rest = (C - c) * np.log((C - c) / (C - E)) if C > c else 0.0
+        return c * np.log(c / E) + rest
+
+    best, members = -1.0, []
+    for i in range(len(D)):
+        order = np.argsort(D[i], kind="stable")
+        inside, sick = np.cumsum(animals[order]), np.cumsum(cases[order])
+        for k in range(len(order)):
+            if inside[k] > max_share * N:
+                break
+            value = score(sick[k], C * inside[k] / N)
+            if value > best:
+                best, members = value, sorted(order[:k + 1].tolist())
+    return best, members
+```
+
+You tried hundreds of circles, so the best one *always* looks impressive. For a p-value, scatter the C cases at random over the animals many times, note the best score each time, and compare: the same "maximum" trick as for GWAS in module 22.
+:::
+
+::::
+
+
+## Values between the points: interpolation
+
+Rain was measured at 20 stations; what fell on your farm? **Inverse distance weighting (IDW)** takes a mean in which close stations count more: $w_i = 1/d_i^{\,p}$, often with p = 2.
+
+
+:::: {#q28-04 .exercise level="medium" title="Inverse distance weighting"}
+
+`idw(xy, values, points, p=2)` returns the estimate for each row of `points`. If a point lies exactly on a station (distance < 1e-12), return the station's value.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Inverse distance weighting
+def idw(xy, values, points, p=2):
+    pass
+```
+
+```{.python .tests}
+_s = np.array([[0.0, 0], [10, 0]]); _v = np.array([10.0, 20])
+assert np.allclose(idw(_s, _v, np.array([[5.0, 0], [0, 0], [2, 0]])), [15, 10, (10 / 4 + 20 / 64) / (1 / 4 + 1 / 64)])
+_r = np.random.default_rng(1); _q = idw(_r.random((30, 2)), _r.random(30), _r.random((50, 2)))
+assert _q.shape == (50,) and _q.min() >= 0 and _q.max() <= 1
+assert np.allclose(idw(_s, _v, np.array([[2.0, 0]]), p=30), 10), "A large p means: take the nearest"
+```
+
+::: {.hint}
+A distance table points × stations by broadcasting, then `np.maximum(D, 1e-12)`.
+:::
+
+::: {.hint}
+After computing the estimates, replace those with a station at distance 0.
+:::
+
+::: {.solution}
+```python
+def idw(xy, values, points, p=2):
+    D = np.sqrt(((points[:, None] - xy[None]) ** 2).sum(axis=2))
+    nearest = D.min(axis=1, keepdims=True)
+    weights = (np.maximum(nearest, 1e-12) / np.maximum(D, 1e-12)) ** p
+    estimate = weights @ values / weights.sum(axis=1)
+    exact = nearest[:, 0] < 1e-12
+    estimate[exact] = values[D[exact].argmin(axis=1)]
+    return estimate
+```
+
+Dividing by the nearest distance keeps the weights between 0 and 1 and avoids overflow for large p. IDW can never predict above the highest station, gives no error bar, and treats five stations on one hill as five independent witnesses. Kriging repairs all three.
+:::
+
+::::
+
+
+### The variogram and kriging
+
+The **variogram** shows how unlike two places become with distance: half the mean squared difference of pairs, by distance class. It rises from the **nugget** (noise even at distance 0) to the **sill** (no more relation), which it reaches at the **range**. **Kriging** uses it to give the best weights and an honest error. It is BLUP with "relationship = closeness on the map": the same mathematics as module 26, with farms in place of relatives. The advanced project proves it.
+
+## With GeoPandas
+
+On your computer, **GeoPandas** handles real map files (shapefiles, GeoJSON), and joins points to regions:
+
+```python
+import geopandas as gpd
+districts = gpd.read_file("districts.geojson").to_crs(4326)
+points = gpd.GeoDataFrame(farms, geometry=gpd.points_from_xy(farms["lon"], farms["lat"]), crs=4326)
+joined = gpd.sjoin(points, districts[["name", "geometry"]], predicate="within")
+rates = joined.groupby("name")[["cases", "animals"]].sum()
+districts = districts.set_index("name").join(rates)
+districts["rate"] = districts["cases"] / districts["animals"]
+districts.plot("rate", legend=True, missing_kwds={"color": "lightgrey"})
+```
+
+Behind `sjoin` is a classic question: is a point inside a polygon?
+
+
+:::: {#q28-05 .exercise level="hard" title="Point in polygon"}
+
+Draw a ray from the point to the right. If it crosses the border an **odd** number of times, the point is inside. `inside(x, y, polygon)` gets a list of corners `(x, y)` (the last one is joined to the first) and returns True or False. Points exactly on the border are not tested.
+
+```{.python .starter}
+# Point in polygon
+def inside(x, y, polygon):
+    pass
+```
+
+```{.python .tests}
+_q = [(0, 0), (4, 0), (4, 4), (0, 4)]
+assert inside(2, 2, _q) is True and inside(5, 2, _q) is False and inside(-1, 2, _q) is False
+_u = [(0, 0), (6, 0), (6, 6), (4, 6), (4, 2), (2, 2), (2, 6), (0, 6)]
+assert inside(3, 4, _u) is False, "In the opening of the U"
+assert inside(1, 4, _u) is True and inside(5, 4, _u) is True
+assert inside(1, 2, [(0, 0), (2, 2), (0, 4)]) is True, "The ray meets a corner"
+```
+
+::: {.hint}
+An edge from (x1, y1) to (x2, y2) matters only if one end is above y and the other is not: `(y1 > y) != (y2 > y)`.
+:::
+
+::: {.hint}
+It is crossed to the right of the point if x < x1 + (y − y1)(x2 − x1)/(y2 − y1). Flip a True/False switch each time.
+:::
+
+::: {.solution}
+```python
+def inside(x, y, polygon):
+    result = False
+    for (x1, y1), (x2, y2) in zip(polygon, polygon[1:] + polygon[:1]):
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            result = not result
+    return result
+```
+
+Using `>` for both ends counts a corner exactly once, which settles the difficult case where the ray passes through a corner. The same ten lines tell a GPS collar whether a cow has left the pasture: a **virtual fence**.
+:::
+
+::::
+
+
+## Field study in grazing ecology
+
+**Spatial assumptions.** Inverse-distance weighting assumes nearby measurements are more informative. A river can invalidate this even at short distances. Use distances in a suitable projected coordinate system and hold out entire regions when testing transport to new territory.
+
+
+:::: {#field28 .exercise level="hard" title="An estimate at the fence"}
+
+Given nonempty (distance in metres, grass height) pairs, use inverse squared distances. If there are exact matches, average only those matches.
+
+```{.python .starter}
+def height(pairs):
+    # Check zero distance before forming any reciprocal.
+    pass
+```
+
+```{.python .tests}
+assert height([(1,10),(2,20)]) == 12
+assert height([(0,2),(0,4),(1,9)]) == 3
+```
+
+::: {.hint}
+Check zero distance before forming any reciprocal.
+:::
+
+::: {.solution}
+```python
+def height(pairs):
+    same = [v for d,v in pairs if d == 0]
+    if same:
+        return sum(same)/len(same)
+    return sum(v/d**2 for d,v in pairs)/sum(1/d**2 for d,v in pairs)
+```
+
+Doubling distance divides weight by four. Normalising keeps the estimate between the observed extremes.
+:::
+
+::::
+
+
+## The maths behind it: variogram and covariance
+
+If values have variance σ² and the covariance at distance d is C(d), then half the mean squared difference is
+
+$$\gamma(d) = \tfrac12 E\big[(z(s) - z(s+d))^2\big] = \sigma^2 - C(d)$$
+
+"Unlikeness" and "likeness" are two views of one thing. A common model is the exponential one: $C(d) = \sigma^2 e^{-d/r}$. At d = 3r only 5% of the relation is left.
+
+## Practice
+
+
+:::: {#q28-06 .exercise level="easy" title="Farms in the control zone"}
+
+After an outbreak at a farm, all farms within `radius` km are closed. `zone(farms, name, radius)` gets a DataFrame with `farm`, `lat`, `lon`, `animals` and returns `(sorted list of the other farms in the zone, number of animals in them)`. Use the haversine distance (given as `haversine`).
+
+```{.python .setup}
+import numpy as np, pandas as pd
+def haversine(lat1, lon1, lat2, lon2):
+    lat1, lon1, lat2, lon2 = map(np.radians, (lat1, lon1, lat2, lon2))
+    a = np.sin((lat2 - lat1) / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2) ** 2
+    return 2 * 6371 * np.arcsin(np.sqrt(a))
+```
+
+```{.python .starter}
+# Farms in the control zone
+def zone(farms, name, radius):
+    pass
+```
+
+```{.python .tests}
+_f = pd.DataFrame({"farm": ["A", "B", "C", "D"], "lat": [10, 10.05, 10.5, 9.95], "lon": [8, 8, 8, 8.0], "animals": [50, 20, 30, 40]})
+assert zone(_f, "A", 10) == (["B", "D"], 60)
+assert zone(_f, "C", 10) == ([], 0)
+```
+
+::: {.hint}
+`centre = farms.set_index("farm").loc[name]`.
+:::
+
+::: {.solution}
+```python
+def zone(farms, name, radius):
+    centre = farms.set_index("farm").loc[name]
+    d = haversine(centre["lat"], centre["lon"], farms["lat"], farms["lon"])
+    near = farms[(d <= radius) & (farms["farm"] != name)]
+    return sorted(near["farm"]), int(near["animals"].sum())
+```
+
+Real veterinary rules work in this way, usually with a protection zone of 3 km and a surveillance zone of 10 km. The straight-line distance ignores rivers and roads, but it is quick and fair.
+:::
+
+::::
+
+
+
+:::: {#q28-07 .exercise level="medium" title="An empirical variogram"}
+
+`variogram(xy, z, edges)` returns `(gamma, count)` for the distance classes edges[i] ≤ d < edges[i+1]: half the mean squared difference of all pairs (each pair once), `nan` for empty classes.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# An empirical variogram
+def variogram(xy, z, edges):
+    pass
+```
+
+```{.python .tests}
+_g, _c = variogram(np.array([[0.0, 0], [1, 0], [2, 0]]), np.array([1.0, 3, 6]), [0, 1.5, 2.5, 9])
+assert _g[:2].tolist() == [3.25, 12.5] and np.isnan(_g[2]) and _c.tolist() == [2, 1, 0]
+_r = np.random.default_rng(1); _xy = _r.random((400, 2)) * 100; _z = _r.normal(size=400)
+assert np.allclose(variogram(_xy, _z, [0, 20, 40, 60])[0], 1, atol=.15), "Pure noise is flat"
+```
+
+::: {.hint}
+`i, j = np.triu_indices(len(z), 1)` lists each pair once.
+:::
+
+::: {.solution}
+```python
+def variogram(xy, z, edges):
+    i, j = np.triu_indices(len(z), 1)
+    d = np.sqrt(((xy[i] - xy[j]) ** 2).sum(axis=1))
+    half = 0.5 * (z[i] - z[j]) ** 2
+    gamma, count = [], []
+    for low, high in zip(edges, edges[1:]):
+        mask = (d >= low) & (d < high)
+        count.append(int(mask.sum()))
+        gamma.append(half[mask].mean() if mask.any() else np.nan)
+    return np.array(gamma), np.array(count)
+```
+
+Always look at the counts: a class with five pairs says nothing. If the variogram never levels off, there is probably a trend over the region that you should remove first.
+:::
+
+::::
+
+
+## Projects
+
+
+:::: {#j28-1 .exercise level="project" title="Beginner project: a vaccination tour"}
+
+A vet starts at a farm and visits all others. `tour(xy, start)` uses the greedy rule "always go to the nearest farm not yet visited" (ties: the lowest number) and returns the list of farm numbers. `length(xy, order)` is the length of the way **including the way home**. `improve(xy, order)` applies **2-opt**: reverse any piece `order[i:j]` (1 ≤ i < j ≤ n) if this makes the tour shorter by more than 1e-9, and repeat until nothing helps. The start stays first.
+
+```{.python .setup}
+import numpy as np
+```
+
+```{.python .starter}
+# Beginner project: a vaccination tour
+def length(xy, order):
+    pass
+
+def tour(xy, start):
+    pass
+
+def improve(xy, order):
+    pass
+```
+
+```{.python .tests}
+_q = np.array([[0.0, 0], [0, 1], [1, 1], [1, 0]])
+assert np.isclose(length(_q, [0, 1, 2, 3]), 4)
+assert tour(np.array([[0.0, 0], [5, 0], [1, 0], [2, 0]]), 0) == [0, 2, 3, 1]
+assert np.isclose(length(_q, improve(_q, [0, 2, 1, 3])), 4), "Crossing ways are untangled"
+_r = np.random.default_rng(4).random((40, 2)); _t = tour(_r, 3); _i = improve(_r, _t)
+assert _i[0] == 3 and sorted(_i) == list(range(40))
+assert length(_r, _i) < .95 * length(_r, _t)
+```
+
+::: {.hint}
+A distance table made once makes everything faster. `np.roll(order, -1)` gives the next stop of each stop.
+:::
+
+::: {.solution}
+```python
+def length(xy, order):
+    p = xy[np.array(order)]
+    return float(np.sqrt(((p - np.roll(p, -1, axis=0)) ** 2).sum(axis=1)).sum())
+
+def tour(xy, start):
+    order, left = [start], set(range(len(xy))) - {start}
+    while left:
+        here = xy[order[-1]]
+        order.append(min(left, key=lambda i: (((xy[i] - here) ** 2).sum(), i)))
+        left.remove(order[-1])
+    return order
+
+def improve(xy, order):
+    order, best, better = list(order), length(xy, order), True
+    while better:
+        better = False
+        for i in range(1, len(order) - 1):
+            for j in range(i + 2, len(order) + 1):
+                new = order[:i] + order[i:j][::-1] + order[j:]
+                value = length(xy, new)
+                if value < best - 1e-9:
+                    order, best, better = new, value, True
+    return order
+```
+
+This is the **travelling salesman problem**. With 40 farms there are about 10⁴⁶ possible tours, so nobody tries them all. A quick rule plus local improvement usually comes within a few percent of the best. The greedy rule alone is typically around 25% too long.
+:::
+
+::::
+
+
+
+:::: {#j28-2 .exercise level="project" title="Intermediate project: how far does the disease reach?"}
+
+Use the farm data to fit a **spatial risk model** by maximum likelihood: the chance that an animal on farm i is sick is $p_i = b + a\,e^{-(d_i/s)^2}$, where $d_i$ is the distance in km to an unknown source (x₀, y₀), b the background risk, a the extra risk at the source, and s the reach. Cases are binomial.
+
+- `risk(params, xy)`: params = (x0, y0, b, a, s); returns the p of all farms, limited to 1e-6 … 1 − 1e-6.
+- `fit(xy, animals, cases)`: minimise the negative log likelihood with `scipy.optimize.minimize` (Nelder-Mead), starting from **each of the 5 farms with the highest rate** as the source, and return the best parameters (s positive).
+- `improvement(xy, animals, cases)`: 2 × (log likelihood of the model − log likelihood of one constant risk).
+
+```{.python .setup}
+import numpy as np, pandas as pd
+from scipy import stats
+from scipy.optimize import minimize
+```
+
+```{.python .starter}
+# Intermediate project: how far does the disease reach?
+def risk(params, xy):
+    pass
+
+def fit(xy, animals, cases):
+    pass
+
+def improvement(xy, animals, cases):
+    pass
+```
+
+```{.python .tests}
+_d = pd.read_csv("data/farms.csv"); _xy = np.column_stack([(_d.lon - 8.5) * 109.6, (_d.lat - 10.2) * 110.6]); _n, _k = _d.animals.to_numpy(), _d.cases.to_numpy()
+_p = fit(_xy, _n, _k)
+assert np.hypot(_p[0], _p[1]) < 6, "The source was planted at (0, 0)"
+assert abs(_p[2] - .03) < .025 and abs(_p[3] - .45) < .15 and abs(_p[4] - 22) < 7
+assert improvement(_xy, _n, _k) > 100
+_r = np.random.default_rng(2); assert improvement(_xy, _n, _r.binomial(_n, .1)) < 25, "No source, little improvement"
+```
+
+::: {.hint}
+`-stats.binom.logpmf(cases, animals, risk(params, xy)).sum()` is the function to minimise.
+:::
+
+::: {.hint}
+A good start: x0, y0 = the farm; b = the 20% quantile of the rates; a = its rate − b; s = 20. Use `options={"maxiter": 4000, "maxfev": 4000}`.
+:::
+
+::: {.solution}
+```python
+def risk(params, xy):
+    x0, y0, b, a, s = params
+    d2 = (xy[:, 0] - x0) ** 2 + (xy[:, 1] - y0) ** 2
+    return np.clip(b + a * np.exp(-d2 / s ** 2), 1e-6, 1 - 1e-6)
+
+def loss(params, xy, animals, cases):
+    return -stats.binom.logpmf(cases, animals, risk(params, xy)).sum()
+
+def fit(xy, animals, cases):
+    rate = cases / animals
+    low, best = np.quantile(rate, 0.2), None
+    for i in np.argsort(-rate)[:5]:
+        start = [xy[i, 0], xy[i, 1], low, max(rate[i] - low, 0.01), 20.0]
+        result = minimize(loss, start, args=(xy, animals, cases), method="Nelder-Mead",
+                          options={"maxiter": 4000, "maxfev": 4000})
+        if best is None or result.fun < best.fun:
+            best = result
+    params = best.x.copy()
+    params[4] = abs(params[4])
+    return params
+
+def improvement(xy, animals, cases):
+    model = -loss(fit(xy, animals, cases), xy, animals, cases)
+    constant = stats.binom.logpmf(cases, animals, cases.sum() / animals.sum()).sum()
+    return float(2 * (model - constant))
+```
+
+From 60 farms you located a source that nobody had seen. John Snow did it by eye on a map of cholera deaths in London in 1854, and found the water pump. Several starts are needed because this likelihood has more than one hill. The model assumes one round source; look at the residuals on a map to see whether there is a second.
+:::
+
+::::
+
+
+
+:::: {#j28-3 .exercise level="project" title="Advanced project: kriging is BLUP"}
+
+`krige(xy, z, points, sill, rng_km, nugget)`: **ordinary kriging** with covariance $C(d) = \text{sill}\cdot e^{-d/\text{range}}$ between different places; the nugget is added to the diagonal for the measured values. Return `(prediction, sd)` for the true value (without nugget) at each point:
+
+$$\hat\mu = \frac{\mathbf 1^\top\mathbf V^{-1}\mathbf z}{\mathbf 1^\top\mathbf V^{-1}\mathbf 1} \qquad \hat z_0 = \hat\mu + \mathbf c_0^\top\mathbf V^{-1}(\mathbf z - \hat\mu) \qquad \mathrm{sd}^2 = \text{sill} - \mathbf c_0^\top\mathbf V^{-1}\mathbf c_0 + \frac{(1 - \mathbf 1^\top\mathbf V^{-1}\mathbf c_0)^2}{\mathbf 1^\top\mathbf V^{-1}\mathbf 1}$$
+
+`fit_covariance(xy, z)`: find sill, range and nugget by REML (minimise over their logs with Nelder-Mead; start: 0.7 × variance, a quarter of the largest distance, 0.3 × variance). `loo(xy, z, params)`: leave-one-out: predict each place from all the others and return the array of errors (z − prediction).
+
+```{.python .setup}
+import numpy as np
+from scipy.optimize import minimize
+```
+
+```{.python .starter}
+# Advanced project: kriging is BLUP
+def krige(xy, z, points, sill, rng_km, nugget):
+    pass
+
+def fit_covariance(xy, z):
+    pass
+
+def loo(xy, z, params):
+    pass
+```
+
+```{.python .tests}
+_r = np.random.default_rng(3); _xy = _r.random((180, 2)) * 100; _D = np.sqrt(((_xy[:, None] - _xy[None]) ** 2).sum(2))
+_u = 20 + np.linalg.cholesky(4 * np.exp(-_D / 25) + 1e-9 * np.eye(180)) @ _r.normal(size=180); _z = _u + _r.normal(0, .5, 180)
+_m, _s = krige(_xy[:140], _z[:140], _xy[140:], 4, 25, .25)
+assert np.sqrt(((_m - _u[140:]) ** 2).mean()) < .75 * _u[140:].std()
+assert .85 <= (np.abs(_m - _u[140:]) < 1.96 * _s).mean() <= 1, "The error bars are honest"
+_a, _b = krige(_xy[:5], _z[:5], _xy[:5], 4, 25, 0); assert np.allclose(_a, _z[:5]) and np.allclose(_b, 0, atol=1e-5), "Without nugget it passes through the data"
+_f, _g = krige(_xy[:50], _z[:50], np.array([[9999.0, 9999]]), 4, 25, .25); assert _g[0] > 2, "Far away: only the mean, and a large error"
+_p = fit_covariance(_xy, _z); assert 1 < _p[0] < 14 and 6 < _p[1] < 120 and .02 < _p[2] < .9
+_e = loo(_xy[:60], _z[:60], (4, 25, .25)); assert _e.shape == (60,) and np.isclose(_e[0], _z[0] - krige(_xy[1:60], _z[1:60], _xy[:1], 4, 25, .25)[0][0])
+```
+
+::: {.hint}
+Write a helper for the distance table between two sets of points. V = C(D) + nugget · I.
+:::
+
+::: {.hint}
+REML with a constant mean: ½[ln|V| + ln(1ᵀV⁻¹1) + (z − μ̂)ᵀV⁻¹(z − μ̂)].
+:::
+
+::: {.hint}
+If the search leads to a matrix that cannot be handled, return a very large number (catch `np.linalg.LinAlgError`).
+:::
+
+::: {.solution}
+```python
+def distances(a, b):
+    return np.sqrt(((a[:, None] - b[None]) ** 2).sum(axis=2))
+
+def krige(xy, z, points, sill, rng_km, nugget):
+    V = sill * np.exp(-distances(xy, xy) / rng_km) + nugget * np.eye(len(z))
+    c0 = sill * np.exp(-distances(xy, points) / rng_km)
+    solved = np.linalg.solve(V, np.column_stack([np.ones(len(z)), z, c0]))
+    one, vz, vc = solved[:, 0], solved[:, 1], solved[:, 2:]
+    total = one.sum()
+    mu = vz.sum() / total
+    prediction = mu + c0.T @ (vz - mu * one)
+    variance = sill - (c0 * vc).sum(axis=0) + (1 - vc.sum(axis=0)) ** 2 / total
+    return prediction, np.sqrt(np.clip(variance, 0, None))
+
+def fit_covariance(xy, z):
+    D, n = distances(xy, xy), len(z)
+
+    def loss(logs):
+        sill, r, nugget = np.exp(np.clip(logs, -15, 15))
+        V = sill * np.exp(-D / r) + nugget * np.eye(n)
+        try:
+            solved = np.linalg.solve(V, np.column_stack([np.ones(n), z]))
+        except np.linalg.LinAlgError:
+            return 1e12
+        total = solved[:, 0].sum()
+        mu = solved[:, 1].sum() / total
+        quadratic = (z - mu) @ (solved[:, 1] - mu * solved[:, 0])
+        value = 0.5 * (np.linalg.slogdet(V)[1] + np.log(total) + quadratic)
+        return value if np.isfinite(value) else 1e12
+
+    start = np.log([0.7 * z.var(), D.max() / 4, 0.3 * z.var()])
+    result = minimize(loss, start, method="Nelder-Mead", options={"maxiter": 600})
+    return tuple(np.exp(result.x))
+
+def loo(xy, z, params):
+    keep = ~np.eye(len(z), dtype=bool)
+    return np.array([z[i] - krige(xy[k], z[k], xy[i:i + 1], *params)[0][0] for i, k in enumerate(keep)])
+```
+
+Compare the formula with GBLUP in module 26: $h^2\mathbf K$ has become $C(d)$, and $1-h^2$ the nugget. A gold mine, a bull and a weather map are predicted by the same equation. D. G. Krige developed it for South African gold mines in 1951, at the very time when Henderson developed BLUP for cows. In machine learning it is called **Gaussian process regression**.
+:::
+
+::::
+
+
+**Read more:** [GeoPandas introduction](https://geopandas.org/en/stable/getting_started/introduction.html); [*Geographic Data Science with Python*](https://geographicdata.science/book/intro.html) (free).

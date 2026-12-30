@@ -1,0 +1,689 @@
+# Practice: functions {#sec-practice-06 .unnumbered}
+
+::: {.lead}
+You learn to program by programming. Everything on this page is checked in your browser.
+:::
+
+The **warm-up set** checks the basics. The **problem set** is harder and mixes in Rosalind-style questions and games. The three **projects** at the end grow from beginner to advanced. Solve an example by hand before you type, and open the hints one at a time.
+
+## Warm-up set
+
+@ex p06-01 | easy | Reverse complement function
+Write `revcomp(seq)` that **returns** the reverse complement of an uppercase DNA string.
+@code
+def revcomp(seq):
+    """Return the reverse complement of DNA seq."""
+    # YOUR CODE HERE
+    pass
+@test
+assert revcomp("AAAACCCGGT") == "ACCGGGTTTT"
+assert revcomp("ATGC") == "GCAT"
+assert revcomp("") == ""
+@hint
+A dict `{"A": "T", ...}` maps each base to its partner. Walk the sequence backwards (`seq[::-1]` or `reversed(seq)`).
+@sol
+def revcomp(seq):
+    """Return the reverse complement of DNA seq."""
+    pair = {"A": "T", "T": "A", "G": "C", "C": "G"}
+    return "".join(pair[b] for b in reversed(seq))
+@why
+A dict lookup per base avoids the replace-chain trap from module 2. `"".join(...)` glues the letters into one string.
+@end
+
+
+@ex p06-02 | easy | Palindromic restriction sites
+Many restriction enzymes cut at sites that equal their own reverse complement (e.g. EcoRI `GAATTC`). Write `is_palindromic(seq)` that returns `True`/`False`. **Reuse `revcomp`.**
+@code
+def is_palindromic(seq):
+    # YOUR CODE HERE
+    pass
+@setup
+def revcomp(seq):
+    """Return the reverse complement of DNA seq."""
+    pair = {"A": "T", "T": "A", "G": "C", "C": "G"}
+    return "".join(pair[b] for b in reversed(seq))
+@test
+assert is_palindromic("GAATTC") == True
+assert is_palindromic("GGATCC") == True
+assert is_palindromic("GAATTA") == False
+assert is_palindromic("ATG") == False
+@hint
+One line. A comparison already is `True`/`False`.
+@sol
+def is_palindromic(seq):
+    return seq == revcomp(seq)
+@why
+**Functions build on functions.** Never write `if x == y: return True else: return False` — just `return x == y`.
+@end
+
+
+@ex p06-03 | medium | Count a k-mer, with or without overlaps
+Write `count_kmer(seq, kmer, overlap=True)`. With `overlap=True` count all (overlapping) occurrences; with `overlap=False` behave like `str.count`.
+@code
+def count_kmer(seq, kmer, overlap=True):
+    # YOUR CODE HERE
+    pass
+@test
+assert count_kmer("AAAA", "AA") == 3
+assert count_kmer("AAAA", "AA", overlap=False) == 2
+assert count_kmer("GATATATGCATATACTT", "ATAT") == 3
+assert count_kmer("ACGT", "GG") == 0
+@hint
+Handle the simple case first and `return` early. For overlaps use the sliding window from module 4.
+@sol
+def count_kmer(seq, kmer, overlap=True):
+    if not overlap:
+        return seq.count(kmer)
+    k = len(kmer)
+    return sum(1 for i in range(len(seq) - k + 1) if seq[i:i+k] == kmer)
+@why
+**Early return** for the easy branch keeps the rest of the function un-indented and readable. A default parameter changes behaviour without breaking existing calls.
+@end
+
+
+@ex p06-04 | easy | Summary statistics (return several values)
+Write `stats(values)` returning a tuple `(minimum, maximum, mean)` with the mean rounded to 2 decimals. Don't use `statistics` or NumPy.
+@code
+def stats(values):
+    # YOUR CODE HERE
+    pass
+@test
+assert stats([350, 680, 300]) == (300, 680, 443.33)
+assert stats([5]) == (5, 5, 5.0)
+lo, hi, avg = stats([1, 2, 3, 4])
+assert (lo, hi, avg) == (1, 4, 2.5)
+@hint
+`return a, b, c` returns a tuple. `sum`, `len`, `min`, `max` are built-ins.
+@sol
+def stats(values):
+    mean = round(sum(values) / len(values), 2)
+    return min(values), max(values), mean
+@why
+The caller can unpack: `lo, hi, avg = stats(...)`. This is how you return "several answers" from one function.
+@end
+
+
+@ex p06-05 | medium | Digital root (recursion)
+The digital root: sum the digits of a non-negative integer; if the result has more than one digit, repeat. Write `digital_root(n)` **recursively**.
+
+`942 → 9+4+2 = 15 → 1+5 = 6`
+@code
+def digital_root(n):
+    # YOUR CODE HERE
+    pass
+@test
+assert digital_root(942) == 6
+assert digital_root(5) == 5
+assert digital_root(0) == 0
+assert digital_root(132189) == 6
+@hint
+Base case: `n < 10`. Otherwise compute the digit sum (convert to `str`, loop over characters) and call yourself on it.
+@sol
+def digital_root(n):
+    if n < 10:                                   # base case: already one digit
+        return n
+    digit_sum = sum(int(d) for d in str(n))      # str() lets us visit each digit
+    return digital_root(digit_sum)               # smaller problem
+@why
+Every recursion: **what is the smallest case I can answer directly?** and **how do I shrink the problem?** Here the number of digits shrinks each call, so it must terminate.
+@end
+
+
+@ex p06-06 | hard | A recursive f(n), with memory
+Let `f(n) = n` if `n < 40`, else `f(n-40) + f(n-20) + f(n-10)`. Written directly, it recomputes the same values many times (`f(400)` takes forever). Write `f_fast(n, memo=None)` using a dict to **remember** answers already computed.
+@code
+def f_fast(n, memo=None):
+    if memo is None:
+        memo = {}
+    # YOUR CODE HERE
+    pass
+@test
+assert f_fast(57) == 125
+assert f_fast(200) == 418240
+assert f_fast(179) == 115559
+@hint
+Before computing, check `if n in memo: return memo[n]`. After computing, store `memo[n] = ...`.
+@sol
+def f_fast(n, memo=None):
+    if memo is None:
+        memo = {}
+    if n < 40:
+        return n
+    if n in memo:                       # already computed? reuse it
+        return memo[n]
+    memo[n] = f_fast(n - 40, memo) + f_fast(n - 20, memo) + f_fast(n - 10, memo)
+    return memo[n]
+@why
+**Memoisation** = recursion + dict. (Why `memo=None` and not `memo={}`? A default `{}` is created once and shared between calls — a famous Python gotcha.) This is a bonus-level idea; good to mention in an exam if asked about speed.
+@end
+
+
+@ex p06-07 | medium | Fix the broken function
+The function below should return the list of sequences that are at least `min_len` long, **sorted by length** (shortest first). It has 3 bugs. Fix it and **comment each fix**.
+@code
+def long_seqs(seqs, min_len):
+    result = []
+    for s in seqs:
+        if len(s) > min_len:
+            result.append(s)
+        return result.sort(key=len)
+@test
+assert long_seqs(["ATG", "A", "GGCC", "TT"], 2) == ["TT", "ATG", "GGCC"]
+assert long_seqs(["AAAA"], 5) == []
+assert long_seqs([], 1) == []
+@hint
+Look at (1) the comparison vs "at least", (2) the indentation of `return`, (3) what `.sort()` returns.
+@sol
+def long_seqs(seqs, min_len):
+    result = []
+    for s in seqs:
+        if len(s) >= min_len:        # fix 1: "at least" means >=, not >
+            result.append(s)
+    return sorted(result, key=len)   # fix 2: return OUTSIDE the loop (dedented)
+                                     # fix 3: .sort() returns None -> use sorted()
+@why
+A `return` inside the loop exits after the **first** element — a very common bug that indentation hides. Read your code aloud: "for each s… if… append… and then return" — you'd notice it.
+@end
+
+
+## Problem set
+
+@ex s06-01 | medium | Flatten a gene-family tree
+*Source: Edabit-style (recursion)*
+
+Gene families are stored as nested lists of any depth, e.g. `["TP53", ["TP63", ["TP73"]], "MDM2"]`. Write `flatten(tree)` returning a flat list of all names in left-to-right order. Use **recursion**.
+@code
+def flatten(tree):
+    # YOUR CODE HERE
+    pass
+@test
+assert flatten(["TP53", ["TP63", ["TP73"]], "MDM2"]) == ["TP53", "TP63", "TP73", "MDM2"]
+assert flatten([]) == []
+assert flatten([[[["deep"]]], "x", [["y", ["z"]]]]) == ["deep", "x", "y", "z"]
+@hint
+Loop over items. A string → keep it. A list → it's a smaller version of the same problem.
+@hint
+`append(x)` adds x as ONE element; `extend(list)` adds each element of the list.
+@sol
+def flatten(tree):
+    out = []
+    for item in tree:
+        if isinstance(item, list):
+            out.extend(flatten(item))    # a sub-tree: flatten it the same way (trust the recursion)
+        else:
+            out.append(item)             # a leaf: keep it
+    return out
+@why
+Ask one question per item: is this a list or a name? A name is kept; a list is the same problem in a smaller size, so the function calls itself. `extend` adds the items one by one, `append` would add the whole list as one item.
+@end
+
+
+@ex s06-02 | medium | Enumerating gene orders
+*Source: [Rosalind PERM](https://rosalind.info/problems/perm/)*
+
+`perms(items)` returns **all permutations** of a list as a list of tuples, in lexicographic order of positions (the order you'd get by choosing the first element first). Recursive, no `itertools`.
+
+`perms([1, 2, 3])` → `[(1,2,3), (1,3,2), (2,1,3), (2,3,1), (3,1,2), (3,2,1)]`
+@code
+def perms(items):
+    # YOUR CODE HERE
+    pass
+@test
+assert perms([1, 2, 3]) == [(1, 2, 3), (1, 3, 2), (2, 1, 3), (2, 3, 1), (3, 1, 2), (3, 2, 1)]
+assert perms([]) == [()]
+assert len(perms(list(range(6)))) == 720
+assert len(set(perms(list(range(5))))) == 120
+@hint
+Choose the first element (n ways), then you need all permutations of the remaining n−1 elements — the same problem, smaller.
+@hint
+The empty list has exactly one permutation: the empty tuple `()` → return `[()]`, not `[]`.
+@sol
+def perms(items):
+    if len(items) == 0:
+        return [()]                                    # exactly one way to order nothing
+    result = []
+    for i, first in enumerate(items):
+        rest = items[:i] + items[i + 1:]              # everything except the chosen first
+        for p in perms(rest):
+            result.append((first,) + p)
+    return result
+@why
+The base case `[()]` vs `[]` is subtle: with `[]` the loop would multiply by zero and return nothing. "One way to do nothing" is the classic combinatorics base case.
+@end
+
+
+@ex s06-03 | hard | Ordered k-mers over a custom alphabet
+*Source: [Rosalind LEXF](https://rosalind.info/problems/lexf/)*
+
+`all_words(alphabet, k)` returns every string of length `k` over `alphabet` (a string whose order defines "alphabetical"), sorted by **that** order. Recursive.
+
+`all_words("TAGC", 2)` starts `["TT", "TA", "TG", "TC", "AT", ...]`
+@code
+def all_words(alphabet, k):
+    # YOUR CODE HERE
+    pass
+@test
+w = all_words("TAGC", 2)
+assert w[:5] == ["TT", "TA", "TG", "TC", "AT"] and len(w) == 16 and w[-1] == "CC"
+assert all_words("AB", 3) == ["AAA", "AAB", "ABA", "ABB", "BAA", "BAB", "BBA", "BBB"]
+assert all_words("ACGT", 0) == [""]
+@hint
+Words of length k = every letter + every word of length k−1. The loop order in the comprehension decides the sort order.
+@sol
+def all_words(alphabet, k):
+    if k == 0:
+        return [""]
+    shorter = all_words(alphabet, k - 1)
+    return [c + w for c in alphabet for w in shorter]   # first letter varies slowest
+@why
+Every word of length k is a first letter followed by a word of length k − 1. Trust the function for the shorter words and put each letter in front. With 4 letters there are 4ᵏ words, which grows very fast.
+@end
+
+
+@ex s06-04 | hard | Signed permutations
+*Source: [Rosalind SIGN](https://rosalind.info/problems/sign/)*
+
+In genome rearrangement, each gene has an orientation (+/−). `signed_perms(n)` returns all signed permutations of 1..n as a list of tuples: every ordering, combined with every choice of signs. Reuse your `perms` and write the sign part recursively. Return them sorted (Python tuple order).
+
+`n=2` → 8 permutations: `(-2,-1), (-2,1), (-1,-2), (-1,2), (1,-2), (1,2), (2,-1), (2,1)`
+@code
+def signed_perms(n):
+    # YOUR CODE HERE
+    pass
+@setup
+def perms(items):
+    if len(items) == 0:
+        return [()]                                    # exactly one way to order nothing
+    result = []
+    for i, first in enumerate(items):
+        rest = items[:i] + items[i + 1:]              # everything except the chosen first
+        for p in perms(rest):
+            result.append((first,) + p)
+    return result
+@test
+assert signed_perms(2) == [(-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1)]
+assert len(signed_perms(4)) == 24 * 16
+assert signed_perms(1) == [(-1,), (1,)]
+@hint
+Total = n! × 2ⁿ. Sign choices for a tuple = (+first or −first) × sign choices of the rest.
+@sol
+def signed_perms(n):
+    def signings(t):                       # all sign choices for one ordering
+        if len(t) == 0:
+            return [()]
+        tails = signings(t[1:])
+        return [(s * t[0],) + tail for s in (1, -1) for tail in tails]
+    out = []
+    for p in perms(list(range(1, n + 1))):
+        out.extend(signings(p))
+    return sorted(out)
+@why
+Two independent choices (order, signs) → nested enumeration, each handled by its own small recursive function.
+@end
+
+
+@ex s06-05 | hard | Build a processing pipeline
+*Source: Edabit-style (higher-order functions)*
+
+`pipeline(*funcs)` returns a **new function** that applies `funcs` left to right. Then build `dna_to_protein = pipeline(clean, transcribe, translate)` using the three helper functions you write (clean: strip whitespace/newlines and uppercase; transcribe: T→U; translate: until stop, code-string trick).
+@code
+def pipeline(*funcs):
+    # YOUR CODE HERE
+    pass
+
+def clean(s):
+    pass
+
+def transcribe(s):
+    pass
+
+def translate(rna):
+    pass
+
+dna_to_protein = None
+@test
+assert pipeline(str.upper, str.strip)("  acg ") == "ACG"
+assert pipeline()("unchanged") == "unchanged"
+assert dna_to_protein(" atggccaaa\nTAAggg ") == "MAK"
+assert dna_to_protein("ATG") == "M"
+@hint
+Define a function **inside** `pipeline` that loops over `funcs`, and return that inner function.
+@hint
+It collects any number of arguments into a tuple. `pipeline()` → empty tuple → the input comes back unchanged.
+@sol
+def pipeline(*funcs):
+    def run(x):
+        for f in funcs:            # funcs is remembered by run (a "closure")
+            x = f(x)
+        return x
+    return run                     # return the function itself, not run(x)
+
+def clean(s):
+    return "".join(s.split()).upper()      # split() with no args removes ALL whitespace
+
+def transcribe(s):
+    return s.replace("T", "U")
+
+def translate(rna):
+    aas = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+    b, protein = "UCAG", ""
+    for i in range(0, len(rna) - 2, 3):
+        c = rna[i:i + 3]
+        aa = aas[16 * b.index(c[0]) + 4 * b.index(c[1]) + b.index(c[2])]
+        if aa == "*":
+            break
+        protein += aa
+    return protein
+
+dna_to_protein = pipeline(clean, transcribe, translate)
+@why
+Functions are values: you can store them, pass them, return them. Workflow managers (Snakemake, Nextflow) are this idea at scale.
+@end
+
+
+@ex s06-06 | hard | Independent alleles
+*Source: [Rosalind LIA](https://rosalind.info/problems/lia/)*
+
+Tom (genotype AaBb) starts generation 0. Every organism in every generation mates with an AaBb partner and has exactly **2** children. Genes assort independently. Write `lia(k, N)`: the probability that **at least N** AaBb organisms belong to generation k, rounded to 3 decimals. Write your own `comb(n, r)`.
+
+`lia(2, 1)` → `0.684`
+@code
+def comb(n, r):
+    # YOUR CODE HERE
+    pass
+
+def lia(k, N):
+    # YOUR CODE HERE
+    pass
+@test
+assert comb(5, 2) == 10 and comb(10, 0) == 1 and comb(52, 5) == 2598960
+assert lia(2, 1) == 0.684
+assert lia(1, 2) == 0.062
+assert lia(5, 1) == 1.0
+assert lia(6, 17) == 0.433
+@hint
+Find the probability that ONE child of (anything × AaBb) is AaBb. Surprise: it's the same for every parent genotype.
+@hint
+Generation k has 2ᵏ independent organisms, each AaBb with p = 1/4 → binomial. P(X ≥ N) = Σᵢ₌N..n C(n,i) pⁱ(1−p)ⁿ⁻ⁱ.
+@hint
+Multiply and integer-divide step by step: `r = r * (n - k + i) // i`.
+@sol
+def comb(n, r):
+    result = 1
+    for i in range(1, r + 1):
+        result = result * (n - r + i) // i     # stays an exact integer at every step
+    return result
+
+def lia(k, N):
+    n = 2 ** k              # organisms in generation k
+    p = 0.25                # AaBb x AaBb -> P(Aa) * P(Bb) = 1/2 * 1/2, in EVERY generation
+    at_least = sum(comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(N, n + 1))
+    return round(at_least, 3)
+@why
+The genetics insight (crossing with AaBb always gives P(Aa)=1/2) reduces a scary multi-generation problem to one binomial — **think before you code**.
+@end
+
+
+@ex s06-07 | hard | Tower of Hanoi
+*Source: Game (puzzle)*
+
+Move `n` discs from peg `"A"` to peg `"C"` using `"B"`, never placing a larger disc on a smaller one. `hanoi(n)` returns the list of moves as `(from, to)` tuples, using the minimum number of moves (2ⁿ − 1).
+@code
+def hanoi(n, src="A", dst="C", via="B"):
+    # YOUR CODE HERE
+    pass
+@test
+def simulate(n, moves):
+    pegs = {"A": list(range(n, 0, -1)), "B": [], "C": []}
+    for a, b in moves:
+        disc = pegs[a].pop()
+        assert not pegs[b] or pegs[b][-1] > disc, f"illegal move {a}->{b}"
+        pegs[b].append(disc)
+    return pegs["C"] == list(range(n, 0, -1))
+
+assert hanoi(1) == [("A", "C")]
+assert hanoi(2) == [("A", "B"), ("A", "C"), ("B", "C")]
+for n in range(1, 11):
+    m = hanoi(n)
+    assert len(m) == 2 ** n - 1 and simulate(n, m)
+@hint
+Don't think about all discs. Think only about the **biggest** one.
+@hint
+To move the biggest disc, the n−1 smaller ones must be out of the way — on the spare peg. That's the same puzzle with n−1 discs and different peg roles.
+@sol
+def hanoi(n, src="A", dst="C", via="B"):
+    if n == 0:
+        return []
+    return (hanoi(n - 1, src, via, dst)     # 1. park the n-1 smaller discs on the spare peg
+            + [(src, dst)]                   # 2. move the biggest disc
+            + hanoi(n - 1, via, dst, src))   # 3. bring the n-1 discs on top of it
+@why
+The purest example of the recursive "leap of faith". Three lines solve any n.
+@end
+
+
+@ex s06-08 | extreme | Catalan numbers and RNA folding
+*Source: [Rosalind CAT](https://rosalind.info/problems/cat/)*
+
+A perfect **non-crossing** matching of an RNA string pairs every base (A–U, C–G) so that no two base-pair "arcs" cross. `noncrossing(rna)` returns the number of such matchings **modulo 1,000,000**. Use recursion with memoisation (a dict).
+
+`"AUAU"` → `2`
+@code
+def noncrossing(rna, memo=None):
+    # YOUR CODE HERE
+    pass
+@test
+assert noncrossing("AUAU") == 2
+assert noncrossing("") == 1
+assert noncrossing("AAUU") == 1
+assert noncrossing("AUG") == 0
+assert noncrossing("AU" * 10) == 16796            # the 10th Catalan number
+assert noncrossing("CGGCUGCUACGCGUAAGCCGGCUGCUACGCGUAAGC") == 736
+@hint
+Look only at base 0. It must pair with some base k. Which k are possible?
+@hint
+Because arcs can't cross, everything strictly between 0 and k must pair among itself, and everything after k must pair among itself. Two independent smaller problems → multiply.
+@hint
+The same substrings are solved again and again. Store results in a dict keyed by the substring.
+@sol
+def noncrossing(rna, memo=None):
+    if memo is None:
+        memo = {}
+    if len(rna) == 0:
+        return 1
+    if rna in memo:
+        return memo[rna]
+    pairs = {("A", "U"), ("U", "A"), ("C", "G"), ("G", "C")}
+    total = 0
+    for k in range(1, len(rna), 2):          # partner of base 0 must leave EVEN-length pieces
+        if (rna[0], rna[k]) in pairs:
+            inside = rna[1:k]                 # arcs can't cross, so inside and outside are independent
+            outside = rna[k + 1:]
+            total += noncrossing(inside, memo) * noncrossing(outside, memo)
+    memo[rna] = total % 1_000_000
+    return memo[rna]
+@why
+Split–multiply–sum recursion + memoisation is the skeleton of the **Nussinov** and **Zuker** RNA folding algorithms. The parity rule (k odd) prunes impossible splits.
+@end
+
+
+@ex s06-09 | extreme | Eight queens
+*Source: Game (backtracking)*
+
+Place `n` queens on an n×n board so that none attack each other (no shared row, column or diagonal). `n_queens(n)` returns the **number** of solutions. Use recursive backtracking: place one queen per row.
+
+`n_queens(8)` → `92`
+@code
+def n_queens(n):
+    # YOUR CODE HERE
+    pass
+@test
+assert n_queens(1) == 1
+assert n_queens(2) == 0 and n_queens(3) == 0
+assert n_queens(4) == 2
+assert n_queens(6) == 4
+assert n_queens(8) == 92
+@hint
+Exactly one queen per row. Fill row 0, then row 1, … For each row try every column that is not attacked.
+@hint
+Keep three sets: used columns, used `row − col` values (one diagonal direction) and used `row + col` values (the other).
+@hint
+Recurse into the next row with the updated sets; when the call returns, the loop simply tries the next column. Count 1 when `row == n`.
+@sol
+def n_queens(n):
+    def place(row, cols, diag1, diag2):
+        if row == n:                       # all rows filled -> one complete solution
+            return 1
+        count = 0
+        for c in range(n):
+            if c in cols or (row - c) in diag1 or (row + c) in diag2:
+                continue                   # attacked -> skip
+            count += place(row + 1, cols | {c}, diag1 | {row - c}, diag2 | {row + c})
+        return count
+    return place(0, set(), set(), set())
+@why
+**Backtracking** = recursion that explores a choice and automatically "undoes" it when returning (here by passing new sets instead of modifying shared ones). Same skeleton solves Sudoku and many motif-search problems.
+@end
+
+
+## Projects
+
+@ex j06-1 | project | Beginner project: a unit converter
+Write `to_kg(value, unit)` for `"kg"`, `"lb"` (1 lb = 0.4536 kg) and `"g"`, and `total_kg(items, unit="kg")`, which adds up a list of weights. An item is a plain number in the given unit or a tuple `(value, unit)` with its own. An unknown unit returns `None` from `to_kg`. Round only in `total_kg`, to 2 decimals.
+@code
+def to_kg(value, unit="kg"):
+    pass
+
+def total_kg(items, unit="kg"):
+    pass
+@test
+assert to_kg(5) == 5
+assert abs(to_kg(100, "lb") - 45.36) < 1e-9
+assert to_kg(500, "g") == 0.5
+assert to_kg(1, "stone") is None
+assert total_kg([10, 20]) == 30
+assert total_kg([100, (50, "kg"), (500, "g")], unit="lb") == 95.86
+assert total_kg([]) == 0
+@hint
+A dictionary of factors: `{"kg": 1, "lb": 0.4536, "g": 0.001}`.
+@hint
+`isinstance(item, tuple)` tells the two kinds of items apart, and `to_kg(*item)` unpacks a tuple.
+@sol
+def to_kg(value, unit="kg"):
+    factors = {"kg": 1, "lb": 0.4536, "g": 0.001}
+    if unit not in factors:
+        return None
+    return value * factors[unit]
+
+def total_kg(items, unit="kg"):
+    total = 0
+    for item in items:
+        total += to_kg(*item) if isinstance(item, tuple) else to_kg(item, unit)
+    return round(total, 2)
+@why
+Convert everything to **one** unit at the start, calculate, and round at the end. In 1999 NASA lost a Mars probe because two teams used different units.
+@end
+
+@ex j06-2 | project | Intermediate project: selection index and response
+Four functions that build on each other:
+
+- `mean(x)`
+- `heritability(parents, offspring)`: the slope of the regression of offspring on **mid-parent** values, $h^2 = \frac{\sum (x-\bar x)(y - \bar y)}{\sum (x-\bar x)^2}$
+- `selection_differential(values, share)`: the mean of the best share of the animals (at least one; `round(len * share)`) minus the mean of all
+- `response(h2, s)`: the breeder's equation $R = h^2 S$
+@code
+def mean(x):
+    pass
+
+def heritability(parents, offspring):
+    pass
+
+def selection_differential(values, share):
+    pass
+
+def response(h2, s):
+    pass
+@test
+assert mean([1, 2, 6]) == 3
+assert abs(heritability([1, 2, 3, 4], [2, 2.5, 3, 3.5]) - 0.5) < 1e-9
+assert abs(heritability([200, 220, 240], [210, 216, 222]) - 0.3) < 1e-9
+assert selection_differential([10, 20, 30, 40], 0.25) == 15
+assert selection_differential([1, 2, 3], 0.01) == 1
+assert abs(response(0.3, 20) - 6) < 1e-9
+@hint
+Use `mean` inside the other functions.
+@hint
+Best share: sort from high to low and slice the first k, with `k = max(1, round(len(values) * share))`.
+@sol
+def mean(x):
+    return sum(x) / len(x)
+
+def heritability(parents, offspring):
+    mx, my = mean(parents), mean(offspring)
+    top = sum((x - mx) * (y - my) for x, y in zip(parents, offspring))
+    bottom = sum((x - mx) ** 2 for x in parents)
+    return top / bottom
+
+def selection_differential(values, share):
+    k = max(1, round(len(values) * share))
+    best = sorted(values, reverse=True)[:k]
+    return mean(best) - mean(values)
+
+def response(h2, s):
+    return h2 * s
+@why
+**Heritability** ($h^2$) is the part of the differences between animals that is passed on. If the parents chosen are 20 kg better than average and $h^2 = 0.3$, their calves are expected to be 6 kg better. The other 14 kg were feed, care and luck. This small equation drives the whole of animal breeding.
+@end
+
+@ex j06-3 | project | Advanced project: the relationship matrix
+Program the tabular method. `relationship(pedigree)` gets a list of `(animal, sire, dam)`, sorted so that parents come first, with `None` for unknown. Return a dictionary of dictionaries `A`, where `A[x][y]` is the additive relationship:
+
+- $a_{jj} = 1 + \frac12 a_{\text{sire},\text{dam}}$ (the extra is 0 if a parent is unknown)
+- $a_{ij} = \frac12 (a_{i,\text{sire}_j} + a_{i,\text{dam}_j})$ for an older $i$; unknown parents add 0.
+
+Then `inbreeding(pedigree)` returns a dictionary animal → $F = a_{jj} - 1$.
+@code
+def relationship(pedigree):
+    pass
+
+def inbreeding(pedigree):
+    pass
+@test
+_p = [("S", None, None), ("D", None, None), ("A", "S", "D"), ("B", "S", "D"), ("X", "A", "B")]
+_A = relationship(_p)
+assert _A["S"]["D"] == 0
+assert _A["S"]["A"] == 0.5
+assert _A["A"]["B"] == 0.5
+assert _A["X"]["S"] == 0.5
+assert _A["X"]["A"] == _A["A"]["X"] == 0.75
+assert inbreeding(_p) == {"S": 0, "D": 0, "A": 0, "B": 0, "X": 0.25}
+_h = [("S", None, None), ("D1", None, None), ("D2", None, None), ("A", "S", "D1"), ("B", "S", "D2"), ("X", "A", "B")]
+assert inbreeding(_h)["X"] == 0.125
+assert inbreeding([("S", None, None), ("Y", "S", None)])["Y"] == 0
+@hint
+Go through the animals in order. For each new animal j, first fill its row against all older animals, then its own diagonal.
+@hint
+A small helper makes unknown parents easy: `def a(x, y): return 0 if x is None or y is None else A[x][y]`.
+@hint
+Store each value twice, `A[i][j]` and `A[j][i]`, because relationships are symmetric.
+@sol
+def relationship(pedigree):
+    A = {}
+
+    def a(x, y):
+        return 0 if x is None or y is None else A[x][y]
+
+    for j, sire, dam in pedigree:
+        older = list(A)
+        A[j] = {}
+        for i in older:
+            A[i][j] = A[j][i] = 0.5 * (a(i, sire) + a(i, dam))
+        A[j][j] = 1 + 0.5 * a(sire, dam)
+    return A
+
+def inbreeding(pedigree):
+    A = relationship(pedigree)
+    return {animal: A[animal][animal] - 1 for animal in A}
+@why
+A calf of two full sibs has F = 0.25, and of two half sibs F = 0.125, exactly the numbers in every breeding textbook. This matrix, called **A**, is the heart of BLUP, the method behind almost every published bull proof. You will use your own version of it in Part II.
+@end

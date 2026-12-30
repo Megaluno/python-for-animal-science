@@ -1,0 +1,495 @@
+# Bayesian learning {#sec-bayes}
+
+::: {.lead}
+You already know something before the data arrive: bulls do not give 100 kg extra, and most SNPs do nothing. Bayesian statistics lets you say so, and then lets the data correct you.
+:::
+
+**In this module you will** combine prior knowledge with data, see why this "shrinks" extreme results, sample from distributions no formula can describe, and estimate SNP effects the Bayesian way.
+
+## Learning = prior × likelihood
+
+$$\underbrace{P(\theta \mid \text{data})}_{\text{posterior}} \;\propto\; \underbrace{P(\text{data} \mid \theta)}_{\text{likelihood}} \times \underbrace{P(\theta)}_{\text{prior}}$$
+
+∝ means "proportional to": multiply first and make the total 1 at the end. You did this in module 21 with two possibilities (infected or not). Now θ can be *any* number.
+
+The simplest method of all is a **grid**: try many values of θ, multiply, normalise. A bull inseminated 10 cows, and 7 became pregnant. From experience, bulls have rates around 0.6.
+
+@run
+import numpy as np
+from scipy import stats
+import matplotlib.pyplot as plt
+theta = np.linspace(0, 1, 1001)
+prior = stats.beta.pdf(theta, 12, 8)
+likelihood = stats.binom.pmf(7, 10, theta)
+posterior = prior * likelihood
+posterior /= posterior.sum()
+print("posterior mean:", (theta * posterior).sum().round(3), "  the data alone say 0.7, the prior alone 0.6")
+fig, ax = plt.subplots(figsize=(6, 3))
+for name, d, c in (("prior", prior, "#8fb3c7"), ("likelihood", likelihood, "#c1440e"), ("posterior", posterior, "#0b5d8c")):
+    ax.plot(theta, d / d.max(), label=name, color=c)
+ax.set(xlabel="Pregnancy rate θ", yticks=[]); ax.legend(frameon=False); plt.show()
+@end
+
+The posterior is a compromise, and it is narrower than both. With 1,000 inseminations the data would dominate and the prior would hardly matter.
+
+@ex q25-01 | easy | A grid posterior
+`grid_posterior(theta, prior, k, n)` returns the normalised posterior (its sum is 1) for k successes in n tries. `interval(theta, post)` returns the central 95% **credible interval**: the first grid values where the cumulative sum reaches 0.025 and 0.975.
+@setup
+import numpy as np
+from scipy import stats
+@code
+def grid_posterior(theta, prior, k, n):
+    pass
+
+def interval(theta, post):
+    pass
+@test
+_t = np.linspace(0, 1, 2001); _p = grid_posterior(_t, np.ones(2001), 7, 10)
+assert np.isclose(_p.sum(), 1)
+assert np.isclose((_t * _p).sum(), 8 / 12, atol=1e-6)
+_l, _h = interval(_t, _p)
+assert np.allclose([_l, _h], stats.beta.ppf([.025, .975], 8, 4), atol=.002)
+@hint
+`np.searchsorted(np.cumsum(post), 0.025)` gives the position.
+@sol
+def grid_posterior(theta, prior, k, n):
+    post = prior * theta ** k * (1 - theta) ** (n - k)
+    return post / post.sum()
+
+def interval(theta, post):
+    total = np.cumsum(post)
+    return float(theta[np.searchsorted(total, 0.025)]), float(theta[np.searchsorted(total, 0.975)])
+@why
+The binomial coefficient is left out, because it is the same for every θ and disappears when we normalise. A credible interval *does* mean what people want: "given the model and the prior, θ lies in here with 95% probability".
+@end
+
+## Conjugate priors: when the algebra is kind
+
+For some pairs the posterior has the same form as the prior, so that updating is just adding.
+
+**Shares:** prior Beta(a, b) + k successes and m failures → posterior **Beta(a + k, b + m)**. The prior acts like a + b animals you saw earlier.
+
+**Means** with known error variance: prior N(μ₀, τ²), n observations with mean $\bar y$ and variance σ²:
+
+$$\text{posterior mean} = w\,\bar y + (1-w)\,\mu_0 \qquad w = \frac{\tau^2}{\tau^2 + \sigma^2/n}$$
+
+@ex q25-02 | medium | Judge a bull by his daughters
+Breeding values of bulls vary normally around 0 with variance `var_bull` (the effect of a bull on his daughters). The daughters' records, as deviations from the herd mean, have error variance `var_error`. Return `(estimate, reliability)` for a bull: the posterior mean and the weight w, rounded to 3. Without daughters: `(0, 0)`.
+@code
+def judge(daughters, var_bull, var_error):
+    pass
+@test
+assert judge([300], 100, 1500) == (18.75, 0.062)
+assert judge([20] * 100, 100, 1500) == (17.391, 0.87)
+assert judge([], 100, 1500) == (0, 0)
+@hint
+Here μ₀ = 0, τ² = var_bull and σ² = var_error.
+@sol
+def judge(daughters, var_bull, var_error):
+    n = len(daughters)
+    if n == 0:
+        return 0, 0
+    w = var_bull / (var_bull + var_error / n)
+    return round(w * sum(daughters) / n, 3), round(w, 3)
+@why
+One daughter with +300 kg makes a bull worth +19; a hundred daughters with +20 make him worth +17. This **shrinkage** protects you from lucky flukes. The formula is n/(n + k) with k = σ²/τ², which breeders have used since Lush and Robertson in the 1930s to 1950s. It *is* Bayesian statistics, and it is BLUP in its simplest form.
+@end
+
+## MCMC: exploring by walking
+
+With 5 unknowns a grid of 100 values each has 10¹⁰ points. **Markov chain Monte Carlo** walks through the space so that it visits each region in proportion to its probability. The **Metropolis** rule is wonderfully simple:
+
+1. Propose a random step from where you stand.
+2. If the new place is more probable, go there.
+3. If not, go there anyway with probability *new ÷ old*. Otherwise stay, **and count the old place again**.
+
+Only the *ratio* matters, so we never need the difficult normalising constant.
+
+@run
+def metropolis(log_post, start, step, n, rng):
+    x, lp, chain = start, log_post(start), []
+    for _ in range(n):
+        new = x + rng.normal(0, step)
+        lp_new = log_post(new)
+        if np.log(rng.random()) < lp_new - lp:       # logs avoid numbers too small for the computer
+            x, lp = new, lp_new
+        chain.append(x)
+    return np.array(chain)
+
+def log_post(t):
+    if not 0 < t < 1: return -np.inf
+    return 18 * np.log(t) + 10 * np.log(1 - t)       # Beta(19, 11), the posterior from above
+chain = metropolis(log_post, 0.05, 0.15, 20_000, np.random.default_rng(1))
+print("mean", chain[1000:].mean().round(3), " exact", round(19 / 30, 3))
+print("95% interval", np.quantile(chain[1000:], [.025, .975]).round(3), " exact", stats.beta.ppf([.025, .975], 19, 11).round(3))
+@end
+
+**Check the chain before you believe it.** Throw away the beginning (**burn-in**). Plot it: it should look like a hairy caterpillar, not like a slow snake. Run several chains from different starts and see whether they agree. Because neighbouring steps are similar, 20,000 steps may be worth only 2,000 independent ones: the **effective sample size**.
+
+@ex q25-03 | hard | Several parameters
+Extend Metropolis to a vector. `walk(log_post, start, steps, n, seed)`: `steps` holds one standard deviation per parameter; propose all parameters at once with `rng.normal(0, 1, k) * steps`. Return `(chain, rate)`: an array n × k and the share of accepted proposals.
+@setup
+import numpy as np
+@code
+def walk(log_post, start, steps, n, seed):
+    pass
+@test
+_S = np.linalg.inv(np.array([[1, .6], [.6, 2.0]])); _lp = lambda v: -.5 * (v - [3, -1]) @ _S @ (v - [3, -1])
+_c, _a = walk(_lp, [0.0, 0], [1.2, 1.6], 30000, 1)
+assert _c.shape == (30000, 2) and .2 < _a < .6
+assert np.allclose(_c[2000:].mean(0), [3, -1], atol=.12)
+assert np.allclose(np.cov(_c[2000:].T), [[1, .6], [.6, 2]], atol=.25)
+assert walk(_lp, [3.0, -1], [500, 500], 300, 1)[1] < .05, "Huge steps are nearly always refused"
+@hint
+Store a **copy** of the position in each round, or assign it to a row of an array made in advance.
+@sol
+def walk(log_post, start, steps, n, seed):
+    rng = np.random.default_rng(seed)
+    x = np.array(start, dtype=float)
+    lp, accepted, chain = log_post(x), 0, np.empty((n, len(x)))
+    for i in range(n):
+        new = x + rng.normal(0, 1, len(x)) * steps
+        lp_new = log_post(new)
+        if np.log(rng.random()) < lp_new - lp:
+            x, lp = new, lp_new
+            accepted += 1
+        chain[i] = x
+    return chain, accepted / n
+@why
+Tiny steps are always accepted but go nowhere; huge steps are always refused. An acceptance rate of about 20 to 50% is healthy. Programs such as Stan and PyMC use the gradient to walk faster, but the principle is the same.
+@end
+
+## Gibbs sampling: one unknown at a time
+
+Often the joint posterior is hard, but each parameter *given all the others* is easy. The **Gibbs sampler** draws them in turn. Example: mean and variance of a normal sample.
+
+@run
+rng = np.random.default_rng(2)
+y = rng.normal(250, 15, 30)
+mu, var, draws = 0.0, 1.0, []
+for i in range(6000):
+    mu = rng.normal(y.mean(), np.sqrt(var / len(y)))                       # the mean, given the variance
+    var = ((y - mu) ** 2).sum() / rng.chisquare(len(y))                    # the variance, given the mean
+    draws.append((mu, var ** .5))
+draws = np.array(draws[1000:])
+print("mean", draws[:, 0].mean().round(1), " sd", draws[:, 1].mean().round(1))
+print("P(true mean > 250) =", (draws[:, 0] > 250).mean().round(3))
+print("P(sd > 18)         =", (draws[:, 1] > 18).mean().round(3))
+@end
+
+The last lines show the charm of the method: **any** question about the parameters is answered by counting draws.
+
+## A prior is a penalty
+
+Regression with a normal prior $\beta \sim N(0, \tau^2)$ on each effect: the most probable value minimises
+
+$$\|\mathbf y - \mathbf X\boldsymbol\beta\|^2 + \frac{\sigma^2}{\tau^2}\|\boldsymbol\beta\|^2$$
+
+This is **ridge regression** with λ = σ²/τ². A double-exponential (Laplace) prior gives the **lasso**. So a penalty is a belief about how large effects usually are, and genomic selection has a clear meaning:
+
+| Method | Belief about SNP effects |
+|---|---|
+| GBLUP / ridge | all SNPs have small effects of similar size |
+| BayesA | most are small, a few are large |
+| BayesB, BayesC | **most are exactly zero** |
+
+@ex q25-04 | hard | Bayesian ridge with a Gibbs sampler
+Model: y = Xβ + e, with y and the columns of X centred, β ~ N(0, var_b) and e ~ N(0, var_e), both variances **known**. Draw each β in turn: with r = the residual without SNP j, $c = x_j^\top x_j + \text{var}_e/\text{var}_b$, draw $\beta_j \sim N(x_j^\top r/c,\ \text{var}_e/c)$. Return the mean of the draws after `burn` rounds.
+@setup
+import numpy as np
+@code
+def gibbs_ridge(X, y, var_b, var_e, rounds, burn, seed):
+    pass
+@test
+_r = np.random.default_rng(3); _X = _r.normal(size=(100, 15)); _X -= _X.mean(0)
+_t = _r.normal(0, .5, 15); _y = _X @ _t + _r.normal(size=100); _y -= _y.mean()
+_b = gibbs_ridge(_X, _y, .25, 1.0, 3000, 300, 1)
+_e = np.linalg.solve(_X.T @ _X + 4 * np.eye(15), _X.T @ _y)
+assert np.allclose(_b, _e, atol=.02), "The mean of the draws is the ridge solution"
+assert gibbs_ridge(_X, _y, 1e-8, 1.0, 200, 50, 1).max() < 1e-3
+@hint
+Keep the full residual `e = y - X @ b` up to date. The part for SNP j: `X[:, j] @ e + xx[j] * b[j]`.
+@sol
+def gibbs_ridge(X, y, var_b, var_e, rounds, burn, seed):
+    rng = np.random.default_rng(seed)
+    n, k = X.shape
+    xx = (X ** 2).sum(axis=0)
+    b, e, total = np.zeros(k), y.copy(), np.zeros(k)
+    for i in range(rounds):
+        for j in range(k):
+            c = xx[j] + var_e / var_b
+            new = rng.normal((X[:, j] @ e + xx[j] * b[j]) / c, np.sqrt(var_e / c))
+            e += X[:, j] * (b[j] - new)
+            b[j] = new
+        if i >= burn:
+            total += b
+    return total / (rounds - burn)
+@why
+For this model the exact answer exists, so why sample? Because you can now change the prior freely. Letting many effects be exactly zero destroys the formula, but costs only a few lines here. The advanced project does it. The draws also give the uncertainty of every effect.
+@end
+
+## Hierarchical models: borrowing strength
+
+Ten farms report how many heifers became pregnant. Farm 7 has 2 of 2. Is it the best farm? A **hierarchical model** assumes that the farms are a sample from a population of farms: each has its own rate, but the rates come from a common distribution whose shape is learned from all farms. Small farms are pulled strongly towards the overall mean, large ones hardly.
+
+@run
+k = np.array([9, 34, 4, 58, 14, 33, 2, 52, 4, 17]); n = np.array([25, 48, 15, 80, 30, 45, 2, 95, 14, 22])
+def log_marginal(a, b):                       # how well Beta(a, b) explains all farms together
+    return stats.betabinom.logpmf(k, n, a, b).sum()
+grid = [(m * s, (1 - m) * s) for m in np.linspace(.3, .8, 51) for s in np.geomspace(2, 500, 40)]
+a, b = max(grid, key=lambda g: log_marginal(*g))
+print(f"population of farms: mean {a / (a + b):.2f}, worth {a + b:.0f} earlier heifers")
+for i in (6, 7, 8):
+    print(f"farm {i + 1}: {k[i]}/{n[i]} raw {k[i] / n[i]:.2f} -> {(k[i] + a) / (n[i] + a + b):.2f}")
+@end
+
+Estimating the prior from the data is called **empirical Bayes**. It answers the fair objection "where does your prior come from?".
+
+## Comparing models
+
+The **Bayes factor** is P(data | model 1) ÷ P(data | model 2). It is an average over the prior and not a maximum, and so it punishes models that are too flexible by themselves.
+
+@ex q25-05 | medium | Is this sex ratio fair?
+A bull had `k` female calves out of `n`. Model 1: P(female) = ½ exactly. Model 2: any ratio, with a flat prior from 0 to 1; then P(data) = 1/(n + 1). Return `(bayes_factor, posterior)`: how many times better model 1 explains the data, and its posterior probability if both were equally believable before. Round to 3.
+@setup
+import math
+@code
+def fair(k, n):
+    pass
+@test
+assert fair(5, 10) == (2.707, 0.73)
+assert fair(10, 10) == (0.011, 0.011)
+assert fair(60, 100) == (1.095, 0.523)
+@hint
+P(data | model 1) = C(n, k) / 2ⁿ.
+@sol
+def fair(k, n):
+    factor = math.comb(n, k) / 2 ** n * (n + 1)
+    return round(factor, 3), round(factor / (factor + 1), 3)
+@why
+60 females of 100 give p ≈ 0.057 in a classic test, "nearly significant". The Bayes factor says: the data fit both models about equally well. A flat prior from 0 to 1 is a poor alternative, though; a realistic one (ratios near ½) would give another number. **Bayes factors depend strongly on the prior**, so always say which one you used.
+@end
+
+## Field study in colostrum records
+
+**Bayesian updating.** For an exchangeable sequence of pass or fail records with a common probability p, a Beta(a,b) prior times a binomial likelihood gives Beta(a+s,b+f). Exchangeable means reordering the records does not change their joint probability. A protocol change can invalidate that model.
+
+@ex field25 | hard | A prior sensitivity check
+Given positive a,b and counts s,f return posterior mean and the fraction of total concentration contributed by the prior.
+@code
+def update(a,b,s,f):
+    # Use the sum of both updated parameters as denominator.
+    pass
+@test
+assert update(1,1,3,0) == (0.8,0.4)
+assert update(2,2,0,0) == (0.5,1)
+@hint
+Use the sum of both updated parameters as denominator.
+@sol
+def update(a,b,s,f):
+    n = a+b+s+f
+    return (a+s)/n, (a+b)/n
+@why
+Three passes move a uniform prior to 0.8. A concentrated prior at 0.5 moves less, which is why the prior needs justification.
+@end
+
+## The maths behind it: precisions add up
+
+Call 1/variance the **precision**. For normal prior and data:
+
+$$\text{posterior precision} = \text{prior precision} + \text{data precision}$$
+
+and the posterior mean is the average of both, weighted by precision. Every new source of information, such as parents, own record, progeny or genotype, adds its precision. That is how a genetic evaluation combines everything known about a bull.
+
+## Practice
+
+@ex q25-06 | easy | Combine two sources
+`combine(m1, v1, m2, v2)` returns the mean and variance of two independent normal sources combined, rounded to 4.
+@code
+def combine(m1, v1, m2, v2):
+    pass
+@test
+assert combine(10, 4, 20, 4) == (15, 2)
+assert combine(10, 1, 20, 4) == (12, 0.8)
+assert combine(10, 1, 20, 1e12) == (10, 1)
+@hint
+Weights are 1/v1 and 1/v2.
+@sol
+def combine(m1, v1, m2, v2):
+    p1, p2 = 1 / v1, 1 / v2
+    return round((p1 * m1 + p2 * m2) / (p1 + p2), 4), round(1 / (p1 + p2), 4)
+@why
+Two equally good sources halve the variance. A source with enormous variance changes nothing, which is right. A GPS combines satellites and a wheel sensor in the same way (the Kalman filter).
+@end
+
+@ex q25-07 | medium | Do the chains agree?
+The **Gelman-Rubin** statistic compares m chains of length n (rows = chains). W = mean of the variances within chains (ddof=1), B = n × variance of the chain means (ddof=1), $\hat V = \frac{n-1}{n}W + \frac{B}{n}$, $\hat R = \sqrt{\hat V/W}$. Return R̂.
+@setup
+import numpy as np
+@code
+def r_hat(chains):
+    pass
+@test
+_r = np.random.default_rng(1)
+assert abs(r_hat(_r.normal(size=(4, 2000))) - 1) < .01
+assert r_hat(_r.normal(size=(4, 500)) + np.array([[0], [0], [0], [3.0]])) > 1.5
+@hint
+`chains.var(axis=1, ddof=1).mean()` is W.
+@sol
+def r_hat(chains):
+    m, n = chains.shape
+    W = chains.var(axis=1, ddof=1).mean()
+    B = n * chains.mean(axis=1).var(ddof=1)
+    return np.sqrt(((n - 1) / n * W + B / n) / W)
+@why
+If the chains found the same region, the spread *between* them is only noise, and R̂ is near 1. Above about 1.01 do not trust the result. One single chain can never tell you that it is stuck.
+@end
+
+## Projects
+
+@ex j25-1 | project | Beginner project: the herd test
+A herd of unknown disease prevalence is tested with an imperfect test (sensitivity `se`, specificity `sp`): `k` positives among `n`. The chance that a random animal tests positive is $\theta\,se + (1-\theta)(1-sp)$.
+
+- `prevalence(k, n, se, sp, grid=1001)`: posterior of θ on a grid from 0 to 1 with a flat prior. Return `(theta, post)`.
+- `herd_report(k, n, se, sp)`: a dictionary with `mean`, `low`, `high` (95% central interval) and `below_5` (the probability that θ < 0.05), rounded to 3.
+@setup
+import numpy as np
+from scipy import stats
+@code
+def prevalence(k, n, se, sp, grid=1001):
+    pass
+
+def herd_report(k, n, se, sp):
+    pass
+@test
+_t, _p = prevalence(30, 100, 1, 1)
+assert np.isclose(_p.sum(), 1) and np.isclose((_t * _p).sum(), 31 / 102, atol=1e-4)
+_r = herd_report(5, 100, .9, .95)
+assert _r["mean"] < .05 and _r["below_5"] > .7, "Five positives are just what false alarms give"
+assert herd_report(60, 100, .9, .95)["low"] > .5
+assert set(_r) == {"mean", "low", "high", "below_5"}
+@hint
+`stats.binom.pmf(k, n, p_positive)` is the likelihood for every θ of the grid at once.
+@sol
+def prevalence(k, n, se, sp, grid=1001):
+    theta = np.linspace(0, 1, grid)
+    post = stats.binom.pmf(k, n, theta * se + (1 - theta) * (1 - sp))
+    return theta, post / post.sum()
+
+def herd_report(k, n, se, sp):
+    theta, post = prevalence(k, n, se, sp)
+    total = np.cumsum(post)
+    low, high = theta[np.searchsorted(total, [0.025, 0.975])]
+    return {"mean": round(float((theta * post).sum()), 3), "low": round(float(low), 3),
+            "high": round(float(high), 3), "below_5": round(float(post[theta < 0.05].sum()), 3)}
+@why
+A 5% false alarm rate explains five positives without a single sick animal. The naive "5% prevalence" would be wrong. Bayesian models let you write down *how the data arose*, errors included, and turn it around.
+@end
+
+@ex j25-2 | project | Intermediate project: rank farms fairly
+Counts per farm: `k` successes of `n`.
+
+- `fit_prior(k, n)`: find the Beta(a, b) that maximises the beta-binomial likelihood of all farms (minimise over log a and log b with `scipy.optimize.minimize`, Nelder-Mead).
+- `rank_farms(k, n, draws, seed)`: with the posteriors Beta(a + k, b + n − k), draw `draws` values for every farm, and return an array: the probability that each farm is **the best**.
+- `shrunk(k, n)`: posterior means.
+@setup
+import numpy as np
+from scipy import stats
+from scipy.optimize import minimize
+@code
+def fit_prior(k, n):
+    pass
+
+def shrunk(k, n):
+    pass
+
+def rank_farms(k, n, draws, seed):
+    pass
+@test
+_r = np.random.default_rng(4); _q = _r.beta(30, 20, 400); _n = _r.integers(5, 200, 400); _k = _r.binomial(_n, _q)
+_a, _b = fit_prior(_k, _n)
+assert abs(_a / (_a + _b) - .6) < .02 and 30 < _a + _b < 85
+_s = shrunk(_k, _n)
+assert ((_s - _q) ** 2).mean() < .6 * ((_k / _n - _q) ** 2).mean(), "Closer to the truth than the raw shares"
+_K, _N = np.array([2, 160, 90, 100]), np.array([2, 200, 200, 200])
+_p = rank_farms(_K, _N, 20000, 1)
+assert np.isclose(_p.sum(), 1) and _p.argmax() == 1, "160 of 200 beats 2 of 2"
+@hint
+`stats.betabinom.logpmf(k, n, np.exp(t[0]), np.exp(t[1])).sum()`: minimise the negative.
+@hint
+Drawing: `rng.beta(a + k, b + n - k, size=(draws, len(k)))`; the best farm in each draw is the `argmax` of the row.
+@sol
+def fit_prior(k, n):
+    def loss(t):
+        return -stats.betabinom.logpmf(k, n, np.exp(t[0]), np.exp(t[1])).sum()
+    result = minimize(loss, [1.0, 1.0], method="Nelder-Mead", options={"xatol": 1e-6, "fatol": 1e-8, "maxiter": 4000})
+    return tuple(np.exp(result.x))
+
+def shrunk(k, n):
+    a, b = fit_prior(k, n)
+    return (k + a) / (n + a + b)
+
+def rank_farms(k, n, draws, seed):
+    a, b = fit_prior(k, n)
+    rates = np.random.default_rng(seed).beta(a + k, b + n - k, size=(draws, len(k)))
+    return np.bincount(rates.argmax(axis=1), minlength=len(k)) / draws
+@why
+League tables of raw shares always have the smallest farms at the top *and* at the bottom, because small numbers vary most. Shrinkage repairs that. And "probability of being the best" is honest: often no farm is clearly the best, and the table should say so.
+@end
+
+@ex j25-3 | project | Advanced project: BayesC, finding the SNPs that matter
+Write a Gibbs sampler for the model used in real genomic evaluations. y and the columns of X are centred. Each SNP effect is **exactly 0** with probability π, otherwise N(0, var_b); e ~ N(0, var_e). Known: var_b, var_e, pi.
+
+For SNP j with r = the residual without it: $c = x_j^\top x_j + \text{var}_e/\text{var}_b$ and $m = x_j^\top r/c$. The log-odds of being in the model are
+
+$$\ln\frac{1-\pi}{\pi} + \frac12\ln\frac{\text{var}_e/\text{var}_b}{c} + \frac{m^2 c}{2\,\text{var}_e}$$
+
+Include it with that probability; if included, draw β from N(m, var_e/c); otherwise set β = 0.
+
+`bayes_c(...)` returns `(mean_effect, inclusion)`: the average effect (zeros counted) and the **posterior inclusion probability** (PIP) of each SNP.
+@setup
+import numpy as np
+@code
+def bayes_c(X, y, var_b, var_e, pi, rounds, burn, seed):
+    pass
+@test
+_r = np.random.default_rng(6); _X = _r.binomial(2, .4, (250, 120)).astype(float); _X -= _X.mean(0)
+_t = np.zeros(120); _t[[10, 55, 90]] = [.8, -.7, .9]
+_y = _X @ _t + _r.normal(size=250); _y -= _y.mean()
+_m, _p = bayes_c(_X, _y, .5, 1.0, .95, 700, 200, 1)
+assert sorted(np.argsort(-_p)[:3].tolist()) == [10, 55, 90]
+assert _p[[10, 55, 90]].min() > .9 and np.median(_p) < .05
+assert np.allclose(_m[[10, 55, 90]], [.8, -.7, .9], atol=.3)
+_g = np.linalg.solve(_X.T @ _X + 1 / (.5 * .05) * np.eye(120), _X.T @ _y)
+assert ((_m - _t) ** 2).sum() < .5 * ((_g - _t) ** 2).sum(), "With few real SNPs it beats ridge clearly"
+@hint
+Start from your `gibbs_ridge`. The only new thing is the decision "in or out" before the draw.
+@hint
+From log-odds L to a probability: 1/(1 + e^(−L)). Limit L to at most 700 to avoid overflow. All random numbers of a round can be drawn in advance.
+@sol
+def bayes_c(X, y, var_b, var_e, pi, rounds, burn, seed):
+    rng = np.random.default_rng(seed)
+    n, k = X.shape
+    c = (X ** 2).sum(axis=0) + var_e / var_b
+    xx = c - var_e / var_b
+    base = np.log((1 - pi) / pi) + 0.5 * np.log(var_e / var_b / c)
+    b, e = np.zeros(k), y.copy()
+    total, inside = np.zeros(k), np.zeros(k)
+    for i in range(rounds):
+        u, z = rng.random(k), rng.normal(size=k)
+        for j in range(k):
+            m = (X[:, j] @ e + xx[j] * b[j]) / c[j]
+            odds = min(base[j] + m ** 2 * c[j] / (2 * var_e), 700.0)
+            new = m + z[j] * np.sqrt(var_e / c[j]) if u[j] < 1 / (1 + np.exp(-odds)) else 0.0
+            if new != b[j]:
+                e += X[:, j] * (b[j] - new)
+                b[j] = new
+        if i >= burn:
+            total += b
+            inside += b != 0
+    return total / (rounds - burn), inside / (rounds - burn)
+@why
+The method belongs to the "Bayesian alphabet" of Meuwissen, Hayes and Goddard (2001), the paper that started genomic selection. A PIP of 0.98 says "this SNP belongs in the model with 98% probability", which is a far more natural statement than a p-value. If two SNPs are in strong linkage, they share the PIP between them, so in real data add up the PIPs over a region. Full programs also estimate var_b, var_e and π.
+@end
+
+**Read more:** *Mathematics for Machine Learning*, chapters 6 and 9; the chapter on Bayesian learning in *Data Science and Machine Learning* (Kroese and others); Meuwissen, Hayes and Goddard (2001), *Genetics* 157: 1819-1829.

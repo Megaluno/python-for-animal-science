@@ -1,0 +1,213 @@
+# Large sensor tables and PySpark {#sec-spark}
+
+::: {.lead}
+A hundred feeders record one event every few seconds. How can we compute a farm-wide average when no single worker sees every record? Use small Python lists to model the workers before moving to Spark.
+:::
+
+## Split the work
+
+A partition is a piece of a table assigned to a worker. For a mean, each worker can send just two numbers, sum and count. Adding these summaries gives the same answer as processing all valid records together, apart from floating-point rounding.
+
+@run
+parts=[[2],[6,7,8]]
+print(sum(map(sum,parts))/sum(map(len,parts)))
+@end
+
+Averaging 2 and 7 would give 4.5. The correct result is 5.75 because three observations came from the second partition.
+
+@ex q44-1 | easy | Local summary
+Return sum and count of values excluding None.
+@code
+def partial(xs):
+    # Local summary
+    pass
+@test
+assert partial([0,2,None])==(2,2)
+assert partial([])==(0,0)
+@hint
+Keep both pieces until the end.
+@sol
+def partial(xs):
+    v=[x for x in xs if x is not None]
+    return sum(v),len(v)
+@why
+A zero counts even though it adds no mass.
+@end
+
+## Bring similar keys together
+
+A group-by may move rows between workers, called a shuffle. Reduce locally before moving results where possible. If one farm has most records, a single worker can become a bottleneck. This is called skew. Look at partition sizes before adding workers.
+
+@ex q44-2 | medium | Largest share
+Return the largest partition’s fraction of total rows, or zero if none.
+@code
+def skew(sizes):
+    # Largest share
+    pass
+@test
+assert skew([1,1,8])==.8
+assert skew([])==0
+@hint
+Compare the largest count with the total.
+@sol
+def skew(sizes):
+    return max(sizes)/sum(sizes) if sum(sizes) else 0
+@why
+Unequal counts predict unequal work when row costs are similar.
+@end
+
+## Work lazily
+
+Spark transformations such as filter and select describe a plan. Actions such as count request a result. Use explain to inspect the plan. Project needed columns and filter early. Calling collect transfers the result to the driver, the process coordinating the job. Restrict it to a bounded result. Spark SQL and DataFrame expressions can describe the same computation.
+
+@ex q44-3 | hard | Size estimate
+Return the estimated raw bytes for n rows of c numeric columns with eight bytes each.
+@code
+def size(n,c):
+    # Size estimate
+    pass
+@test
+assert size(10,3)==240
+assert size(0,10)==0
+@hint
+Count individual numeric cells.
+@sol
+def size(n,c):
+    return n*c*8
+@why
+This excludes object overhead and temporary copies.
+@end
+
+## Companion lab
+
+**Aggregate feeder events with Spark SQL**. Run this notebook in a hosted CPU runtime with Java. We create tiny partitions to inspect execution. Use the same records to check two independent queries.
+
+[Open in Colab](https://colab.research.google.com/github/Megaluno/python-for-animal-science/blob/main/downloads/44-spark.ipynb) · [Download notebook](downloads/44-spark.ipynb)
+
+Run each cell in order. The notebook includes assertions and a follow-up investigation.
+
+## Independent practice
+
+@ex q44-4 | medium | Predict · Local summary
+What count does [0,None,1,0] contribute? Store your result in `answer`.
+@code
+# Work from the inputs in the question.
+answer = None
+@test
+assert answer == 3
+@hint
+Keep both pieces until the end.
+@sol
+answer = 3
+@why
+Only the missing entry disappears.
+@end
+
+@ex q44-5 | medium | Predict · Largest share
+Which fraction belongs to the busiest worker for [2,6,2]? Store your result in `answer`.
+@code
+# Work from the inputs in the question.
+answer = None
+@test
+assert answer == 0.6
+@hint
+Compare the largest count with the total.
+@sol
+answer = 0.6
+@why
+Six out of ten events are concentrated there.
+@end
+
+@ex q44-6 | medium | Predict · Size estimate
+How many bytes for 1000 rows of two such columns? Store your result in `answer`.
+@code
+# Work from the inputs in the question.
+answer = None
+@test
+assert answer == 16000
+@hint
+Count individual numeric cells.
+@sol
+answer = 16000
+@why
+Each row needs sixteen raw bytes.
+@end
+
+## Projects
+
+@ex j44-1 | project | Beginner project · Merge a day
+Combine a list of (sum,count) summaries. Return global mean or None for zero valid events. Demonstrate why averaging partition means fails.
+@code
+def combine(parts):
+    # Merge a day
+    pass
+@test
+assert combine([(2,1),(21,3)])==5.75
+assert combine([(0,0)]) is None
+assert combine([]) is None
+@hint
+Add counts separately from sums.
+@sol
+def combine(parts):
+    n=sum(c for s,c in parts)
+    return sum(s for s,c in parts)/n if n else None
+@why
+Partition size supplies the correct weighting.
+@end
+
+@ex j44-2 | project | Intermediate project · Simulate a shuffle
+Given partitions of (pen,kg) pairs return a dictionary of global totals, sending only local pen totals to the second stage. Report how many intermediate records you saved.
+@code
+def totals(parts):
+    # Simulate a shuffle
+    pass
+@test
+assert totals([[("A",2),("A",3)],[("A",1),("B",5)]])=={"A":6,"B":5}
+assert totals([[]])=={}
+@hint
+Use a fresh dictionary per partition.
+@sol
+def totals(parts):
+    from collections import defaultdict
+    result=defaultdict(float)
+    for part in parts:
+        local=defaultdict(float)
+        for k,v in part:
+            local[k]+=v
+        for k,v in local.items():
+            result[k]+=v
+    return dict(result)
+@why
+The first worker sends one A record instead of two. Savings depend on repetition within each worker.
+@end
+
+@ex j44-3 | project | Advanced project · Replay without double counting
+Partitions contain (event ID, pen, mass) triples. Ignore exact repeats across workers, raise ValueError on conflicting payloads for one ID, and return kg totals per pen. Explain where distributed deduplication needs a shuffle.
+@code
+def replay(parts):
+    # Replay without double counting
+    pass
+@test
+assert replay([[(1,"A",2)],[(1,"A",2),(2,"A",3)]])=={"A":5}
+assert raises(ValueError,replay,[[(1,"A",2)],[(1,"B",2)]])
+assert replay([])=={}
+@hint
+Check identity globally before summing.
+@sol
+def replay(parts):
+    seen={}
+    out={}
+    for part in parts:
+        for i,k,v in part:
+            if i in seen:
+                if seen[i]!=(k,v):
+                    raise ValueError()
+                continue
+            seen[i]=(k,v)
+            out[k]=out.get(k,0)+v
+    return out
+@why
+Duplicate deliveries are harmless only when the payload matches. Group by event ID before grouping by pen.
+@end
+
+**Further reading** · [PySpark DataFrames](https://spark.apache.org/docs/latest/api/python/getting_started/quickstart_df.html)

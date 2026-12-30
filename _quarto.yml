@@ -1,0 +1,80 @@
+project:
+  type: book
+  output-dir: docs
+  resources:
+    - assets/
+    - data/
+    - downloads/
+    - .nojekyll
+
+book:
+  title: "Python for Animal Science"
+  subtitle: "An interactive field guide to programming, statistics and machine learning"
+  author: "Ismaila Emmanuel Oluwasegun"
+  date: "2026-12-30"
+  date-format: "D MMMM YYYY"
+  site-url: https://megaluno.github.io/python-for-animal-science/
+  repo-url: https://github.com/Megaluno/python-for-animal-science
+  repo-actions: [issue]
+  search: true
+  page-navigation: true
+  sidebar:
+    style: docked
+    collapse-level: 1
+  page-footer:
+    left: "Python for Animal Science, by Ismaila Emmanuel Oluwasegun"
+    right: "Licensed CC BY 4.0"
+  chapters:
+    - index.qmd
+    - progress.qmd
+    - data.qmd
+    - part: "Part I: First steps"
+      chapters: [01-start.qmd, 02-variables.qmd, 02-practice.qmd, 03-decisions.qmd, 03-practice.qmd, 04-loops.qmd, 04-practice.qmd]
+    - part: "Building programs"
+      chapters: [05-collections.qmd, 05-practice.qmd, 06-functions.qmd, 06-practice.qmd, 07-functional.qmd, 08-errors.qmd, 08-practice.qmd]
+    - part: "Text, files and structure"
+      chapters: [09-files.qmd, 09-practice.qmd, 10-regex.qmd, 11-oop.qmd, 12-algorithms.qmd]
+    - part: "Working with data"
+      chapters: [13-numpy.qmd, 13-practice.qmd, 14-pandas.qmd, 14-practice.qmd, 15-visualisation.qmd, 15-practice.qmd]
+    - part: "Bioinformatics and beyond"
+      chapters: [16-biopython.qmd, 16-practice.qmd, 17-sql-cli-web.qmd, 17-practice.qmd]
+    - part: "Part II: Mathematics"
+      chapters: [18-linear-algebra.qmd, 19-calculus.qmd, 20-optimization.qmd]
+    - part: "Part II: Statistics"
+      chapters: [21-probability.qmd, 22-inference.qmd, 23-experiments.qmd, 24-regression.qmd, 25-bayes.qmd, 26-mixed-models.qmd]
+    - part: "Part II: Special data"
+      chapters: [27-time-series.qmd, 28-spatial.qmd, 29-networks.qmd, 30-graphics.qmd]
+    - part: "Part III: Models and validation"
+      chapters: [31-workflow.qmd, 32-linear.qmd, 33-neighbors.qmd, 34-trees.qmd]
+    - part: "Part III: Structure and uncertainty"
+      chapters: [35-clusters.qmd, 36-reduction.qmd, 37-theory.qmd, 38-sequence.qmd]
+    - part: "Part III: Deep learning and deployment"
+      chapters: [39-neural.qmd, 40-vision.qmd, 41-language.qmd, 42-generative.qmd, 43-ranking.qmd, 44-spark.qmd, 45-operations.qmd]
+    - part: "Reference"
+      chapters: [roadmap.qmd, glossary.qmd, resources.qmd]
+
+format:
+  html:
+    theme:
+      light: [cosmo, custom.scss]
+    toc: true
+    toc-depth: 2
+    number-sections: true
+    code-copy: true
+    code-overflow: wrap
+    fig-align: center
+    callout-appearance: default
+    html-math-method: mathjax
+    smooth-scroll: true
+    link-external-newwindow: true
+    css: [assets/codemirror.css, assets/field.css]
+    include-after-body:
+      text: |
+        <script src="assets/codemirror.js"></script>
+        <script src="assets/cm-python.js"></script>
+        <script src="assets/cm-brackets.js"></script>
+        <script src="assets/course.js"></script>
+
+execute:
+  eval: false
+  echo: true

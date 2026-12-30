@@ -1,0 +1,444 @@
+# Functions {#sec-functions}
+
+::: {.lead}
+A function is a lab protocol for code: written once, given a name, tested once, and used a thousand times.
+:::
+
+**In this module you will** write your own functions, understand `return`, give arguments sensible defaults, see where variables live, and solve problems with recursion.
+
+## Anatomy of a function
+
+
+```{.python .run}
+def daily_gain(birth_kg, weaning_kg, days=205):
+    """Average daily gain in kg per day."""
+    gain = weaning_kg - birth_kg
+    return gain / days
+
+print(daily_gain(40, 245))             # days takes its default, 205
+print(daily_gain(40, 220, days=180))   # a named argument
+help(daily_gain)
+```
+
+
+- `def` starts the **definition**. Nothing runs yet; Python only learns the recipe.
+- `birth_kg`, `weaning_kg` and `days` are **parameters**, empty slots. The values you put in when calling are **arguments**.
+- The text in triple quotes is a **docstring**, the manual that `help()` shows.
+- `return` hands the result back and ends the function.
+
+## `return` is not `print`
+
+This is the most common reason why a correct idea fails a test.
+
+
+```{.python .run}
+def bad(w):
+    print(w * 2)        # shows it on the screen, gives back nothing
+def good(w):
+    return w * 2        # gives the value to whoever asked
+
+x = bad(10)
+y = good(10)
+print("x is", x, "and y is", y)
+```
+
+
+`print` is shouting the answer across the barn. `return` is writing it on paper and handing it over, so that somebody can use it in the next step.
+
+
+:::: {#q06-01 .exercise level="easy" title="205-day weight"}
+
+Calves are weaned at different ages, so breeders correct the weight to 205 days:
+
+$$W_{205} = \frac{\text{weaning} - \text{birth}}{\text{age in days}} \times 205 + \text{birth}$$
+
+Write `adjusted_205`. When the birth weight is unknown, assume 38 kg by using a default value. Round to 1 decimal.
+
+```{.python .starter}
+# 205-day weight
+def adjusted_205(weaning, age_days, birth=None):   # change the default
+    pass
+```
+
+```{.python .tests}
+assert adjusted_205(245, 205, 40) == 245.0
+assert adjusted_205(230, 190, 42) == 244.8
+assert adjusted_205(230, 190) == 245.2
+```
+
+::: {.hint}
+Set the default in the first line: `birth=38`.
+:::
+
+::: {.solution}
+```python
+def adjusted_205(weaning, age_days, birth=38):
+    return round((weaning - birth) / age_days * 205 + birth, 1)
+```
+
+A calf weighed exactly at 205 days must come out unchanged. That is the first test, and it is a check you can do in your head on any correction formula. Parameters with defaults always come after those without.
+:::
+
+::::
+
+
+## Several answers at once
+
+
+```{.python .run}
+def herd_summary(weights):
+    """Smallest, largest and mean weight."""
+    return min(weights), max(weights), sum(weights) / len(weights)
+low, high, mean = herd_summary([250.2, 244.7, 225.9])
+print(low, high, round(mean, 1))
+```
+
+
+## Guard clauses: refuse bad input early
+
+
+```{.python .run}
+def allele_frequency(copies, animals):
+    """Frequency of an allele; None when nobody was genotyped."""
+    if animals == 0:
+        return None                 # guard: deal with the odd case first
+    return copies / (2 * animals)
+print(allele_frequency(4, 8), allele_frequency(0, 0))
+```
+
+
+
+:::: {#q06-02 .exercise level="medium" title="Minor allele frequency"}
+
+`maf(genotypes)` gets numbers 0, 1 or 2 (copies of allele A), with `None` for missing. Return the frequency of the **rarer** allele, rounded to 3 decimals. Return `None` if every genotype is missing.
+
+```{.python .starter}
+# Minor allele frequency
+def maf(genotypes):
+    """Minor allele frequency of one SNP."""
+```
+
+```{.python .tests}
+assert maf([0, 1, 2, 1]) == 0.5
+assert maf([2, 2, 2, 1]) == 0.125
+assert maf([0, 0, None, 1]) == 0.167
+assert maf([None, None]) is None
+assert maf([0, 0, 0]) == 0
+```
+
+::: {.hint}
+First build a list without the `None` values.
+:::
+
+::: {.hint}
+If p is the frequency of A, the other allele has 1 − p. The rarer one is `min(p, 1 - p)`.
+:::
+
+::: {.solution}
+```python
+def maf(genotypes):
+    """Minor allele frequency of one SNP."""
+    known = []
+    for g in genotypes:
+        if g is not None:
+            known.append(g)
+    if not known:
+        return None
+    p = sum(known) / (2 * len(known))
+    return round(min(p, 1 - p), 3)
+```
+
+`if g:` would be a bug here, because 0 is a perfectly good genotype but counts as False. Test for missing with `is not None`. The guard `if not known` stops a division by zero.
+:::
+
+::::
+
+
+## Where variables live: scope
+
+
+```{.python .run}
+breed = "Angus"              # global: made outside
+def show():
+    weight = 300             # local: made inside, gone afterwards
+    print(breed, weight)
+show()
+def change():
+    breed = "Holstein"       # a NEW local name; the outside one is untouched
+    return breed
+print(change(), breed)
+```
+
+
+A function is a room with one-way glass. From inside you can see out, but names you create inside stay inside. **Good habit:** give a function everything it needs through its arguments, so that the same input always gives the same output.
+
+::: {.callout-warning title="Never use a list as a default value"}
+`def add(x, herd=[]):` makes **one** list when the function is defined, shared by all calls. Animals from the first call are still there in the second. Write `herd=None` and, inside, `if herd is None: herd = []`.
+:::
+
+## Any number of arguments: `*args` and `**kwargs`
+
+
+```{.python .run}
+def mean(*values):                      # collects loose arguments in a tuple
+    return sum(values) / len(values)
+print(mean(4, 5), mean(4, 5, 9))
+def register(animal, **facts):          # collects named arguments in a dictionary
+    print(animal, facts)
+register("BT001", breed="Holstein", sex="M")
+numbers = [4, 5, 9]
+print(mean(*numbers))                   # * in a call unpacks a list
+```
+
+
+## Breaking a big job into small functions
+
+Big problems are solved by **decomposition**: cut the job into pieces, each doing one thing with a clear name. To translate DNA into protein:
+
+
+```{.python .run}
+BASES = "TCAG"
+AMINO = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+CODE = {}
+for i, a in enumerate(BASES):
+    for j, b in enumerate(BASES):
+        for k, c in enumerate(BASES):
+            CODE[a + b + c] = AMINO[16 * i + 4 * j + k]
+
+def codons(dna):
+    """Split DNA into full codons."""
+    parts = []
+    for i in range(0, len(dna) - 2, 3):
+        parts.append(dna[i:i + 3])
+    return parts
+
+def translate(dna):
+    """Protein made from dna, up to the first stop codon."""
+    protein = ""
+    for codon in codons(dna):
+        if CODE[codon] == "*":
+            break
+        protein += CODE[codon]
+    return protein
+
+print(codons("ATGGCTTAAGC"), translate("ATGGCTTAAGC"))
+```
+
+
+Each function is small enough to test on its own. When the result is wrong, you know where to look.
+
+
+:::: {#q06-03 .exercise level="medium" title="Compose three functions"}
+
+Write `clean(dna)` (remove outside spaces, capital letters), `gc(dna)` (percent G + C, 0 for empty text), and `gc_report(dna)`, which **uses the other two** and returns text such as `"GC 50.0% of 4 bp"`.
+
+```{.python .starter}
+# Compose three functions
+def clean(dna):
+    pass
+
+def gc(dna):
+    pass
+
+def gc_report(dna):
+    pass
+```
+
+```{.python .tests}
+assert clean(" atGc\n") == "ATGC"
+assert gc("ATGC") == 50
+assert gc("") == 0
+assert gc_report(" atgc ") == "GC 50.0% of 4 bp"
+assert gc_report("ggg") == "GC 100.0% of 3 bp"
+```
+
+::: {.hint}
+In `gc_report`, first write `dna = clean(dna)`.
+:::
+
+::: {.solution}
+```python
+def clean(dna):
+    return dna.strip().upper()
+
+def gc(dna):
+    if not dna:
+        return 0
+    return (dna.count("G") + dna.count("C")) / len(dna) * 100
+
+def gc_report(dna):
+    dna = clean(dna)
+    return f"GC {gc(dna):.1f}% of {len(dna)} bp"
+```
+
+`gc` does the maths and knows nothing about formatting; `gc_report` does the wording and knows nothing about counting. If a rule changes, you change one place. (*bp* means base pairs, the unit of DNA length.)
+:::
+
+::::
+
+
+## Recursion: a function that calls itself
+
+A pedigree is a tree. To find *all* ancestors of an animal: take its parents, and then all ancestors **of those parents**. The job contains a smaller copy of itself. That is **recursion**.
+
+
+```{.python .run}
+pedigree = {"calf": ("S1", "D1"), "S1": ("S2", "D2"), "D1": ("S2", "D3")}
+
+def ancestors(animal):
+    """All known ancestors, as a set."""
+    if animal not in pedigree:          # base case: parents unknown, stop
+        return set()
+    found = set()
+    for parent in pedigree[animal]:
+        found.add(parent)
+        found |= ancestors(parent)      # the same job, one generation up
+    return found
+
+print(sorted(ancestors("calf")))
+```
+
+
+Every recursion needs a **base case**, where it stops, and a **step** that brings it closer to that base case. Do not follow the whole chain in your head. Assume that the function works for the parents and check only this one level.
+
+
+:::: {#q06-04 .exercise level="hard" title="Generations in a pedigree"}
+
+Return the **depth** of the known pedigree: 0 when no parents are known, 1 when only parents are known, 2 with grandparents, and so on. Use the longest path.
+
+```{.python .starter}
+# Generations in a pedigree
+def depth(animal, pedigree):
+    pass
+```
+
+```{.python .tests}
+_ped = {"calf": ("S1", "D1"), "S1": ("S2", "D2"), "S2": ("S3", "D3")}
+assert depth("D1", _ped) == 0
+assert depth("S2", _ped) == 1
+assert depth("calf", _ped) == 3
+```
+
+::: {.hint}
+Base case: the animal is not in the pedigree → 0.
+:::
+
+::: {.hint}
+Otherwise the depth is 1 + the larger depth of the two parents.
+:::
+
+::: {.solution}
+```python
+def depth(animal, pedigree):
+    if animal not in pedigree:
+        return 0
+    sire, dam = pedigree[animal]
+    return 1 + max(depth(sire, pedigree), depth(dam, pedigree))
+```
+
+Two lines of logic handle a pedigree of any size, because the shape of the function copies the shape of the data.
+:::
+
+::::
+
+
+## Field study in aquaculture
+
+The feed conversion ratio divides feed supplied by live mass gained over the same period. Treat nonpositive gain as a separate outcome here.
+
+
+:::: {#field06 .exercise level="medium" title="A reusable pond calculation"}
+
+Return the ratio for positive gain and None otherwise.
+
+```{.python .starter}
+def fcr(feed, initial, final):
+    # Calculate the change before dividing.
+    pass
+```
+
+```{.python .tests}
+assert fcr(15,10,20) == 1.5
+assert fcr(5,2,2) is None
+assert fcr(5,8,2) is None
+```
+
+::: {.hint}
+Calculate the change before dividing.
+:::
+
+::: {.solution}
+```python
+def fcr(feed, initial, final):
+    gain = final - initial
+    return feed / gain if gain > 0 else None
+```
+
+The starting biomass was already present when feeding began. Including it in the denominator would exaggerate efficiency.
+:::
+
+::::
+
+
+## The maths behind it: functions and inbreeding
+
+In maths, $f(x) = 2x + 1$ also means "give me x, I return a value". A **pure** Python function behaves in the same way: same input, same output, no side effects.
+
+The **inbreeding coefficient** $F$ is the chance that an animal's two alleles are copies of the *same* ancestral allele. It equals half of the relationship between its parents. For the full table of **additive relationships** $a$, with animals sorted so that parents come before offspring:
+
+- $a_{ij} = \tfrac{1}{2}(a_{i,\text{sire of } j} + a_{i,\text{dam of } j})$ when $i$ is older than $j$
+- $a_{jj} = 1 + \tfrac{1}{2} a_{\text{sire of } j, \text{ dam of } j}$
+
+An unknown parent contributes 0. This is a recursion again. You will program it in the advanced project.
+
+
+:::: {#q06-05 .exercise level="medium" title="Test your own function"}
+
+Good programmers write the tests **first**. `is_valid_dna(dna)` should return `True` only when the text is not empty and holds nothing but A, C, G and T (small or capital). Write it so that all tests pass.
+
+```{.python .starter}
+# Test your own function
+def is_valid_dna(dna):
+    pass
+```
+
+```{.python .tests}
+assert is_valid_dna("ATGC") is True
+assert is_valid_dna("atgc") is True
+assert is_valid_dna("ATGN") is False
+assert is_valid_dna("") is False
+assert is_valid_dna("AT GC") is False
+```
+
+::: {.hint}
+Loop over the letters. As soon as one is wrong, `return False`.
+:::
+
+::: {.hint}
+After the loop nothing was wrong, so `return True`. But first deal with the empty text.
+:::
+
+::: {.solution}
+```python
+def is_valid_dna(dna):
+    if dna == "":
+        return False
+    for base in dna.upper():
+        if base not in "ACGT":
+            return False
+    return True
+```
+
+`return True` belongs **after** the loop, not in an `else` inside it. Inside, the function would answer after looking at the first letter only.
+:::
+
+::::
+
+
+## Check yourself
+
+- I can explain the difference between `return` and `print`.
+- My functions do one thing and get everything through arguments.
+- I can name the base case of a recursion.
+
+**Read more:** [Defining functions](https://docs.python.org/3/tutorial/controlflow.html#defining-functions).

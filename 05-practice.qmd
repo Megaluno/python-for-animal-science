@@ -1,0 +1,982 @@
+# Practice: collections {#sec-practice-05 .unnumbered}
+
+::: {.lead}
+You learn to program by programming. Everything on this page is checked in your browser.
+:::
+
+The **warm-up set** checks the basics. The **problem set** is harder and mixes in Rosalind-style questions and games. The three **projects** at the end grow from beginner to advanced. Solve an example by hand before you type, and open the hints one at a time.
+
+## Warm-up set
+
+
+:::: {#p05-01 .exercise level="easy" title="Distinct amino acids"}
+
+Print the **sorted list** of distinct amino acids (letters) that occur in a protein sequence.
+
+Example: `"MKKAM"` → `['A', 'K', 'M']`
+
+```{.python .starter}
+def solve(example_input):
+    print(sorted(set(example_input)))
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("MKKAM", ['A', 'K', 'M']), ("AAAA", ['A']), ("", []), ("WYV", ['V', 'W', 'Y'])])
+```
+
+::: {.hint}
+"distinct" → set. "sorted list" → `sorted()` (which returns a list).
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    print(sorted(set(example_input)))
+```
+
+Read the output format: `['A', 'K', 'M']` is how Python prints a **list**. Printing the set would give `{'K', 'A', 'M'}` in random order → fail.
+:::
+
+::::
+
+
+
+
+:::: {#p05-02 .exercise level="easy" title="Nucleotide counts (Rosalind DNA)"}
+
+Print the counts of A, C, G, T in that order, space-separated.
+
+Example: `"AGCTTTTCATTCTGACTGCAACGGGCAATATGTCTCTGTGTGGATTAAAAAAAGAGTGTCTGATAGCAGC"` → `20 12 17 21`
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+bases = "UCAG"
+aas = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+codon_table = {}
+i = 0
+for b1 in bases:
+    for b2 in bases:
+        for b3 in bases:
+            codon_table[b1 + b2 + b3] = aas[i]
+            i += 1
+print(len(codon_table), codon_table["AUG"], codon_table["UAA"], codon_table["GGC"])
+```
+
+```{.python .tests}
+check(solve, [("AGCTTTTCATTCTGACTGCAACGGGCAATATGTCTCTGTGTGGATTAAAAAAAGAGTGTCTGATAGCAGC", "20 12 17 21"), ("A", "1 0 0 0"), ("", "0 0 0 0")])
+```
+
+::: {.hint}
+Pre-fill a dict with all four bases set to 0 — then letters that never appear still print `0`.
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    counts = {"A": 0, "C": 0, "G": 0, "T": 0}   # pre-fill so missing bases print 0
+    for base in example_input:
+        counts[base] += 1
+    print(" ".join(str(counts[b]) for b in "ACGT"))
+```
+
+Pre-filling avoids `KeyError` and guarantees the order and presence of every key in the output. `"".join(...)` needs strings → `str(...)`.
+:::
+
+::::
+
+
+
+
+:::: {#p05-03 .exercise level="medium" title="Translate mRNA until the stop codon"}
+
+Using `codon_table`, translate an mRNA from position 0 and print the protein. **Stop** (don't include `*`) at the first stop codon; ignore an incomplete last codon. (Rosalind PROT)
+
+Example: `"AUGGCCAUGGCGCCCAGAACUGAGAUCAAUAGUACCCGUAUUAACGGGUGA"` → `MAMAPRTEINSTRING`
+
+```{.python .setup}
+bases = "UCAG"
+aas = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+codon_table = {a + b + c: aas[16 * i + 4 * j + k]
+               for i, a in enumerate(bases) for j, b in enumerate(bases) for k, c in enumerate(bases)}
+```
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("AUGGCCAUGGCGCCCAGAACUGAGAUCAAUAGUACCCGUAUUAACGGGUGA", "MAMAPRTEINSTRING"),
+              ("AUGUAAGGG", "M"), ("AUGGC", "M"), ("UAG", ""), ("GGGUUU", "GF")])
+```
+
+::: {.hint}
+Codon loop from module 4 + dict lookup + `break` on `"*"`.
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    rna = example_input
+    protein = ""
+    for i in range(0, len(rna) - 2, 3):
+        aa = codon_table[rna[i:i+3]]   # dict lookup: codon -> amino acid
+        if aa == "*":
+            break                      # stop translating
+        protein += aa
+    print(protein)
+```
+
+This combines three patterns: **step-by-3 loop**, **dict as a translation table**, **break on a sentinel**. Turning three-letter amino acid codes into one-letter codes uses the same lookup idea.
+:::
+
+::::
+
+
+
+
+:::: {#p05-04 .exercise level="medium" title="Genes per chromosome"}
+
+Input: a list of `(gene, chromosome)` tuples. Print one line per chromosome, chromosomes **sorted**, each followed by a colon and its genes sorted and comma-separated.
+
+Example: `[("TP53","chr17"), ("BRCA1","chr17"), ("MYC","chr8")]` →
+```
+chr17: BRCA1, TP53
+chr8: MYC
+```
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [([("TP53","chr17"), ("BRCA1","chr17"), ("MYC","chr8")], "chr17: BRCA1, TP53\nchr8: MYC"),
+              ([("A","c1")], "c1: A"),
+              ([("B","x"), ("A","x"), ("C","y"), ("D","x")], "x: A, B, D\ny: C")])
+```
+
+::: {.hint}
+A dict whose values are **lists**: key = chromosome, value = list of genes. Create the list the first time you see a chromosome.
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    groups = {}
+    for gene, chrom in example_input:          # unpack each tuple
+        if chrom not in groups:
+            groups[chrom] = []                 # first time: create an empty list
+        groups[chrom].append(gene)
+    for chrom in sorted(groups):
+        print(f"{chrom}: {', '.join(sorted(groups[chrom]))}")
+```
+
+**Grouping pattern** = counting pattern, but appending to a list instead of adding 1. (`groups.setdefault(chrom, []).append(gene)` does the same in one line.) Note "chr17" < "chr8" as strings — text sorts character by character, '1' < '8'.
+:::
+
+::::
+
+
+
+
+:::: {#p05-05 .exercise level="hard" title="Most frequent k-mer(s)"}
+
+Inputs `seq, k`. Print all most-frequent k-mers (substrings of length k, overlaps counted), sorted alphabetically, space-separated.
+
+Example: `"ACGTTGCATGTCGCATGATGCATGAGAGCT", 4` → `CATG GCAT`
+
+```{.python .starter}
+def solve(seq, k):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(("ACGTTGCATGTCGCATGATGCATGAGAGCT", 4), "CATG GCAT"), (("AAAA", 2), "AA"), (("ACGT", 1), "A C G T")], multi=True)
+```
+
+::: {.hint}
+Count every window with a dict. Find `max(counts.values())`. Keep all k-mers with that count.
+:::
+
+::: {.solution}
+```python
+def solve(seq, k):
+    counts = {}
+    for i in range(len(seq) - k + 1):          # sliding window
+        kmer = seq[i:i+k]
+        counts[kmer] = counts.get(kmer, 0) + 1
+    best = max(counts.values())                # the highest count
+    winners = [kmer for kmer, n in counts.items() if n == best]
+    print(" ".join(sorted(winners)))
+```
+
+The two-step idea: **first compute the extreme value, then filter everything equal to it.** Don't try to do both at once.
+:::
+
+::::
+
+
+
+
+:::: {#p05-06 .exercise level="medium" title="Rank breeds by weight"}
+
+Input: list of `(breed, weight)` tuples. Print the breed names ordered by weight **descending**; equal weights → alphabetical. One name per line.
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [([("Bunaji", 350), ("Holstein", 680), ("N'Dama", 300), ("Angus", 680)], "Angus\nHolstein\nBunaji\nN'Dama"),
+              ([("A", 1)], "A")])
+```
+
+::: {.hint}
+`sorted(..., key=lambda t: (-t[1], t[0]))`
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    ranked = sorted(example_input, key=lambda t: (-t[1], t[0]))
+    for breed, weight in ranked:
+        print(breed)
+```
+
+A key that returns a **tuple** sorts by the first element, then the second on ties. The minus sign reverses only the weight. (`reverse=True` would also reverse the names — wrong for ties.)
+:::
+
+::::
+
+
+
+
+:::: {#p05-07 .exercise level="easy" title="SNP chips comparison"}
+
+Inputs: two lists of SNP IDs from two genotyping chips (may contain duplicates). Print 3 lines:
+1. the number of SNPs on **both** chips
+2. sorted list of SNPs **only on chip A**
+3. the total number of **distinct** SNPs
+
+```{.python .starter}
+def solve(a, b):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [((["rs1", "rs2", "rs2", "rs3"], ["rs3", "rs4", "rs1"]), "2\n['rs2']\n4"),
+              ((["x"], ["y"]), "0\n['x']\n2"), ((["a", "b"], ["a", "b"]), "2\n[]\n2")], multi=True)
+```
+
+::: {.hint}
+Convert both to sets first. Then `&`, `-`, `|`.
+:::
+
+::: {.solution}
+```python
+def solve(a, b):
+    sa, sb = set(a), set(b)        # duplicates vanish
+    print(len(sa & sb))
+    print(sorted(sa - sb))
+    print(len(sa | sb))
+```
+
+Exactly the structure of your Test 3 *Apocalypse* task (which you solved with `&` and `|`). When a task says "common/only/all unique", your first thought should be **set algebra**.
+:::
+
+::::
+
+
+
+## Problem set
+
+
+:::: {#s05-01 .exercise level="medium" title="Word frequencies"}
+
+*Source: [Rosalind INI6](https://rosalind.info/problems/ini6/)*
+
+Print every word of the text with its count (`word count`), one per line, in order of **first appearance**. Words are separated by spaces; case matters.
+
+```{.python .starter}
+def solve(text):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("We tried list and we tried dicts also we tried Zen", "We 1\ntried 3\nlist 1\nand 1\nwe 2\ndicts 1\nalso 1\nZen 1"),
+              ("a a a", "a 3")])
+```
+
+::: {.hint}
+The counting pattern; a dict keeps keys in the order you first inserted them.
+:::
+
+::: {.solution}
+```python
+def solve(text):
+    counts = {}
+    for w in text.split():
+        counts[w] = counts.get(w, 0) + 1
+    for w, n in counts.items():          # dicts remember insertion order (Python 3.7+)
+        print(w, n)
+```
+
+`d.get(w, 0) + 1` means *the count so far, or 0 if this is the first time, plus one*. Dictionaries keep the order in which keys were added, so first appearance comes free.
+:::
+
+::::
+
+
+
+
+:::: {#s05-02 .exercise level="medium" title="Set operations"}
+
+*Source: [Rosalind SETO](https://rosalind.info/problems/seto/)*
+
+Given `n` and two sets `A`, `B` ⊆ {1..n}, print 6 lines: A∪B, A∩B, A−B, B−A, Aᶜ, Bᶜ (complements with respect to {1..n}). Print each as sorted numbers in braces, e.g. `{1, 2, 3}` (empty → `{}`).
+
+```{.python .starter}
+def solve(n, A, B):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [((10, {1, 2, 3, 4, 5}, {2, 8, 5, 10}), "{1, 2, 3, 4, 5, 8, 10}\n{2, 5}\n{1, 3, 4}\n{8, 10}\n{6, 7, 8, 9, 10}\n{1, 3, 4, 6, 7, 9}"),
+              ((3, {1, 2, 3}, set()), "{1, 2, 3}\n{}\n{1, 2, 3}\n{}\n{}\n{1, 2, 3}")], multi=True)
+```
+
+::: {.hint}
+`|`, `&`, `-`; the complement of A is `U - A` where `U = set(range(1, n+1))`. Printing a set directly gives random order — sort it.
+:::
+
+::: {.solution}
+```python
+def solve(n, A, B):
+    U = set(range(1, n + 1))
+    for s in [A | B, A & B, A - B, B - A, U - A, U - B]:
+        print("{" + ", ".join(str(x) for x in sorted(s)) + "}")
+```
+
+Write the six sets as six expressions, then format them all in one loop. A complement only makes sense against a universe, here `{1..n}`. Sets have no order, so sort before printing.
+:::
+
+::::
+
+
+
+
+:::: {#s05-03 .exercise level="hard" title="Protein mass"}
+
+*Source: [Rosalind PRTM](https://rosalind.info/problems/prtm/)*
+
+Using the monoisotopic residue masses below, print the total mass of a protein string rounded to 3 decimals.
+
+`"SKADYEK"` → `821.392`
+
+```{.python .starter}
+mass = {'A': 71.03711, 'C': 103.00919, 'D': 115.02694, 'E': 129.04259, 'F': 147.06841, 'G': 57.02146,
+        'H': 137.05891, 'I': 113.08406, 'K': 128.09496, 'L': 113.08406, 'M': 131.04049, 'N': 114.04293,
+        'P': 97.05276, 'Q': 128.05858, 'R': 156.10111, 'S': 87.03203, 'T': 101.04768, 'V': 99.06841,
+        'W': 186.07931, 'Y': 163.06333}
+
+def solve(protein):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("SKADYEK", "821.392"), ("G", "57.021"), ("WW", "372.159")])
+```
+
+::: {.hint}
+A dict lookup per residue inside `sum(...)`. Format with `:.3f` so trailing zeros survive.
+:::
+
+::: {.solution}
+```python
+mass = {'A': 71.03711, 'C': 103.00919, 'D': 115.02694, 'E': 129.04259, 'F': 147.06841, 'G': 57.02146,
+        'H': 137.05891, 'I': 113.08406, 'K': 128.09496, 'L': 113.08406, 'M': 131.04049, 'N': 114.04293,
+        'P': 97.05276, 'Q': 128.05858, 'R': 156.10111, 'S': 87.03203, 'T': 101.04768, 'V': 99.06841,
+        'W': 186.07931, 'Y': 163.06333}
+
+def solve(protein):
+    print(f"{sum(mass[aa] for aa in protein):.3f}")
+```
+
+A dictionary is a lookup table: letter in, mass out. The mass of a chain of residues is the sum of the residue masses. Format at the very end so that rounding happens once.
+:::
+
+::::
+
+
+
+
+:::: {#s05-04 .exercise level="hard" title="Inferring mRNA from protein"}
+
+*Source: [Rosalind MRNA](https://rosalind.info/problems/mrna/)*
+
+How many different RNA strings could encode a given protein? Count all codon choices for each residue **and** the 3 possible stop codons at the end. Print the answer **modulo 1,000,000**. Build the "number of codons per amino acid" dict from the code string.
+
+`"MA"` → `12` (1 × 4 × 3)
+
+```{.python .starter}
+def solve(protein):
+    aas = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("MA", 12), ("M", 3), ("W", 3), ("LLL", 648), ("MKVLAAGIVGLLLAAHSRSWLRGGL" * 3, 517184)])
+```
+
+::: {.hint}
+Count how often each amino acid appears in the 64-letter code string → that's its number of codons.
+:::
+
+::: {.hint}
+Multiply step by step and apply `% 1_000_000` after **each** multiplication — the remainder of a product only depends on the remainders.
+:::
+
+::: {.solution}
+```python
+def solve(protein):
+    aas = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+    n_codons = {}
+    for aa in aas:
+        n_codons[aa] = n_codons.get(aa, 0) + 1      # e.g. 'L' -> 6, 'M' -> 1, '*' -> 3
+    total = n_codons["*"]                           # the stop codon
+    for aa in protein:
+        total = (total * n_codons[aa]) % 1_000_000  # take the modulo at EVERY step
+    print(total)
+```
+
+Modular arithmetic keeps numbers small: `(a·b) mod m = ((a mod m)·(b mod m)) mod m`. (Python could handle the huge number anyway, but other languages can't — and it's faster.)
+:::
+
+::::
+
+
+
+
+:::: {#s05-05 .exercise level="hard" title="Overlap graph"}
+
+*Source: [Rosalind GRPH](https://rosalind.info/problems/grph/)*
+
+`records` is a list of `(id, sequence)` tuples. Print a directed edge `id1 id2` (one per line, in input order of id1 then id2) whenever the **suffix of length 3** of seq1 equals the **prefix of length 3** of seq2, for different records.
+
+```{.python .starter}
+def solve(records):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+recs = [("Rosalind_0498", "AAATAAA"), ("Rosalind_2391", "AAATTTT"), ("Rosalind_2323", "TTTTCCC"),
+        ("Rosalind_0442", "AAATCCC"), ("Rosalind_5013", "GGGTGGG")]
+check(solve, [(recs, "Rosalind_0498 Rosalind_2391\nRosalind_0498 Rosalind_0442\nRosalind_2391 Rosalind_2323"),
+              ([("a", "AAA"), ("b", "AAA")], "a b\nb a")])
+```
+
+::: {.hint}
+Two nested loops over records comparing `seq1[-3:] == seq2[:3]` works.
+:::
+
+::: {.hint}
+Build a dict `prefix → [ids]` once; then each record only looks up its own suffix.
+:::
+
+::: {.solution}
+```python
+def solve(records):
+    by_prefix = {}                                   # prefix -> list of ids (index once, look up fast)
+    for rid, seq in records:
+        by_prefix.setdefault(seq[:3], []).append(rid)
+    for rid, seq in records:
+        for other in by_prefix.get(seq[-3:], []):
+            if other != rid:
+                print(rid, other)
+```
+
+Overlap graphs are the first step of genome assembly. The dict index turns an O(n²) comparison into ~O(n) — with millions of reads that's the difference between seconds and days.
+:::
+
+::::
+
+
+
+
+:::: {#s05-06 .exercise level="hard" title="Same composition groups"}
+
+*Source: Edabit-style (anagram groups)*
+
+Group sequences that have exactly the same base composition (they are anagrams of each other). Print each group on one line, sequences sorted alphabetically and space-separated; order the lines by their first sequence.
+
+```{.python .starter}
+def solve(seqs):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(["ATG", "GTA", "CCA", "TAG", "ACC", "GGG"], "ACC CCA\nATG GTA TAG\nGGG"), (["A"], "A")])
+```
+
+::: {.hint}
+Two words are anagrams ⇔ their sorted letters are identical. Use the sorted string as a dict key.
+:::
+
+::: {.solution}
+```python
+def solve(seqs):
+    groups = {}
+    for s in seqs:
+        key = "".join(sorted(s))           # anagrams share the same sorted letters
+        groups.setdefault(key, []).append(s)
+    lines = [sorted(g) for g in groups.values()]
+    for g in sorted(lines):                # lists sort by their first element first
+        print(" ".join(g))
+```
+
+Choosing a clever **key** turns "compare everything with everything" into "drop each item in its bucket". The same trick groups anagrams.
+:::
+
+::::
+
+
+
+
+:::: {#s05-07 .exercise level="hard" title="k-mer composition"}
+
+*Source: [Rosalind KMER](https://rosalind.info/problems/kmer/) (generalised)*
+
+Print the counts (space-separated) of **all** 4ᵏ possible k-mers in the sequence (overlapping), in lexicographic order of the k-mers (`AA…A` first, `TT…T` last). Build the list of all k-mers yourself (no `itertools`).
+
+```{.python .starter}
+def solve(seq, k):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(("ACGTA", 1), "2 1 1 1"), (("ACGTA", 2), "0 1 0 0 0 0 1 0 0 0 0 1 1 0 0 0"), (("AAAA", 2), "3 " + " ".join(["0"] * 15)),
+              (("GT", 3), " ".join(["0"] * 64))], multi=True)
+```
+
+::: {.hint}
+Two parts: generate all 4ᵏ words in order, then count windows.
+:::
+
+::: {.hint}
+Start with `[""]`; k times, replace the list with every word + every base: `[w + b for w in words for b in "ACGT"]`.
+:::
+
+::: {.solution}
+```python
+def solve(seq, k):
+    kmers = [""]
+    for _ in range(k):                                   # grow all words one letter at a time
+        kmers = [w + b for w in kmers for b in "ACGT"]   # stays in lexicographic order
+    counts = {w: 0 for w in kmers}
+    for i in range(len(seq) - k + 1):
+        counts[seq[i:i + k]] += 1
+    print(" ".join(str(counts[w]) for w in kmers))
+```
+
+k-mer composition vectors are the basis of alignment-free sequence comparison and metagenomic classification. The "grow by one letter" comprehension is a reusable way to enumerate combinations.
+:::
+
+::::
+
+
+
+
+:::: {#s05-08 .exercise level="hard" title="Best Scrabble word from a rack"}
+
+*Source: Game (Scrabble)*
+
+Given your rack (a string of letters, duplicates allowed) and a list of dictionary words, print the playable word with the **highest score** (ties → alphabetically first) and its score, e.g. `QUIZ 22`. A word is playable if the rack contains each of its letters at least as many times as needed. Print `None 0` if nothing is playable.
+
+```{.python .starter}
+scores = {'A': 1, 'B': 3, 'C': 3, 'D': 2, 'E': 1, 'F': 4, 'G': 2, 'H': 4, 'I': 1, 'J': 8, 'K': 5, 'L': 1, 'M': 3,
+          'N': 1, 'O': 1, 'P': 3, 'Q': 10, 'R': 1, 'S': 1, 'T': 1, 'U': 1, 'V': 4, 'W': 4, 'X': 8, 'Y': 4, 'Z': 10}
+
+def solve(rack, words):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+words = ["GENE", "ALLELE", "LOCUS", "CODON", "QUIZ", "ZYGOTE", "TAXON", "GENOME"]
+check(solve, [(("GENOMEX", words), "GENOME 9"), (("QUIZZES", words), "QUIZ 22"), (("ALLEEL", words), "ALLELE 6"),
+              (("ALLEL", words), "None 0"), (("TAXONGE", words), "TAXON 12")], multi=True)
+```
+
+::: {.hint}
+For each word: can I build it? If yes, what's its score? Keep the best.
+:::
+
+::: {.hint}
+Count letters of the rack and of the word in two dicts; every needed count must be ≤ the available count. `"ALLEL"` can't make `"ALLELE"` — only 2 E's needed but 1 available.
+:::
+
+::: {.hint}
+Keep the best as a tuple `(score, word)` and replace it when the score is higher, or equal with an alphabetically smaller word.
+:::
+
+::: {.solution}
+```python
+scores = {'A': 1, 'B': 3, 'C': 3, 'D': 2, 'E': 1, 'F': 4, 'G': 2, 'H': 4, 'I': 1, 'J': 8, 'K': 5, 'L': 1, 'M': 3,
+          'N': 1, 'O': 1, 'P': 3, 'Q': 10, 'R': 1, 'S': 1, 'T': 1, 'U': 1, 'V': 4, 'W': 4, 'X': 8, 'Y': 4, 'Z': 10}
+
+def solve(rack, words):
+    have = {}
+    for ch in rack:
+        have[ch] = have.get(ch, 0) + 1
+    best = (0, None)                                     # (score, word)
+    for w in words:
+        need = {}
+        for ch in w:
+            need[ch] = need.get(ch, 0) + 1
+        if all(have.get(ch, 0) >= n for ch, n in need.items()):
+            s = sum(scores[ch] for ch in w)
+            if s > best[0] or (s == best[0] and w < best[1]):
+                best = (s, w)
+    print(best[1], best[0])
+```
+
+"Multiset containment" (counts must fit) is the exact check used to ask whether a peptide could come from an amino-acid composition. `set(w) <= set(rack)` would be **wrong** because sets ignore duplicates.
+:::
+
+::::
+
+
+
+
+:::: {#s05-09 .exercise level="extreme" title="Genome assembly as shortest superstring"}
+
+*Source: [Rosalind LONG](https://rosalind.info/problems/long/)*
+
+Given reads such that consecutive reads in the true genome overlap by **more than half** their length, reconstruct and print the shortest superstring (the genome). Each read occurs exactly once in it.
+
+```{.python .starter}
+def solve(reads):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(["ATTAGACCTG", "CCTGCCGGAA", "AGACCTGCCG", "GCCGGAATAC"], "ATTAGACCTGCCGGAATAC"),
+              (["GGCCAT", "CCATTA", "ATTACG"], "GGCCATTACG")])
+```
+
+::: {.hint}
+The reads form a chain. Find, for each read, which read follows it (big overlap). Then start at the read with no predecessor and walk the chain.
+:::
+
+::: {.hint}
+For lengths L from long to just over half: does `a` end with the first L letters of `b`?
+:::
+
+::: {.hint}
+Add only `b[L:]` — the part not already in the genome.
+:::
+
+::: {.solution}
+```python
+def solve(reads):
+    def overlap(a, b):
+        """Length of the longest suffix of a that is a prefix of b and > half of len(b)."""
+        for L in range(min(len(a), len(b)) - 1, len(b) // 2, -1):
+            if a.endswith(b[:L]):
+                return L
+        return 0
+
+    nxt = {}                                   # read -> (following read, overlap length)
+    has_pred = set()
+    for a in reads:
+        for b in reads:
+            if a != b:
+                L = overlap(a, b)
+                if L:
+                    nxt[a] = (b, L)
+                    has_pred.add(b)
+    current = [r for r in reads if r not in has_pred][0]   # the read nobody precedes = start
+    genome = current
+    while current in nxt:
+        b, L = nxt[current]
+        genome += b[L:]                        # append only the non-overlapping tail
+        current = b
+    print(genome)
+```
+
+Real assemblers do this on millions of reads (with errors!). The "> half" guarantee makes the overlap unique, so a simple chain walk works: a **dict** for "next", a **set** for "has a predecessor".
+:::
+
+::::
+
+
+
+
+:::: {#s05-10 .exercise level="extreme" title="Minimum genetic mutation (shortest path)"}
+
+*Source: Game (word ladder) on DNA*
+
+You may change **one base per step**, and every intermediate (and the end) must be in the `bank` list of viable sequences. Print the minimum number of steps from `start` to `end`, or `-1` if impossible.
+
+`"AACCGGTT" → "AAACGGTA"` with bank `["AACCGGTA", "AACCGCTA", "AAACGGTA"]` → `2`
+
+```{.python .starter}
+def solve(start, end, bank):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(("AACCGGTT", "AAACGGTA", ["AACCGGTA", "AACCGCTA", "AAACGGTA"]), 2),
+              (("AACCGGTT", "AACCGGTA", ["AACCGGTA"]), 1), (("AAAA", "TTTT", ["AAAT", "AATT", "ATTT"]), -1),
+              (("AAAA", "TTTT", ["TAAA", "TTAA", "TTTA", "TTTT"]), 4), (("AAAA", "AAAA", []), 0)], multi=True)
+```
+
+::: {.hint}
+Think of sequences as cities and single-base changes as roads. You want the shortest route.
+:::
+
+::: {.hint}
+**Breadth-first search**: a queue of (sequence, steps). Pop the front, push all viable unseen neighbours with steps+1. The first time you pop `end`, steps is minimal.
+:::
+
+::: {.hint}
+For each position and each base: `seq[:i] + b + seq[i+1:]`. Keep a `seen` set so you never revisit.
+:::
+
+::: {.solution}
+```python
+def solve(start, end, bank):
+    viable = set(bank)
+    queue = [(start, 0)]           # breadth-first search: explore 1-step, then 2-step neighbours...
+    seen = {start}
+    i = 0
+    while i < len(queue):
+        seq, steps = queue[i]
+        i += 1
+        if seq == end:
+            print(steps)
+            return
+        for pos in range(len(seq)):
+            for b in "ACGT":
+                cand = seq[:pos] + b + seq[pos + 1:]
+                if cand in viable and cand not in seen:
+                    seen.add(cand)
+                    queue.append((cand, steps + 1))
+    print(-1)
+```
+
+BFS is THE algorithm for "minimum number of moves" puzzles (also: knight's shortest path, mutational paths in fitness landscapes). A list + moving index works as a queue; a **set** makes membership checks instant.
+:::
+
+::::
+
+
+
+## Projects
+
+
+:::: {#j05-1 .exercise level="project" title="Beginner project: a small herd register"}
+
+Work on a dictionary `herd` that maps an ID to `{"breed": …, "kg": …}`. Write `add(herd, animal, breed, kg)` (returns `False` and changes nothing if the ID exists, otherwise `True`), `breeds(herd)` (sorted list without repeats) and `mean_kg(herd, breed)` (rounded to 1, or `None` if there is no such animal).
+
+```{.python .starter}
+# Beginner project: a small herd register
+def add(herd, animal, breed, kg):
+    pass
+
+def breeds(herd):
+    pass
+
+def mean_kg(herd, breed):
+    pass
+```
+
+```{.python .tests}
+_h = {}
+assert add(_h, "A", "Angus", 230) is True
+assert add(_h, "A", "Jersey", 1) is False
+assert _h == {"A": {"breed": "Angus", "kg": 230}}
+add(_h, "B", "Angus", 241); add(_h, "C", "N'Dama", 120)
+assert breeds(_h) == ["Angus", "N'Dama"]
+assert mean_kg(_h, "Angus") == 235.5
+assert mean_kg(_h, "Boran") is None
+```
+
+::: {.hint}
+`if animal in herd:` tests the keys.
+:::
+
+::: {.hint}
+`herd.values()` gives the inner dictionaries.
+:::
+
+::: {.solution}
+```python
+def add(herd, animal, breed, kg):
+    if animal in herd:
+        return False
+    herd[animal] = {"breed": breed, "kg": kg}
+    return True
+
+def breeds(herd):
+    return sorted({a["breed"] for a in herd.values()})
+
+def mean_kg(herd, breed):
+    kg = [a["kg"] for a in herd.values() if a["breed"] == breed]
+    if not kg:
+        return None
+    return round(sum(kg) / len(kg), 1)
+```
+
+Refusing duplicate IDs at the door is far easier than repairing the register later. The curly brackets with a single expression build a **set**, which removes repeats.
+:::
+
+::::
+
+
+
+:::: {#j05-2 .exercise level="project" title="Intermediate project: merge two SNP chips"}
+
+Each lab gives a dictionary animal → {snp → genotype}. `merge_labs(lab1, lab2)` returns `(merged, conflicts)`. `merged` holds every animal of both labs, with only the SNPs that are found in **both** labs (in any animal). If both labs typed the same animal and SNP and disagree, store `"00"` and count one conflict. `"00"` in one lab is filled from the other and is not a conflict. An animal without a value for a shared SNP gets `"00"`.
+
+```{.python .starter}
+# Intermediate project: merge two SNP chips
+def merge_labs(lab1, lab2):
+    pass
+```
+
+```{.python .tests}
+_1 = {"A": {"s1": "AG", "s2": "CC", "s3": "TT"}, "B": {"s1": "AA", "s2": "00", "s3": "TT"}}
+_2 = {"B": {"s1": "AG", "s2": "CT"}, "C": {"s1": "GG", "s2": "CC", "s9": "AA"}}
+_m, _c = merge_labs(_1, _2)
+assert _m["A"] == {"s1": "AG", "s2": "CC"}
+assert _m["B"] == {"s1": "00", "s2": "CT"}
+assert _m["C"] == {"s1": "GG", "s2": "CC"}
+assert _c == 1
+assert merge_labs({}, _2) == ({"B": {}, "C": {}}, 0)
+```
+
+::: {.hint}
+Collect the SNPs of each lab in a set: loop over the animals and use `|=`. The shared ones are the intersection.
+:::
+
+::: {.hint}
+For each animal and SNP get two values with a default: `lab1.get(animal, {}).get(snp, "00")`. Then there are only three cases.
+:::
+
+::: {.solution}
+```python
+def merge_labs(lab1, lab2):
+    def snps(lab):
+        found = set()
+        for genotypes in lab.values():
+            found |= set(genotypes)
+        return found
+
+    shared = sorted(snps(lab1) & snps(lab2))
+    merged, conflicts = {}, 0
+    for animal in sorted(set(lab1) | set(lab2)):
+        merged[animal] = {}
+        for snp in shared:
+            x = lab1.get(animal, {}).get(snp, "00")
+            y = lab2.get(animal, {}).get(snp, "00")
+            if x == y or y == "00":
+                merged[animal][snp] = x
+            elif x == "00":
+                merged[animal][snp] = y
+            else:
+                merged[animal][snp] = "00"
+                conflicts += 1
+    return merged, conflicts
+```
+
+Union for the animals, intersection for the SNPs: choosing the right set operation is half of the work. When two labs disagree you cannot know who is right, so "missing" is the honest answer. Many conflicts in *one* animal suggest swapped samples.
+:::
+
+::::
+
+
+
+:::: {#j05-3 .exercise level="project" title="Advanced project: assemble a genome from reads"}
+
+Reconstruct a sequence from its **k-mers**, using a De Bruijn graph. Each k-mer is an arrow from its first k−1 letters to its last k−1 letters: `ATG` is the arrow `AT → TG`. A walk that uses every arrow exactly once (an **Eulerian path**) spells the genome.
+
+`assemble(kmers)` returns the sequence. The k-mers come in random order, may repeat, and allow exactly one answer.
+
+```{.python .starter}
+# Advanced project: assemble a genome from reads
+def assemble(kmers):
+    pass
+```
+
+```{.python .tests}
+assert assemble(["ATG", "TGC", "GCA"]) == "ATGCA"
+assert assemble(["GCA", "ATG", "TGC", "CAT"]) in ("ATGCAT", "TGCATG", "GCATGC", "CATGCA")
+_g = "ACGTTGCAAGGCTTAACC"
+_k = [_g[i:i + 5] for i in range(len(_g) - 4)]
+assert assemble(sorted(_k)) == _g
+_r = "GATTACATTAGG"
+assert sorted(assemble(sorted(_r[i:i+4] for i in range(9)))[i:i+4] for i in range(9)) == sorted(_r[i:i+4] for i in range(9)), "All k-mers are used exactly once"
+```
+
+::: {.hint}
+Graph: a dictionary of lists, prefix → suffixes. Also count, for each node, arrows out minus arrows in.
+:::
+
+::: {.hint}
+Start at the node with one more arrow out than in. If there is none (a circle), start anywhere.
+:::
+
+::: {.hint}
+Hierholzer's method: keep a stack. While the top node has arrows left, follow one (remove it) and push the next node. When it has none, pop it onto the path. The path comes out backwards.
+:::
+
+::: {.solution}
+```python
+def assemble(kmers):
+    graph, balance = {}, {}
+    for kmer in kmers:
+        a, b = kmer[:-1], kmer[1:]
+        graph.setdefault(a, []).append(b)
+        balance[a] = balance.get(a, 0) + 1
+        balance[b] = balance.get(b, 0) - 1
+    start = kmers[0][:-1]
+    for node, extra in balance.items():
+        if extra == 1:
+            start = node
+    stack, path = [start], []
+    while stack:
+        if graph.get(stack[-1]):
+            stack.append(graph[stack[-1]].pop())
+        else:
+            path.append(stack.pop())
+    path.reverse()
+    return path[0] + "".join(node[-1] for node in path[1:])
+```
+
+Euler asked in 1736 whether one can cross every bridge of Königsberg exactly once. Nearly three centuries later the same mathematics assembles genomes. Real data add sequencing errors and repeats longer than k, which make several paths possible. That is why assemblers need long reads.
+:::
+
+::::
+

@@ -1,0 +1,850 @@
+# Practice: variables, numbers and text {#sec-practice-02 .unnumbered}
+
+::: {.lead}
+You learn to program by programming. Everything on this page is checked in your browser.
+:::
+
+The **warm-up set** checks the basics. The **problem set** is harder and mixes in Rosalind-style questions and games. The three **projects** at the end grow from beginner to advanced. Solve an example by hand before you type, and open the hints one at a time.
+
+## Warm-up set
+
+
+:::: {#p02-01 .exercise level="easy" title="GC count"}
+
+Print the number of G and C nucleotides (together) in a DNA sequence. The sequence may be lowercase.
+
+Example: `"ATGCgc"` → `4`
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("ATGCgc", 4), ("AAAA", 0), ("GGGCCC", 6), ("", 0), ("atgcatgc", 4)])
+```
+
+::: {.hint}
+Make everything uppercase first with `.upper()`, then use `.count()` twice.
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    seq = example_input.upper()            # 1. make case irrelevant
+    print(seq.count("G") + seq.count("C")) # 2. count each letter, add
+```
+
+**Thinking:** "may be lowercase" is a trap in the task text → normalise case first. `.count()` counts non-overlapping occurrences of a substring. Empty string gives 0, no crash.
+:::
+
+::::
+
+
+
+
+:::: {#p02-02 .exercise level="easy" title="Transcription"}
+
+Transcribe DNA into RNA: print the sequence in **uppercase** with every `T` replaced by `U`.
+
+Example: `"atgcTT"` → `AUGCUU`
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("atgcTT", "AUGCUU"), ("GATGGAACTTGACTACGTAAATT", "GAUGGAACUUGACUACGUAAAUU"), ("CCC", "CCC")])
+```
+
+::: {.hint}
+Methods can be chained: `s.upper().replace(...)`. Order matters — why must `.upper()` come first?
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    print(example_input.upper().replace("T", "U"))
+```
+
+If you replaced first, a lowercase `t` would not match `"T"` and would survive. **Normalise, then transform.** (This is Rosalind problem RNA.)
+:::
+
+::::
+
+
+
+
+:::: {#p02-03 .exercise level="medium" title="Seconds to clock"}
+
+Given a number of seconds (int, 0 ≤ t < 86400), print it as `h:mm:ss`.
+
+Example: `3725` → `1:02:05`;  `59` → `0:00:59`
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(3725, "1:02:05"), (59, "0:00:59"), (0, "0:00:00"), (86399, "23:59:59"), (3600, "1:00:00")])
+```
+
+::: {.hint}
+One hour = 3600 s. Use `//` for "how many whole", `%` for "what's left". Pad with `:02` in an f-string.
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    t = example_input
+    hours = t // 3600              # how many whole hours
+    minutes = (t % 3600) // 60     # leftover after hours, then whole minutes
+    seconds = t % 60               # leftover after minutes
+    print(f"{hours}:{minutes:02}:{seconds:02}")
+```
+
+**This exact pattern** turns up whenever a total must be split into units (days/hours/minutes, or ms → `m:ss`). Peel off the biggest unit with `//`, keep the remainder with `%`, repeat for the next unit.
+:::
+
+::::
+
+
+
+
+:::: {#p02-04 .exercise level="medium" title="Last full codon"}
+
+Print the **last complete codon** of a sequence (length ≥ 3). Bases that don't form a full codon at the end are ignored.
+
+Example: `"AUGGCUA"` → `GCU` (codons: AUG, GCU, leftover A)
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("AUGGCUA", "GCU"), ("AUGGCU", "GCU"), ("AUG", "AUG"), ("AUGUAACUGU", "CUG"), ("AUGCC", "AUG")])
+```
+
+::: {.hint}
+Where do full codons end? `len(seq) // 3 * 3`. Then slice the 3 letters before that.
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    seq = example_input
+    end = len(seq) // 3 * 3     # position where full codons stop
+    print(seq[end - 3:end])     # the 3 letters before that point
+```
+
+**Thinking by hand:** "AUGGCUA" has length 7 → 7//3 = 2 full codons → they cover positions 0..5 → `end = 6` → last codon is `seq[3:6]`. Always compute an example on paper first, then generalise.
+:::
+
+::::
+
+
+
+
+:::: {#p02-05 .exercise level="easy" title="Can we send the sample to sequencing?"}
+
+Inputs `conc, volume, contaminated` (float, float, bool). Print `True` if concentration ≥ 10 (ng/µL) **and** volume ≥ 20 (µL) **and** the sample is **not** contaminated, otherwise `False`.
+
+```{.python .starter}
+def solve(conc, volume, contaminated):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [((12.0, 25.0, False), True), ((12.0, 25.0, True), False), ((9.9, 25.0, False), False),
+              ((10.0, 20.0, False), True), ((50.0, 5.0, False), False)], multi=True)
+```
+
+::: {.hint}
+Comparisons already give `True`/`False`. Combine them with `and`, and flip the last one with `not`.
+:::
+
+::: {.solution}
+```python
+def solve(conc, volume, contaminated):
+    print(conc >= 10 and volume >= 20 and not contaminated)
+```
+
+"≥" means `>=`, not `>` — boundary cases (10.0 exactly) are what checkers test. Notice you don't need `if`: a boolean expression *is* the answer.
+:::
+
+::::
+
+
+
+
+:::: {#p02-06 .exercise level="medium" title="Reverse complement (no loops!)"}
+
+Print the reverse complement of a DNA sequence (A↔T, C↔G, then reverse). Input is uppercase.
+
+Example: `"AAAACCCGGT"` → `ACCGGGTTTT`
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("AAAACCCGGT", "ACCGGGTTTT"), ("ATGC", "GCAT"), ("A", "T"), ("GGG", "CCC")])
+```
+
+::: {.hint}
+If you do `.replace("A","T").replace("T","A")` everything becomes A — try it! Use lowercase as a temporary "already swapped" marker.
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    s = example_input
+    # swap through lowercase so letters already swapped are not swapped back
+    s = s.replace("A", "t").replace("T", "a").replace("C", "g").replace("G", "c")
+    print(s.upper()[::-1])
+```
+
+**The trap:** sequential replacements interfere. A placeholder letter such as `X` works too, by the same idea. Later you'll learn the clean way: `str.maketrans("ATGC", "TACG")` or Biopython's `reverse_complement()`. (Rosalind REVC.)
+:::
+
+::::
+
+
+
+
+:::: {#p02-07 .exercise level="easy" title="GC percentage, formatted"}
+
+Print the GC content as a percentage with exactly two decimals and a `%` sign.
+
+Example: `"CACGGCCAAAGGCGTCTCGCGGCGAGCTCATGACA"` → `65.71%`
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("CACGGCCAAAGGCGTCTCGCGGCGAGCTCATGACA", "65.71%"), ("GC", "100.00%"), ("ATAT", "0.00%"), ("ATG", "33.33%")])
+```
+
+::: {.hint}
+Fraction = count / length. Multiply by 100. Format with `f"{x:.2f}%"`.
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    seq = example_input
+    gc = (seq.count("G") + seq.count("C")) / len(seq) * 100
+    print(f"{gc:.2f}%")
+```
+
+Note `0.00%` — `round(0.0, 2)` would print `0.0`. **When the output format is a string with fixed decimals, use f-string formatting, not `round()`.** This difference cost marks in many courses.
+:::
+
+::::
+
+
+
+
+:::: {#p02-08 .exercise level="easy" title="Species name tidy-up"}
+
+Users type species names messily. Print the cleaned name: no surrounding spaces, first letter capital, rest lowercase.
+
+Example: `"  bos TAURUS "` → `Bos taurus`
+
+```{.python .starter}
+def solve(example_input):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("  bos TAURUS ", "Bos taurus"), ("homo sapiens", "Homo sapiens"), ("\tGALLUS gallus\n", "Gallus gallus")])
+```
+
+::: {.hint}
+Look at `.strip()` and `.capitalize()` (not `.title()` — what would `.title()` do to "taurus"?).
+:::
+
+::: {.solution}
+```python
+def solve(example_input):
+    print(example_input.strip().capitalize())
+```
+
+`.strip()` removes spaces **and** tabs/newlines (`\t`, `\n`) from both ends. `.title()` would give "Bos Taurus" — wrong for binomial names. Choose the method whose behaviour matches the spec exactly.
+:::
+
+::::
+
+
+
+## Problem set
+
+
+:::: {#s02-01 .exercise level="medium" title="Inclusive slices"}
+
+*Source: [Rosalind INI3](https://rosalind.info/problems/ini3/)*
+
+Given a string `s` and four integers `a, b, c, d`, print the slice from `a` to `b` **inclusive** and the slice from `c` to `d` **inclusive**, separated by a space (0-based positions).
+
+```{.python .starter}
+def solve(s, a, b, c, d):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(("HumptyDumptysatonawallHumptyDumptyhadagreatfallAlltheKingshorsesandalltheKingsmenCouldntputHumptyDumptyinhisplaceagain", 22, 27, 97, 102), "Humpty Dumpty"),
+              (("ATGCATGC", 0, 0, 7, 7), "A C"), (("ABCDEF", 1, 3, 2, 5), "BCD CDEF")], multi=True)
+```
+
+::: {.hint}
+Python slices exclude the end, so "inclusive b" means `b + 1`.
+:::
+
+::: {.solution}
+```python
+def solve(s, a, b, c, d):
+    print(s[a:b + 1], s[c:d + 1])
+```
+
+Off-by-one is the first thing to check whenever a task says *inclusive*. `print(x, y)` puts one space between arguments.
+:::
+
+::::
+
+
+
+
+:::: {#s02-02 .exercise level="medium" title="Lab timer display"}
+
+*Source: Edabit-style*
+
+An incubation runs for `t` seconds (0 ≤ t < 10⁷). Print it as `D days HH:MM:SS` (hours/minutes/seconds always two digits).
+
+`93784` → `1 days 02:03:04`
+
+```{.python .starter}
+def solve(t):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(93784, "1 days 02:03:04"), (0, "0 days 00:00:00"), (86399, "0 days 23:59:59"), (9999999, "115 days 17:46:39")])
+```
+
+::: {.hint}
+One day is 86 400 seconds. `divmod(a, b)` gives the whole part and the remainder together. Pad with `:02` in an f-string.
+:::
+
+::: {.solution}
+```python
+def solve(t):
+    days, rest = divmod(t, 86400)     # divmod returns (t // 86400, t % 86400)
+    hours, rest = divmod(rest, 3600)
+    minutes, seconds = divmod(rest, 60)
+    print(f"{days} days {hours:02}:{minutes:02}:{seconds:02}")
+```
+
+`divmod` gives quotient and remainder in one step — peel off the largest unit, keep the remainder, repeat.
+:::
+
+::::
+
+
+
+
+:::: {#s02-03 .exercise level="hard" title="Making a buffer"}
+
+*Source: Edabit-style (lab maths)*
+
+You dissolve `mass_mg` milligrams of a compound with molar mass `mw` g/mol in `vol_ml` millilitres. Print the concentration in **millimolar** using the `.3g` format (3 significant figures; Python drops trailing zeros and switches to e-notation for huge values), followed by ` mM`.
+
+`58.44, 58.44, 100` (NaCl) → `10 mM`
+
+```{.python .starter}
+def solve(mass_mg, mw, vol_ml):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [((58.44, 58.44, 100), "10 mM"), ((1, 342.3, 1), "2.92 mM"), ((500, 180.16, 25), "111 mM"), ((0.5, 1000, 1000), "0.0005 mM"), ((123456, 1, 1), "1.23e+08 mM")], multi=True)
+```
+
+::: {.hint}
+mg ÷ (g/mol) = mmol. mmol ÷ litres = mM. Format with `f"{x:.3g}"`.
+:::
+
+::: {.solution}
+```python
+def solve(mass_mg, mw, vol_ml):
+    mmol = mass_mg / mw               # mg / (g/mol) = mmol
+    conc_mM = mmol / (vol_ml / 1000)  # mmol per litre = mM
+    print(f"{conc_mM:.3g} mM")       # g = "general": 3 significant figures
+```
+
+`:.3g` = 3 significant figures, whatever the magnitude — ideal for concentrations spanning many orders of magnitude. Getting units right on paper first (mg→mmol, mL→L) is the real work; the code is one line.
+:::
+
+::::
+
+
+
+
+:::: {#s02-04 .exercise level="hard" title="Expected offspring"}
+
+*Source: [Rosalind IEV](https://rosalind.info/problems/iev/)*
+
+Six non-negative integers give the number of couples in a population with genotype pairings
+AA-AA, AA-Aa, AA-aa, Aa-Aa, Aa-aa, aa-aa. Each couple has exactly **two** offspring. Print the expected number of offspring showing the **dominant** phenotype (as a float).
+
+`1, 0, 0, 1, 0, 1` → `3.5`
+
+```{.python .starter}
+def solve(c1, c2, c3, c4, c5, c6):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [((1, 0, 0, 1, 0, 1), 3.5), ((0, 0, 0, 0, 0, 5), 0.0), ((2, 2, 2, 2, 2, 2), 17.0), ((17911, 16281, 17383, 18374, 19615, 19337), 150326.0)], multi=True)
+```
+
+::: {.hint}
+Draw the Punnett square for each pairing: what fraction of children are A_? Expected value = sum of (count × children × probability).
+:::
+
+::: {.solution}
+```python
+def solve(c1, c2, c3, c4, c5, c6):
+    # probability that ONE child is dominant, per pairing: 1, 1, 1, 3/4, 1/2, 0
+    expected = 2 * (c1 * 1 + c2 * 1 + c3 * 1 + c4 * 0.75 + c5 * 0.5 + c6 * 0)
+    print(expected)
+```
+
+Linearity of expectation: you never need to enumerate families — multiply and add.
+:::
+
+::::
+
+
+
+
+:::: {#s02-05 .exercise level="hard" title="Mendel's first law"}
+
+*Source: [Rosalind IPRB](https://rosalind.info/problems/iprb/)*
+
+A population has `k` homozygous dominant (AA), `m` heterozygous (Aa) and `n` homozygous recessive (aa) individuals. Two **different** individuals are picked at random to mate. Print the probability that their child shows the dominant phenotype, rounded to 5 decimals.
+
+`2, 2, 2` → `0.78333`
+
+```{.python .starter}
+def solve(k, m, n):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [((2, 2, 2), 0.78333), ((2, 0, 0), 1.0), ((0, 0, 2), 0.0), ((0, 2, 0), 0.75), ((1, 1, 0), 1.0)], multi=True)
+```
+
+::: {.hint}
+It's easier to compute the probability of a **recessive** child and subtract from 1. Only three pairings can produce aa.
+:::
+
+::: {.solution}
+```python
+def solve(k, m, n):
+    t = k + m + n
+    pairs = t * (t - 1)                       # ordered pairs of two different individuals
+    # P(recessive child) = sum over pairings that can give aa:
+    rec = (n * (n - 1)              # aa x aa -> 1
+           + m * (m - 1) * 0.25     # Aa x Aa -> 1/4
+           + 2 * m * n * 0.5)       # Aa x aa (both orders) -> 1/2
+    print(round(1 - rec / pairs, 5))
+```
+
+**Complement trick:** when "success" has many cases and "failure" has few, compute failure. Count *ordered* pairs `t(t−1)` so that Aa×aa and aa×Aa are both counted — or count unordered and be consistent.
+:::
+
+::::
+
+
+
+
+:::: {#s02-06 .exercise level="hard" title="Translate one codon — without a dictionary"}
+
+*Source: Edabit-style (string indexing)*
+
+The standard genetic code can be written as a 64-letter string where codons are ordered with bases `UCAG` (first base slowest):
+```
+aas = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+```
+`UUU`→ index 0, `UUC`→1, …, `GGG`→63. Given one RNA codon, print its amino acid using only `str.index`, arithmetic and indexing.
+
+```{.python .starter}
+def solve(codon):
+    aas = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [("AUG", "M"), ("UAA", "*"), ("GGC", "G"), ("UGG", "W"), ("CAU", "H"), ("ucc", "S")])
+```
+
+::: {.hint}
+A codon is a 3-digit number in base 4 with digits U=0, C=1, A=2, G=3.
+:::
+
+::: {.solution}
+```python
+def solve(codon):
+    aas = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+    c = codon.upper()
+    b = "UCAG"
+    i = 16 * b.index(c[0]) + 4 * b.index(c[1]) + b.index(c[2])   # base-4 number!
+    print(aas[i])
+```
+
+Same idea as reading "123" as 1·100 + 2·10 + 3, but in base 4. Seeing data as numbers is a superpower (k-mer indexing in real tools works exactly like this).
+:::
+
+::::
+
+
+
+
+:::: {#s02-07 .exercise level="extreme" title="Rabbits in closed form"}
+
+*Source: [Rosalind FIB](https://rosalind.info/problems/fib/) twist*
+
+Print the n-th Fibonacci number (F₁ = F₂ = 1) for 1 ≤ n ≤ 70 **without loops or recursion**, using Binet's formula
+F(n) = (φⁿ − ψⁿ)/√5, φ = (1+√5)/2, ψ = (1−√5)/2. Print an `int`.
+
+```{.python .starter}
+def solve(n):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(1, 1), (2, 1), (10, 55), (30, 832040), (50, 12586269025), (70, 190392490709135)])
+```
+
+::: {.hint}
+Work out √5 once with `5 ** 0.5`. The result is a decimal very close to a whole number, so `round` it; `int` would cut 54.9999 down to 54.
+:::
+
+::: {.solution}
+```python
+def solve(n):
+    s5 = 5 ** 0.5
+    phi = (1 + s5) / 2
+    psi = (1 - s5) / 2
+    print(round((phi ** n - psi ** n) / s5))   # round, not int: float error can give ...4.9999
+```
+
+`int(12586269024.999998)` would be wrong by 1 — always `round()` a float that "should be" an integer. Beyond n≈70 floats lose precision: a loop with integers is then the only exact way, which is why the next set uses loops.
+:::
+
+::::
+
+
+
+
+:::: {#s02-08 .exercise level="extreme" title="Day of the week from a date"}
+
+*Source: Edabit-style (Zeller's congruence)*
+
+Given `year, month, day` (Gregorian), print the weekday name. **No `if`** and no `datetime`.
+Zeller: treat Jan/Feb as months 13/14 of the previous year; then
+`h = (q + 13(m+1)//5 + K + K//4 + J//4 + 5J) % 7` where q = day, m = month, K = year % 100, J = year // 100, and h = 0 → Saturday, 1 → Sunday, …, 6 → Friday.
+
+```{.python .starter}
+def solve(year, month, day):
+    names = "Saturday Sunday Monday Tuesday Wednesday Thursday Friday".split()
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [((2026, 11, 12), "Thursday"), ((2000, 1, 1), "Saturday"), ((1953, 4, 25), "Saturday"), ((2024, 2, 29), "Thursday"), ((1900, 3, 1), "Thursday")], multi=True)
+```
+
+::: {.hint}
+`month < 3` is a boolean, and booleans are numbers: `12 * (month < 3)` is 12 or 0.
+:::
+
+::: {.solution}
+```python
+def solve(year, month, day):
+    names = "Saturday Sunday Monday Tuesday Wednesday Thursday Friday".split()
+    early = month < 3                 # True (=1) for Jan/Feb, False (=0) otherwise
+    m = month + 12 * early            # 1 -> 13, 2 -> 14, others unchanged
+    y = year - early                  # Jan/Feb belong to the previous year
+    K, J = y % 100, y // 100
+    h = (day + 13 * (m + 1) // 5 + K + K // 4 + J // 4 + 5 * J) % 7
+    print(names[h])
+```
+
+**Booleans as 0/1 replace `if`.** (1953-04-25: the day Watson & Crick's DNA paper appeared in *Nature*.) Using `.split()` on the names string is allowed — it's a method, and you only index the result.
+:::
+
+::::
+
+
+
+
+:::: {#s02-09 .exercise level="medium" title="Can the rook get there in one move?"}
+
+*Source: Game (chess)*
+
+On an empty chessboard a rook moves any number of cells along its row or column. Given the start and target squares (e.g. `"d4"`, `"d8"`), print `True` if the rook reaches the target in **one** move (different square, same column or same row), else `False`.
+
+```{.python .starter}
+def solve(start, target):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(("d4", "d8"), True), (("d4", "a4"), True), (("d4", "e5"), False), (("d4", "d4"), False), (("a1", "h1"), True)], multi=True)
+```
+
+::: {.hint}
+A square is 2 characters: `s[0]` = column letter, `s[1]` = row digit. Compare them.
+:::
+
+::: {.hint}
+Two cases: different row AND different column — or not moving at all (`start == target`).
+:::
+
+::: {.solution}
+```python
+def solve(start, target):
+    same_col = start[0] == target[0]
+    same_row = start[1] == target[1]
+    print((same_col or same_row) and start != target)
+```
+
+Translate the rule literally into a boolean: *(same column or same row) and not the same square*. Parentheses matter: `a or b and c` means `a or (b and c)`.
+:::
+
+::::
+
+
+
+
+:::: {#s02-10 .exercise level="extreme" title="Is this a legal knight move?"}
+
+*Source: Game (chess)*
+
+A knight moves 2 cells in one direction and 1 cell in the perpendicular direction. Given `start` and `target` squares, print `True` if the move is legal. **No `if`, no loops, no lists.**
+
+`"e4", "f6"` → `True`;  `"e4", "e6"` → `False`
+
+```{.python .starter}
+def solve(start, target):
+    # YOUR CODE HERE
+    pass
+```
+
+```{.python .tests}
+check(solve, [(("e4", "f6"), True), (("e4", "c3"), True), (("e4", "e6"), False), (("a1", "b3"), True), (("a1", "c3"), False), (("h8", "f7"), True), (("e4", "e4"), False)], multi=True)
+```
+
+::: {.hint}
+Turn both squares into numbers: how many columns and how many rows does the knight move?
+:::
+
+::: {.hint}
+`ord('a')` is 97, `ord('b')` is 98… so `ord(c2) - ord(c1)` is the column distance.
+:::
+
+::: {.hint}
+Use absolute distances `dx, dy`. A legal move has {dx, dy} = {1, 2}. Which single arithmetic expression is true **only** for (1,2) and (2,1)?
+:::
+
+::: {.solution}
+```python
+def solve(start, target):
+    dx = abs(ord(target[0]) - ord(start[0]))   # columns as numbers: ord('a')=97, ord('b')=98...
+    dy = abs(int(target[1]) - int(start[1]))
+    print(dx * dy == 2)                         # (1,2) or (2,1) are the only pairs with product 2
+```
+
+`dx * dy == 2` is the elegant trick: the only non-negative integer pairs with product 2 are (1, 2) and (2, 1). Turning a geometric rule into arithmetic is a classic problem-solving move.
+:::
+
+::::
+
+
+
+## Projects
+
+
+:::: {#j02-1 .exercise level="project" title="Beginner project: the ear tag machine"}
+
+A new ear tag is built from three facts. `make_tag(country, year, number)` returns text such as `NG-2026-0042` (country in capitals, number with 4 digits). `read_number(tag)` returns the number as an `int`.
+
+```{.python .starter}
+# Beginner project: the ear tag machine
+def make_tag(country, year, number):
+    pass
+
+def read_number(tag):
+    pass
+```
+
+```{.python .tests}
+assert make_tag("ng", 2026, 42) == "NG-2026-0042"
+assert make_tag("RU", 2025, 1234) == "RU-2025-1234"
+assert read_number("NG-2026-0042") == 42
+assert read_number(make_tag("ke", 2024, 7)) == 7
+```
+
+::: {.hint}
+f-string: `{number:04}` pads with zeros.
+:::
+
+::: {.hint}
+`return` hands back the finished text. The last four letters are `tag[-4:]`.
+:::
+
+::: {.solution}
+```python
+def make_tag(country, year, number):
+    return f"{country.upper()}-{year}-{number:04}"
+
+def read_number(tag):
+    return int(tag[-4:])
+```
+
+The last test sends a number out and back again. Such **round-trip** tests are the best check for any pair of write and read functions.
+:::
+
+::::
+
+
+
+:::: {#j02-2 .exercise level="project" title="Intermediate project: the PCR bench calculator"}
+
+Without loops or `if`:
+
+- `tm(primer)`: the simple melting temperature, 2 °C for each A or T plus 4 °C for each G or C (the Wallace rule, for short primers);
+- `copies(cycles)`: the number of copies made from one molecule when it doubles every cycle;
+- `report(primer, cycles)`: text such as `ATGC: Tm 12 C, 1.07e+09 copies` (two decimals, scientific notation).
+
+```{.python .starter}
+# Intermediate project: the PCR bench calculator
+def tm(primer):
+    pass
+
+def copies(cycles):
+    pass
+
+def report(primer, cycles):
+    pass
+```
+
+```{.python .tests}
+assert tm("ATGC") == 12
+assert tm("ggcc") == 16
+assert copies(0) == 1
+assert copies(30) == 1073741824
+assert report("ATGC", 30) == "ATGC: Tm 12 C, 1.07e+09 copies"
+assert report("atgcat", 10) == "ATGCAT: Tm 16 C, 1.02e+03 copies"
+```
+
+::: {.hint}
+Make the primer capital first, inside `tm` and inside `report`.
+:::
+
+::: {.hint}
+`:.2e` writes scientific notation.
+:::
+
+::: {.solution}
+```python
+def tm(primer):
+    p = primer.upper()
+    return 2 * (p.count("A") + p.count("T")) + 4 * (p.count("G") + p.count("C"))
+
+def copies(cycles):
+    return 2 ** cycles
+
+def report(primer, cycles):
+    return f"{primer.upper()}: Tm {tm(primer)} C, {copies(cycles):.2e} copies"
+```
+
+One DNA molecule becomes a billion after 30 doublings. That is why one stray hair can spoil a PCR. `report` uses the other two functions and does not repeat their maths.
+:::
+
+::::
+
+
+
+:::: {#j02-3 .exercise level="project" title="Advanced project: hide a message in DNA"}
+
+Two bits per base: `A`=0, `C`=1, `G`=2, `T`=3. One character of text has a code from 0 to 255, which is exactly 4 bases. Without loops or `if`, write `encode(letter)` (one character → 4 bases) and `decode(dna)` (4 bases → the character).
+
+Think of the code as a number in base 4: code = 64·a + 16·b + 4·c + d.
+
+```{.python .starter}
+def encode(letter):
+    code = ord(letter)
+    # peel off the four base-4 digits with // and %
+
+def decode(dna):
+    pass
+```
+
+```{.python .tests}
+assert encode("M") == "CATC"
+assert encode("A") == "CAAC"
+assert decode("CATC") == "M"
+assert decode(encode("z")) == "z"
+assert decode(encode("ÿ")) == "ÿ"
+assert "for " not in source and "if " not in source, "No loop, no if"
+```
+
+::: {.hint}
+The first digit is `code // 64`, the second `code // 16 % 4`, the third `code // 4 % 4`, the last `code % 4`.
+:::
+
+::: {.hint}
+`"ACGT"[digit]` turns a digit into a base and `"ACGT".index(base)` turns it back.
+:::
+
+::: {.solution}
+```python
+def encode(letter):
+    code = ord(letter)
+    return "ACGT"[code // 64] + "ACGT"[code // 16 % 4] + "ACGT"[code // 4 % 4] + "ACGT"[code % 4]
+
+def decode(dna):
+    d = "ACGT".index
+    return chr(64 * d(dna[0]) + 16 * d(dna[1]) + 4 * d(dna[2]) + d(dna[3]))
+```
+
+`"M"` has code 77 = 1·64 + 0·16 + 3·4 + 1, so the digits are 1, 0, 3, 1 and the bases C, A, T, C. Researchers have stored whole books in DNA with codes built on this idea. The last test uses code 255, the largest possible value.
+:::
+
+::::
+

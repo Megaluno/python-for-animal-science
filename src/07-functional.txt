@@ -1,0 +1,501 @@
+# Functional Python: comprehensions, generators and decorators {#sec-functional}
+
+::: {.lead}
+Once you can write loops and functions, Python offers shorter and safer ways to say the same thing. This module gives you the tools you will meet in other people's code.
+:::
+
+**In this module you will** build collections in one line, pass functions to functions, process files too big for memory, and add powers to a function with a decorator.
+
+## Comprehensions: a loop that builds a collection
+
+@run
+weights = [250.2, 244.7, 225.9, 238.0]
+heavy = []
+for w in weights:               # the long way
+    if w > 240:
+        heavy.append(round(w))
+print(heavy)
+print([round(w) for w in weights if w > 240])     # the same thing in one line
+@end
+
+Read it as a sentence: *round(w), for each w in weights, if w is above 240*.
+
+$$\underbrace{\texttt{round(w)}}_{\text{what to keep}}\ \underbrace{\texttt{for w in weights}}_{\text{where from}}\ \underbrace{\texttt{if w > 240}}_{\text{which ones}}$$
+
+Sets and dictionaries work the same way:
+
+@run
+dna = "ATGGCTTAAGCC"
+print({dna[i:i + 3] for i in range(0, len(dna) - 2, 3)})      # set of codons
+print({b: dna.count(b) for b in "ACGT"})                      # dictionary
+genotypes = [[0, 1, 2], [1, 1, 0]]
+print([g for row in genotypes for g in row])                  # flatten: the outer loop comes first
+@end
+
+Use a comprehension to **build** a collection. If you need several steps or `print`, a normal loop is easier to read.
+
+@ex q07-01 | easy | Convert a column
+Weights arrive as text, and some are `"NA"`. Return the list of floats without the missing ones, using a comprehension.
+@code
+def to_numbers(column):
+    return []
+@test
+assert to_numbers(["250.2", "NA", "225.9"]) == [250.2, 225.9]
+assert to_numbers(["NA"]) == []
+assert to_numbers(["1", "2"]) == [1.0, 2.0]
+@hint
+What to keep: `float(x)`. Where from: `column`. Which ones: those that are not `"NA"`.
+@sol
+def to_numbers(column):
+    return [float(x) for x in column if x != "NA"]
+@why
+The `if` part runs first for each item, so `float("NA")` never happens.
+@end
+
+@ex q07-02 | medium | All k-mers
+A **k-mer** is a piece of DNA of length k. Return a dictionary of every k-mer in `dna` with its count (overlaps included).
+@code
+def kmer_counts(dna, k):
+    pass
+@test
+assert kmer_counts("ATATA", 2) == {"AT": 2, "TA": 2}
+assert kmer_counts("AAAA", 3) == {"AAA": 2}
+assert kmer_counts("AT", 3) == {}
+@hint
+A sequence of length L has L − k + 1 k-mers. The starts are `range(len(dna) - k + 1)`.
+@hint
+First make the list with a comprehension, then count it with `Counter` or `.get`.
+@sol
+from collections import Counter
+
+def kmer_counts(dna, k):
+    return dict(Counter(dna[i:i + k] for i in range(len(dna) - k + 1)))
+@why
+If k is longer than the sequence, `range` gets a number of zero or less, makes no rounds, and the answer is empty. No special case is needed. Genome assembly and species identification both start from k-mer counts.
+@end
+
+## Functions are values too
+
+You can store a function in a variable, put it in a list, and hand it to another function. A `lambda` is a small function without a name.
+
+@run
+def shout(text):
+    return text.upper() + "!"
+speak = shout                       # no brackets: the function itself, not its result
+print(speak("moo"))
+animals = [("BT001", 250.2), ("BT002", 199.0)]
+print(max(animals, key=lambda a: a[1]))
+print(list(map(lambda a: a[0], animals)))             # apply to every item
+print(list(filter(lambda a: a[1] > 200, animals)))    # keep some
+from functools import reduce
+print(reduce(lambda x, y: x * y, [1, 2, 3, 4]))       # boil down to one value: 24
+@end
+
+`map` and `filter` do what comprehensions do. Most Python programmers prefer the comprehension, but you must be able to read both.
+
+@ex q07-03 | medium | A pipeline of filters
+`apply_filters(records, filters)` returns the records that pass **every** filter. Each filter is a function that takes one record and returns `True` or `False`.
+@code
+def apply_filters(records, filters):
+    pass
+@test
+_r = [{"id": 1, "kg": 210, "sex": "F"}, {"id": 2, "kg": 180, "sex": "F"}, {"id": 3, "kg": 250, "sex": "M"}]
+_f = [lambda r: r["kg"] > 200, lambda r: r["sex"] == "F"]
+assert [r["id"] for r in apply_filters(_r, _f)] == [1]
+assert len(apply_filters(_r, [])) == 3
+assert apply_filters([], _f) == []
+@hint
+`all(...)` returns True when every item is true.
+@hint
+For one record: `all(f(record) for f in filters)`.
+@sol
+def apply_filters(records, filters):
+    return [r for r in records if all(f(r) for f in filters)]
+@why
+The rules are now **data**: you can add, remove or reorder them without touching this function. `all` of nothing is `True`, so with no filters everything passes, which is what we want.
+@end
+
+## Generators: one item at a time
+
+A list holds everything at once. A **generator** makes the next item only when asked, like milk from a tap instead of a tank.
+
+@run
+def codon_stream(dna):
+    for i in range(0, len(dna) - 2, 3):
+        yield dna[i:i + 3]          # hand over one, then pause here
+
+stream = codon_stream("ATGGCTTAA")
+print(next(stream))                 # ask for one
+print(next(stream))
+print(list(stream))                 # the rest; the tap is now empty
+print(list(stream))
+@end
+
+`yield` is like `return`, but the function pauses and continues from the same place next time.
+
+@run
+import sys
+big_list = [n * n for n in range(100_000)]
+big_gen = (n * n for n in range(100_000))      # round brackets make a generator
+print(sys.getsizeof(big_list), "bytes against", sys.getsizeof(big_gen))
+print(sum(big_gen))
+@end
+
+A sequencing file can have hundreds of millions of reads. With a generator, your laptop holds one read at a time.
+
+@ex q07-04 | hard | Read FASTA as a stream
+Write a **generator** `read_fasta(lines)` that yields `(name, sequence)` tuples. A record starts with `>`; the name is the first word after it. The sequence may cover several lines.
+@code
+def read_fasta(lines):
+    name, parts = None, []
+    for line in lines:
+        line = line.strip()
+        # your code: use yield
+@test
+_l = [">g1 test gene\n", "ATG\n", "GCC\n", "\n", ">g2\n", "TTT\n"]
+assert list(read_fasta(_l)) == [("g1", "ATGGCC"), ("g2", "TTT")]
+assert list(read_fasta([])) == []
+assert next(read_fasta(_l)) == ("g1", "ATGGCC")
+assert "yield" in source, "It is a generator"
+@hint
+When you meet a new `>`, the **previous** record is complete: yield it, if there was one.
+@hint
+After the loop the last record is still waiting. Yield it too.
+@sol
+def read_fasta(lines):
+    name, parts = None, []
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        if line.startswith(">"):
+            if name is not None:
+                yield name, "".join(parts)
+            name, parts = line[1:].split()[0], []
+        else:
+            parts.append(line)
+    if name is not None:
+        yield name, "".join(parts)
+@why
+Forgetting the last record is the classic bug in every "start marker" file format. Collecting parts in a list and joining once is also much faster than adding strings again and again, because each `+` copies the whole text.
+@end
+
+### What a `for` loop really does
+
+A `for` loop calls `iter()` once to get an **iterator**, then calls `next()` again and again until Python raises `StopIteration`.
+
+@run
+it = iter(["BT001", "BT002"])
+print(next(it), next(it))
+try:
+    next(it)
+except StopIteration:
+    print("nothing left: this is how a for loop knows it must stop")
+@end
+
+Anything that follows this protocol can be looped over: lists, text, files, generators, and your own classes.
+
+## Decorators: give a function a new power
+
+A **decorator** is a function that takes a function and returns an improved one. Build it in three steps.
+
+@run
+def polite(func):                         # 1. takes a function
+    def wrapper(*args, **kwargs):         # 2. a new function that accepts anything
+        print("Starting", func.__name__)
+        result = func(*args, **kwargs)    #    calls the old one
+        print("Finished")
+        return result                     #    and passes on its answer
+    return wrapper                        # 3. returns the new function
+
+@polite                                   # the same as: gain = polite(gain)
+def gain(start, end):
+    return end - start
+
+print(gain(40, 245))
+@end
+
+::: {.callout-tip title="Keep the name with `functools.wraps`"}
+After decorating, `gain.__name__` says `"wrapper"` and the docstring is lost. Put `@functools.wraps(func)` above `def wrapper` and the original name and manual are kept.
+:::
+
+### A decorator that remembers
+
+The recursive Fibonacci function recalculates the same values again and again. Python ships a decorator that stores old answers. This is called **caching** or memoization.
+
+@run
+from functools import lru_cache
+calls = 0
+@lru_cache(maxsize=None)
+def fib(n):
+    global calls
+    calls += 1
+    return n if n < 2 else fib(n - 1) + fib(n - 2)
+print(fib(80), "with only", calls, "calculations")
+@end
+
+Without the cache, `fib(80)` would need more than 10¹⁶ calls.
+
+@ex q07-05 | hard | A decorator that counts calls
+Write `count_calls`, a decorator that adds an attribute `.calls` to the function and increases it by one on every call. The answer of the function must not change.
+@code
+import functools
+
+def count_calls(func):
+    pass
+@test
+@count_calls
+def _double(x, plus=0):
+    return 2 * x + plus
+assert _double(4) == 8
+assert _double(4, plus=1) == 9
+assert _double.calls == 2
+assert _double.__name__ == "_double"
+@hint
+Functions are objects, so you can write `wrapper.calls = 0`.
+@hint
+Set the counter once, after defining the wrapper. Inside the wrapper, add 1.
+@sol
+import functools
+
+def count_calls(func):
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        wrapper.calls += 1
+        return func(*args, **kwargs)
+    wrapper.calls = 0
+    return wrapper
+@why
+Three pieces: accept any arguments with `*args, **kwargs`, do the extra work, return the original result. A wrapper that forgets `return` turns every function into one that gives `None`.
+@end
+
+## Field study in precision livestock
+
+A stream of positions can be much larger than memory. A generator pauses after yielding one value and resumes when asked.
+
+@ex field07 | medium | Listen for a gate
+Yield only tags from (tag, gate) events for the requested gate. Preserve repeated visits.
+@code
+def visits(events, gate):
+    # Unpack a pair in the loop and yield only on a match.
+    pass
+@test
+it = visits(iter([("A",2),("B",1),("A",2)]),2)
+assert iter(it) is it
+assert list(it) == ["A","A"]
+assert list(visits([],1)) == []
+@hint
+Unpack a pair in the loop and yield only on a match.
+@sol
+def visits(events, gate):
+    for tag, place in events:
+        if place == gate:
+            yield tag
+@why
+Laziness allows a downstream process to stop after the first visit without reading a month of records.
+@end
+
+## The maths behind it: composing functions
+
+In maths, $(g \circ f)(x) = g(f(x))$ means "first f, then g". A decorator is a function whose input and output are functions: it lives one level higher. Comprehensions come straight from **set-builder notation**:
+
+$$\{\, x^2 \mid x \in S,\ x > 3 \,\} \quad\longrightarrow\quad \texttt{\{x**2 for x in S if x > 3\}}$$
+
+## Practice
+
+@ex q07-06 | easy | Codon dictionary by comprehension
+Return a dictionary `{animal: weight}` from two lists of the same length, keeping only weights above 0.
+@code
+def pair_up(animals, weights):
+    pass
+@test
+assert pair_up(["a", "b", "c"], [250, -9, 230]) == {"a": 250, "c": 230}
+assert pair_up([], []) == {}
+@hint
+`for a, w in zip(animals, weights)` inside curly brackets.
+@sol
+def pair_up(animals, weights):
+    return {a: w for a, w in zip(animals, weights) if w > 0}
+@why
+`zip` walks both lists together, and `-9`, a common code for missing, is filtered out by the condition.
+@end
+
+@ex q07-07 | medium | Sliding windows
+Write a generator `windows(seq, size, step)` that yields each full window of `seq`.
+@code
+def windows(seq, size, step=1):
+    pass
+@test
+assert list(windows("ATGCAT", 3)) == ["ATG", "TGC", "GCA", "CAT"]
+assert list(windows("ATGCAT", 3, 3)) == ["ATG", "CAT"]
+assert list(windows("ATGCA", 2, 2)) == ["AT", "GC"]
+assert list(windows("AT", 5)) == []
+@hint
+The last start is `len(seq) - size`, so the range ends at `len(seq) - size + 1`.
+@sol
+def windows(seq, size, step=1):
+    for i in range(0, len(seq) - size + 1, step):
+        yield seq[i:i + size]
+@why
+The same `L − k + 1` rule as for k-mers. Runs of homozygosity, GC skew and signs of selection are all found with sliding windows.
+@end
+
+@ex q07-08 | hard | A checking decorator
+Write `needs_dna`, a decorator for functions whose first argument is a DNA string. If that text holds anything other than A, C, G, T it raises `ValueError`; otherwise the function runs as usual.
+@code
+import functools
+
+def needs_dna(func):
+    pass
+@test
+@needs_dna
+def _length(dna, extra=0):
+    return len(dna) + extra
+assert _length("ATG") == 3
+assert _length("ATG", extra=2) == 5
+assert raises(ValueError, _length, "ATX")
+assert _length.__name__ == "_length"
+@hint
+`set(dna) <= set("ACGT")` asks whether every letter of dna is allowed.
+@hint
+The wrapper can name its first argument: `def wrapper(dna, *args, **kwargs):`.
+@sol
+import functools
+
+def needs_dna(func):
+    @functools.wraps(func)
+    def wrapper(dna, *args, **kwargs):
+        if not set(dna) <= set("ACGT"):
+            raise ValueError(f"not DNA: {dna!r}")
+        return func(dna, *args, **kwargs)
+    return wrapper
+@why
+The check is written once and any function can wear it. `<=` between sets means "is a subset of".
+@end
+
+## Projects
+
+@ex j07-1 | project | Beginner project: one-line herd report
+From a list of dictionaries with `id`, `breed` and `kg`, write three functions, each with a single comprehension or built-in:
+
+- `ids_of(herd, breed)`: list of IDs of that breed;
+- `kg_table(herd)`: dictionary id → kg;
+- `heaviest_of(herd)`: the ID of the heaviest animal.
+@code
+def ids_of(herd, breed):
+    pass
+
+def kg_table(herd):
+    pass
+
+def heaviest_of(herd):
+    pass
+@test
+_h = [{"id": "A", "breed": "Angus", "kg": 230}, {"id": "B", "breed": "N'Dama", "kg": 120}, {"id": "C", "breed": "Angus", "kg": 251}]
+assert ids_of(_h, "Angus") == ["A", "C"]
+assert ids_of(_h, "Jersey") == []
+assert kg_table(_h) == {"A": 230, "B": 120, "C": 251}
+assert heaviest_of(_h) == "C"
+@hint
+`max(herd, key=lambda a: a["kg"])` returns the whole dictionary of the heaviest animal.
+@sol
+def ids_of(herd, breed):
+    return [a["id"] for a in herd if a["breed"] == breed]
+
+def kg_table(herd):
+    return {a["id"]: a["kg"] for a in herd}
+
+def heaviest_of(herd):
+    return max(herd, key=lambda a: a["kg"])["id"]
+@why
+Each function says **what** you want and leaves the looping to Python.
+@end
+
+@ex j07-2 | project | Intermediate project: a streaming quality filter
+FASTQ files store each read in 4 lines: `@name`, the sequence, `+`, and the quality letters (score = letter code − 33). Build two generators and join them:
+
+- `read_fastq(lines)` yields `(name, seq, scores)` with `scores` as a list of numbers;
+- `good_reads(reads, min_mean)` yields only the reads whose **mean** score is at least `min_mean`.
+@code
+def read_fastq(lines):
+    pass
+
+def good_reads(reads, min_mean):
+    pass
+@test
+_q = ["@r1\n", "ATG\n", "+\n", "III\n", "@r2\n", "CCC\n", "+\n", "##I\n"]
+assert list(read_fastq(_q)) == [("r1", "ATG", [40, 40, 40]), ("r2", "CCC", [2, 2, 40])]
+assert [r[0] for r in good_reads(read_fastq(_q), 30)] == ["r1"]
+assert [r[0] for r in good_reads(read_fastq(_q), 10)] == ["r1", "r2"]
+assert source.count("yield") >= 2, "Both are generators"
+@hint
+Make an iterator with `it = iter(lines)`. Looping over `it` gives the name; `next(it)` gives each of the three following lines.
+@hint
+`[ord(c) - 33 for c in quality]` turns letters into scores.
+@sol
+def read_fastq(lines):
+    it = iter(lines)
+    for header in it:
+        seq = next(it).strip()
+        next(it)                                     # the + line
+        quality = next(it).strip()
+        yield header.strip()[1:], seq, [ord(c) - 33 for c in quality]
+
+def good_reads(reads, min_mean):
+    for name, seq, scores in reads:
+        if sum(scores) / len(scores) >= min_mean:
+            yield name, seq, scores
+@why
+The two generators form a pipeline: one read flows through at a time, so memory stays tiny for a file of any size. A score of 30 means a 1 in 1000 chance that the base is wrong, because $Q = -10\log_{10}(p)$.
+@end
+
+@ex j07-3 | project | Advanced project: write your own cache
+Write a decorator `remember` that stores answers in a dictionary, as `lru_cache` does. The decorated function must have an attribute `.cache` (the dictionary, with the **tuple of arguments** as key). Then use it on `paths(rows, cols)`, the number of ways to walk from the top left to the bottom right corner of a grid, moving only right or down. `paths(1, n)` and `paths(n, 1)` are 1.
+@code
+import functools
+
+def remember(func):
+    pass
+
+# decorate this function with your decorator
+def paths(rows, cols):
+    pass
+@test
+assert paths(1, 5) == 1
+assert paths(3, 3) == 6
+assert paths(18, 18) == 2333606220
+assert paths.cache[(3, 3)] == 6
+_n = []
+@remember
+def _slow(x):
+    _n.append(x)
+    return x * 2
+assert [_slow(2), _slow(2), _slow(3)] == [4, 4, 6]
+assert _n == [2, 3], "Each input is worked out only once"
+@hint
+In the wrapper: if `args` is not in the cache, calculate and store it. Then return the stored value.
+@hint
+You enter the last square from above or from the left: `paths(rows - 1, cols) + paths(rows, cols - 1)`.
+@sol
+import functools
+
+def remember(func):
+    cache = {}
+    @functools.wraps(func)
+    def wrapper(*args):
+        if args not in cache:
+            cache[args] = func(*args)
+        return cache[args]
+    wrapper.cache = cache
+    return wrapper
+
+@remember
+def paths(rows, cols):
+    if rows == 1 or cols == 1:
+        return 1
+    return paths(rows - 1, cols) + paths(rows, cols - 1)
+@why
+Without the cache, `paths(18, 18)` would need billions of calls. With it, 324 grid squares are each solved once. This idea, "store the answers to small problems", is called **dynamic programming**, and module 12 uses it to align DNA.
+@end
+
+**Read more:** [functools](https://docs.python.org/3/library/functools.html), [itertools](https://docs.python.org/3/library/itertools.html), [generators](https://docs.python.org/3/tutorial/classes.html#generators).

@@ -1,0 +1,324 @@
+# Text analytics and sequence models {#sec-language}
+
+::: {.lead}
+The phrases “limp observed” and “no limp observed” share a keyword but describe different observations. Design a search tool for human reviewers and document its blind spots.
+:::
+
+## Turn notes into numbers
+
+Tokens are pieces of a note. Lowercase words and count them to create a bag of words. Its order is lost. Adjacent pairs, called bigrams, preserve some local context. In animal genetics a window of k letters is called a k-mer. Both methods slide one place at a time.
+
+
+```{.python .run}
+from sklearn.feature_extraction.text import CountVectorizer
+v=CountVectorizer(ngram_range=(1,2))
+X=v.fit_transform(["limp observed","no limp observed"])
+print(v.get_feature_names_out(),X.toarray())
+```
+
+
+
+:::: {#q41-1 .exercise level="easy" title="Sliding windows"}
+
+Return overlapping length-k substrings in order for positive k.
+
+```{.python .starter}
+def windows(text,k):
+    # Sliding windows
+    pass
+```
+
+```{.python .tests}
+assert windows("ACACA",3)==["ACA","CAC","ACA"]
+assert windows("A",2)==[]
+```
+
+::: {.hint}
+Include the last full window.
+:::
+
+::: {.solution}
+```python
+def windows(text,k):
+    return [text[i:i+k] for i in range(len(text)-k+1)]
+```
+
+Duplicates contribute to frequency.
+:::
+
+::::
+
+
+## Give rare terms more influence
+
+Document frequency counts notes containing a term. Inverse document frequency can be written log((1+N)/(1+df))+1. The ones keep scores finite. TF-IDF multiplies a term count by this weight. Fit the vocabulary on training notes alone. Names and locations can identify a herd, so remove identifiers before sharing notes.
+
+
+:::: {#q41-2 .exercise level="medium" title="Count notes"}
+
+Return how many token lists contain term t.
+
+```{.python .starter}
+def df(docs,t):
+    # Count notes
+    pass
+```
+
+```{.python .tests}
+assert df([["a","a"],["b"]],"a")==1
+assert df([],"x")==0
+```
+
+::: {.hint}
+Test membership once per note.
+:::
+
+::: {.solution}
+```python
+def df(docs,t):
+    return sum(t in d for d in docs)
+```
+
+Repeating one word does not create another document.
+:::
+
+::::
+
+
+## Let context travel
+
+A recurrent network updates a hidden vector after each token. A transformer instead compares a query vector with key vectors to score relevant positions. Softmax turns scores into positive weights summing to one. The weighted average of value vectors passes information forward. Causal language models mask future positions when predicting the next token. Fluent output still needs checking against the original observations.
+
+
+:::: {#q41-3 .exercise level="hard" title="One attention head"}
+
+Return the weighted average of scalar values using softmax scores. Avoid overflow.
+
+```{.python .starter}
+def attend(scores,values):
+    # One attention head
+    pass
+```
+
+```{.python .tests}
+assert attend([1000,1000],[1,3])==2
+assert attend([0],[9])==9
+```
+
+::: {.hint}
+Shift every score by the same maximum.
+:::
+
+::: {.solution}
+```python
+def attend(scores,values):
+    from math import exp
+    w=[exp(x-max(scores)) for x in scores]
+    return sum(a*b for a,b in zip(w,values))/sum(w)
+```
+
+The shared exponential factor cancels.
+:::
+
+::::
+
+
+## Independent practice
+
+
+:::: {#q41-4 .exercise level="medium" title="Predict · Sliding windows"}
+
+How many overlapping pairs occur in a five-letter tag? Store your result in `answer`.
+
+```{.python .starter}
+# Work from the inputs in the question.
+answer = None
+```
+
+```{.python .tests}
+assert answer == 4
+```
+
+::: {.hint}
+Include the last full window.
+:::
+
+::: {.solution}
+```python
+answer = 4
+```
+
+There are four starting positions.
+:::
+
+::::
+
+
+
+:::: {#q41-5 .exercise level="medium" title="Predict · Count notes"}
+
+What is the smoothed inverse document frequency for a term present in all notes? Store your result in `answer`.
+
+```{.python .starter}
+# Work from the inputs in the question.
+answer = None
+```
+
+```{.python .tests}
+assert answer == 1
+```
+
+::: {.hint}
+Test membership once per note.
+:::
+
+::: {.solution}
+```python
+answer = 1
+```
+
+The logarithm of one is zero.
+:::
+
+::::
+
+
+
+:::: {#q41-6 .exercise level="medium" title="Predict · One attention head"}
+
+What value results from equal scores and values 4 and 10? Store your result in `answer`.
+
+```{.python .starter}
+# Work from the inputs in the question.
+answer = None
+```
+
+```{.python .tests}
+assert answer == 7
+```
+
+::: {.hint}
+Shift every score by the same maximum.
+:::
+
+::: {.solution}
+```python
+answer = 7
+```
+
+Equal weights give the arithmetic mean.
+:::
+
+::::
+
+
+## Projects
+
+
+:::: {#j41-1 .exercise level="project" title="Beginner project · Index field notes"}
+
+Map each lowercase whitespace token to sorted zero-based document indices without duplicates. Use punctuation-free input.
+
+```{.python .starter}
+def index(docs):
+    # Index field notes
+    pass
+```
+
+```{.python .tests}
+assert index(["Wet wet","wet pen"])=={"wet":[0,1],"pen":[1]}
+assert index([""])=={}
+```
+
+::: {.hint}
+Deduplicate inside each document.
+:::
+
+::: {.solution}
+```python
+def index(docs):
+    d={}
+    for i,text in enumerate(docs):
+        for token in set(text.lower().split()):
+            d.setdefault(token,[]).append(i)
+    return d
+```
+
+An inverted index lets a reviewer find all matching source notes.
+:::
+
+::::
+
+
+
+:::: {#j41-2 .exercise level="project" title="Intermediate project · Audit negation"}
+
+Count mentions of a lowercase word in a lowercase token list as (unnegated, negated), treating only an immediately preceding no or not as negation. Supply a counterexample in your report.
+
+```{.python .starter}
+def mentions(tokens,word):
+    # Audit negation
+    pass
+```
+
+```{.python .tests}
+assert mentions("no limp limp".split(),"limp")== (1,1)
+assert mentions(["limp","no"],"limp")== (1,0)
+assert mentions([],"x")== (0,0)
+```
+
+::: {.hint}
+Guard position zero before looking back.
+:::
+
+::: {.solution}
+```python
+def mentions(tokens,word):
+    hits=[i for i,t in enumerate(tokens) if t==word]
+    neg=sum(i>0 and tokens[i-1] in ("no","not") for i in hits)
+    return len(hits)-neg,neg
+```
+
+The rule misses “no visible limp”. Route ambiguous cases to a person.
+:::
+
+::::
+
+
+
+:::: {#j41-3 .exercise level="project" title="Advanced project · Retrieve similar reports"}
+
+Fit a default TfidfVectorizer on nonempty training notes, transform one query and return the k most similar zero-based indices by cosine, earliest index first on ties. Show what happens for unknown terms.
+
+```{.python .starter}
+def find(docs,query,k):
+    # Retrieve similar reports
+    pass
+```
+
+```{.python .tests}
+assert find(["wet pen","dry pen","wet"],"wet",2)==[2,0]
+assert find(["hay","milk"],"unknown",1)==[0]
+```
+
+::: {.hint}
+The default rows have unit norm except for empty vectors.
+:::
+
+::: {.solution}
+```python
+def find(docs,query,k):
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    v=TfidfVectorizer()
+    X=v.fit_transform(docs)
+    scores=(X@v.transform([query]).T).toarray().ravel()
+    return sorted(range(len(docs)),key=lambda i:-scores[i])[:k]
+```
+
+Dot products equal cosine for normalised rows. With no matches, the tie rule returns the first record without evidence of relevance.
+:::
+
+::::
+
+
+**Further reading** · [Feature extraction](https://scikit-learn.org/stable/modules/feature_extraction.html) · [spaCy](https://spacy.io/usage/linguistic-features)

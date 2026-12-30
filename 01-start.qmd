@@ -1,0 +1,581 @@
+# Getting started: how to think like a programmer {#sec-start}
+
+::: {.lead}
+A program is a list of small instructions that a computer follows exactly. Writing one is less about typing and more about explaining a job so clearly that a machine with no common sense can do it.
+:::
+
+**In this module you will** run your first Python code, read an error without fear, learn a six-step recipe for any problem, and see where Python runs outside this book.
+
+## Why animal scientists write code
+
+A nutritionist balances a ration. A behaviour researcher counts visits to a water trough. A geneticist compares relatives. Each starts with the same three questions. What does one record describe? What units does it use? Which observation would make me doubt my result?
+
+A breeder choosing bulls 60 years ago had a notebook with a few hundred weights. Today one cattle SNP chip gives about 50,000 genotypes *per animal*. Nobody can check 10,000 animals × 50,000 markers by eye. That is 500 million values. A computer can, if you tell it how.
+
+Some words we will use all the time:
+
+| Word | In plain language |
+|---|---|
+| **Program** (or script) | A text file with instructions, read from top to bottom |
+| **Python** | The language the instructions are written in, and the software that carries them out |
+| **Gene** | A stretch of DNA that holds the recipe for something the body makes |
+| **SNP** ("snip") | One position in the DNA where animals differ by a single letter |
+| **Genotype** | The two letters an animal carries at a position, one from each parent |
+| **Phenotype** | What you can see or measure: weight, milk, coat colour |
+
+## Your first program
+
+The box below is a real Python editor. Press **Run** (or Ctrl + Enter). Then change the text between the quotes and run it again.
+
+
+```{.python .run}
+print("Hello, herd!")
+print("BT001 weighs", 250.2, "kg at weaning")
+```
+
+
+`print` is a **function**: a named tool that does a job. You *call* it by writing its name and round brackets. Whatever goes inside the brackets is an **argument**, the thing the tool works on. Text must sit inside quotes; numbers must not.
+
+Python runs **one line at a time, from top to bottom**. That sounds obvious, but most beginner bugs come from forgetting it.
+
+
+```{.python .run}
+print("1. Collect blood sample")
+print("2. Extract DNA")
+print("3. Read genotypes")
+# This line starts with a hash sign. It is a comment: Python skips it.
+# Comments explain WHY you did something, for the next reader (often you).
+```
+
+
+
+:::: {#q01-01 .exercise level="easy" title="Say hello to a bull"}
+
+Print exactly this line: `Bull BT002 is ready`
+
+```{.python .starter}
+# Replace the dots with your text
+print("...")
+```
+
+```{.python .tests}
+assert printed() == "Bull BT002 is ready"
+```
+
+::: {.hint}
+Everything between the quotes is printed as it is, including capital letters and spaces.
+:::
+
+::: {.solution}
+```python
+print("Bull BT002 is ready")
+```
+
+The checker compares your text letter by letter. Computers do not know that "bull" and "Bull" mean the same thing to you.
+:::
+
+::::
+
+
+## Python as a calculator
+
+
+```{.python .run}
+print(250.2 - 45.6)          # weight gained from birth to weaning
+print((250.2 - 45.6) / 200)  # divided by 200 days: average daily gain
+print(2 * 361)               # allele copies in 361 animals, two each
+```
+
+
+**Allele** means one version of a gene or SNP. Every animal carries two copies of each chromosome, so 361 animals carry 722 allele copies.
+
+
+:::: {#q01-02 .exercise level="easy" title="Average daily gain"}
+
+A calf was 38 kg at birth and 218 kg at 200 days. Print its average daily gain in kg per day. Let Python do the arithmetic.
+
+```{.python .starter}
+# weight gained, divided by the number of days
+```
+
+```{.python .tests}
+assert printed() == "0.9"
+assert "/" in source, "Your code does the division itself"
+```
+
+::: {.hint}
+Subtract first. Brackets make the subtraction happen before the division.
+:::
+
+::: {.hint}
+The shape is `print((end - start) / days)`.
+:::
+
+::: {.solution}
+```python
+print((218 - 38) / 200)
+```
+
+Without the brackets, `218 - 38 / 200` divides first, just as in school maths, and gives 217.81. Ask yourself whether the answer makes sense: a calf cannot gain 217 kg a day.
+:::
+
+::::
+
+
+## Errors are messages, not punishments
+
+Every programmer sees errors every day. This example breaks on purpose. Run it and read the **last line** first: it names the problem.
+
+
+```{.python .run}
+print("Weighing starts")
+print(weigth)
+print("Weighing ends")
+```
+
+
+`NameError` means: *I do not know this name*. Notice that the first line worked and the third never ran. Python stops at the first problem.
+
+| Error | Usual meaning |
+|---|---|
+| `SyntaxError` | The sentence is not valid Python: a missing quote, bracket or colon |
+| `NameError` | A misspelled name, or something you have not created yet |
+| `TypeError` | You mixed things that do not go together, such as text + number |
+| `IndentationError` | The spaces at the start of a line are wrong |
+
+
+:::: {#q01-03 .exercise level="easy" title="Repair the broken program"}
+
+This program has three mistakes. Fix them so that it prints `Milk: 25` and then `Fat: 4.1`.
+
+```{.python .starter}
+# Repair the broken program
+print("Milk:", 25
+Print("Fat:, 4.1)
+```
+
+```{.python .tests}
+assert printed() == "Milk: 25\nFat: 4.1"
+```
+
+::: {.hint}
+Count the brackets on line 1.
+:::
+
+::: {.hint}
+On line 2, look at the capital letter and count the quotes.
+:::
+
+::: {.solution}
+```python
+print("Milk:", 25)
+print("Fat:", 4.1)
+```
+
+The three mistakes were a missing `)`, a capital `P` (Python treats `Print` and `print` as different names) and a missing quote after `Fat:`. Fix one, run, read the next message. One change at a time is faster than guessing at everything.
+:::
+
+::::
+
+
+## The six-step recipe {#sec-recipe}
+
+Use this for every task in the book, even the easy ones.
+
+1. **Read the task twice.** What goes in? What must come out, and in which form: a number, text, a list?
+2. **Solve one small example by hand**, on paper.
+3. **Write down the steps you took** in plain words. This is called an **algorithm**, a recipe for solving a problem.
+4. **Turn each step into code**, one at a time.
+5. **Test** with your hand example, then with a strange one: nothing at all, a single item, a missing value.
+6. **Tidy up**: clear names, a comment where the reason is not obvious.
+
+### The recipe at work
+
+*Task: what percentage of the letters in `ATGCGC` are G or C?* (This is **GC content**. G and C hold together with three hydrogen bonds and A and T with two, so GC-rich DNA is harder to pull apart.)
+
+By hand: the letters are A, T, G, C, G, C. G appears 2 times and C 2 times, so 4 of 6 letters: 4 / 6 × 100 = 66.7%.
+
+The steps: count G, count C, add, divide by the length, multiply by 100.
+
+
+```{.python .run}
+sequence = "ATGCGC"
+g = sequence.count("G")
+c = sequence.count("C")
+print((g + c) / len(sequence) * 100)
+```
+
+
+Each line is one step from the paper. You will learn every piece of this code in the next module. For now, notice that **the thinking came first**.
+
+
+:::: {#q01-04 .exercise level="medium" title="AT content"}
+
+Using the same steps, print the percentage of letters in `sequence` that are **A or T**.
+
+```{.python .starter}
+sequence = "ATTAGCATTA"
+# count A, count T, then turn it into a percentage
+```
+
+```{.python .tests}
+assert printed() == "80.0"
+assert "count" in source, "Your code counts the letters"
+```
+
+::: {.hint}
+Solve it by hand first: how many letters in total, how many are A or T?
+:::
+
+::: {.hint}
+`sequence.count("A")` counts the A's. `len(sequence)` gives the length.
+:::
+
+::: {.solution}
+```python
+sequence = "ATTAGCATTA"
+a = sequence.count("A")
+t = sequence.count("T")
+print((a + t) / len(sequence) * 100)
+```
+
+Eight of the ten letters are A or T. A check: AT% and GC% must add up to 100, because every letter is one or the other. Look for such "must be true" facts; they catch mistakes cheaply.
+:::
+
+::::
+
+
+## Field study in poultry production
+
+A house produced 112 eggs during a two-hour watch. To compare watches of different lengths, report a rate. Divide the count by the time observed.
+
+
+:::: {#field01 .exercise level="easy" title="Change the time unit"}
+
+A camera recorded a hen for 7 minutes. Print the duration in seconds as one integer. Adapted from [Edabit’s time conversion exercise](https://edabit.com/challenges/python3).
+
+```{.python .starter}
+# Use 60 seconds per minute. Which operation cancels minutes?
+```
+
+```{.python .tests}
+assert printed() == "420"
+```
+
+::: {.hint}
+Use 60 seconds per minute. Which operation cancels minutes?
+:::
+
+::: {.solution}
+```python
+print(7 * 60)
+```
+
+Each minute adds another 60 seconds. Seven equal groups give 420. Printing a number keeps it available for inspection.
+:::
+
+::::
+
+
+## The maths behind it: why computers are exact and literal
+
+A computer stores everything as **bits**, switches that are 0 or 1. With *n* bits you can make $2^n$ patterns. DNA has 4 letters, so 2 bits per letter are enough, because $2^2 = 4$.
+
+A cattle genome is about 2.7 billion letters. How much space is that?
+
+$$2.7 \times 10^9 \text{ letters} \times 2 \text{ bits} \div 8 \text{ bits per byte} \approx 675 \text{ million bytes}$$
+
+
+```{.python .run}
+letters = 2_700_000_000       # the underscores only help the eye
+print(letters * 2 / 8 / 1_000_000, "megabytes")
+```
+
+
+This is the kind of estimate to make *before* starting a big analysis: will it fit?
+
+## Where to write Python outside this book
+
+Inside this book nothing needs installing. For your own projects you have three choices:
+
+- **Google Colab** (<https://colab.research.google.com>): a free notebook in the browser. Best for a first start.
+- **Python on your computer**: install it from <https://www.python.org/downloads/>, write a file called `hello.py` in an editor such as VS Code, and run `python hello.py` in the terminal.
+- **Jupyter**: notebooks that mix text, code and results on your own computer.
+
+When a project needs extra libraries, make a **virtual environment**, a private box of libraries for that project, so that two projects never fight over versions:
+
+```bash
+python -m venv myenv            # make the box
+source myenv/bin/activate       # step into it (Windows: myenv\Scripts\activate)
+pip install numpy pandas        # install libraries inside it
+pip freeze > requirements.txt   # write down the exact versions, so others can repeat your work
+```
+
+::: {.callout-warning title="Common mistakes"}
+- Saving your file as `random.py` or `numpy.py`. Python then loads *your* file instead of the library.
+- Typing curly quotes copied from a word processor. Python needs straight ones: `"`.
+- Changing five things at once when something breaks. Change one, then run.
+:::
+
+## Check yourself
+
+- I can explain what a program, a function call and an argument are.
+- I read the last line of an error first.
+- I solve one example by hand before I write code.
+
+**Read more:** the official Python tutorial, chapters [1](https://docs.python.org/3/tutorial/appetite.html) to [3](https://docs.python.org/3/tutorial/introduction.html), and [virtual environments](https://docs.python.org/3/tutorial/venv.html).
+
+## Practice
+
+
+:::: {#q01-05 .exercise level="easy" title="A sample label"}
+
+Print a label on three lines, exactly like this:
+
+```text
+Animal: BT010
+Tissue: ear
+Year: 2026
+```
+
+```{.python .starter}
+# three print lines
+```
+
+```{.python .tests}
+assert printed() == "Animal: BT010\nTissue: ear\nYear: 2026"
+```
+
+::: {.hint}
+Each `print` starts a new line.
+:::
+
+::: {.solution}
+```python
+print("Animal: BT010")
+print("Tissue: ear")
+print("Year:", 2026)
+```
+
+`print("Year:", 2026)` puts one space between its two arguments, so text and number can be mixed safely.
+:::
+
+::::
+
+
+
+:::: {#q01-06 .exercise level="medium" title="How many genotypes?"}
+
+A project genotypes 1,250 goats on a chip with 53,347 SNPs. Print the total number of genotypes, then on the next line how many megabytes that takes at **2 bits** per genotype (8 bits = 1 byte, 1 megabyte = 1,000,000 bytes).
+
+```{.python .starter}
+# How many genotypes?
+goats = 1250
+snps = 53347
+```
+
+```{.python .tests}
+assert printed().split("\n")[0].strip() == "66683750"
+assert abs(float(printed().split("\n")[1]) - 16.6709375) < 0.001
+```
+
+::: {.hint}
+Genotypes = goats × SNPs.
+:::
+
+::: {.hint}
+Bits → bytes: divide by 8. Bytes → megabytes: divide by 1,000,000.
+:::
+
+::: {.solution}
+```python
+goats = 1250
+snps = 53347
+genotypes = goats * snps
+print(genotypes)
+print(genotypes * 2 / 8 / 1_000_000)
+```
+
+This is exactly how the PLINK `.bed` file format works: 2 bits per genotype, because there are four possibilities (two homozygotes, one heterozygote, missing). 67 million genotypes fit in 17 megabytes.
+:::
+
+::::
+
+
+
+:::: {#q01-07 .exercise level="hard" title="Find the logic mistake"}
+
+This program runs without any error but the answer is wrong. It should print the mean of the three weights, `240.0`. Repair it.
+
+```{.python .starter}
+# Find the logic mistake
+print(230 + 240 + 250 / 3)
+```
+
+```{.python .tests}
+assert printed() == "240.0"
+assert "/" in source, "The division is still in your code"
+```
+
+::: {.hint}
+Work out by hand what Python does first.
+:::
+
+::: {.solution}
+```python
+print((230 + 240 + 250) / 3)
+```
+
+Division binds tighter than addition, so only 250 was divided. This is a **logic error**: Python is happy, the answer is wrong. No message will warn you, which is why you check results against a hand-worked example.
+:::
+
+::::
+
+
+## Projects
+
+
+:::: {#j01-1 .exercise level="project" title="Beginner project: the herd card"}
+
+Print an information card for one cow. Work out the last two numbers with arithmetic; do not type the results.
+
+- Birth weight 40 kg, weight at 205 days 245 kg.
+- Line 4 is the total gain, line 5 the gain per day.
+
+```text
+HERD CARD
+Animal: BT017
+Breed: Holstein
+Gain: 205 kg
+Daily gain: 1.0 kg
+```
+
+```{.python .starter}
+print("HERD CARD")
+# continue here
+```
+
+```{.python .tests}
+assert printed() == "HERD CARD\nAnimal: BT017\nBreed: Holstein\nGain: 205 kg\nDaily gain: 1.0 kg"
+assert "-" in source and "/" in source, "The gain is worked out with - and /"
+```
+
+::: {.hint}
+`print("Gain:", 245 - 40, "kg")` mixes text and arithmetic.
+:::
+
+::: {.solution}
+```python
+print("HERD CARD")
+print("Animal: BT017")
+print("Breed: Holstein")
+print("Gain:", 245 - 40, "kg")
+print("Daily gain:", (245 - 40) / 205, "kg")
+```
+
+Division with `/` always gives a decimal number, so the last value is `1.0` and not `1`.
+:::
+
+::::
+
+
+
+:::: {#j01-2 .exercise level="project" title="Intermediate project: planning a genotyping budget"}
+
+You have 9,000 euro. A SNP chip costs 28 euro per animal and DNA extraction 4 euro per animal. There is a fixed 600 euro delivery fee. Print two lines:
+
+1. the largest **whole** number of animals you can genotype;
+2. the euros left over.
+
+`//` divides and keeps only the whole part. Try `print(17 // 5)` in any editor above.
+
+```{.python .starter}
+budget = 9000
+# 1. take off the fixed fee
+# 2. how many whole animals fit?
+# 3. what is left?
+```
+
+```{.python .tests}
+assert printed() == "262\n16"
+assert "//" in source, "Your code uses whole division"
+```
+
+::: {.hint}
+Money for animals = budget − fee. Cost per animal = 28 + 4.
+:::
+
+::: {.hint}
+Left over = money for animals − animals × cost per animal.
+:::
+
+::: {.solution}
+```python
+budget = 9000
+money = budget - 600
+per_animal = 28 + 4
+animals = money // per_animal
+print(animals)
+print(money - animals * per_animal)
+```
+
+Fixed costs are paid once, variable costs once per animal. Separate them first and the rest is a single division. You cannot genotype half a cow, so whole division is the right tool, not rounding: `round` could go *up* and break the budget.
+:::
+
+::::
+
+
+
+:::: {#j01-3 .exercise level="project" title="Advanced project: how big is the genome problem?"}
+
+Sequencing at **30× coverage** means that each position is read about 30 times. A cattle genome has 2.7 billion positions, one read is 150 letters long, and every letter takes 2 bytes in the raw file (the letter and its quality score). Print three lines:
+
+1. the number of reads needed for one cow at 30×;
+2. the size of that raw file in gigabytes (1 GB = 1,000,000,000 bytes), as a decimal number;
+3. how many whole cows fit on a 4,000 GB disk.
+
+```{.python .starter}
+# Advanced project: how big is the genome problem?
+genome = 2_700_000_000
+coverage = 30
+read_length = 150
+```
+
+```{.python .tests}
+_p = printed().split("\n")
+assert int(float(_p[0])) == 540000000
+assert abs(float(_p[1]) - 162) < 1e-6
+assert int(float(_p[2])) == 24
+```
+
+::: {.hint}
+Total letters = genome × coverage. Reads = total letters ÷ read length.
+:::
+
+::: {.hint}
+Bytes = total letters × 2.
+:::
+
+::: {.hint}
+Whole cows: use `//` between the disk size and the file size.
+:::
+
+::: {.solution}
+```python
+genome = 2_700_000_000
+coverage = 30
+read_length = 150
+
+letters = genome * coverage
+reads = letters // read_length
+gigabytes = letters * 2 / 1_000_000_000
+print(reads)
+print(gigabytes)
+print(int(4000 // gigabytes))
+```
+
+The formula *coverage = reads × read length ÷ genome size* was turned around to find the reads. Knowing that 24 cows fill a 4 TB disk **before** you order sequencing is worth more than any clever code afterwards. (Real files are compressed and come out smaller.)
+:::
+
+::::
+

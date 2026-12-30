@@ -1,0 +1,361 @@
+# Scores, margins and linear predictors {#sec-linear}
+
+::: {.lead}
+A collar produces two readings, movement and time at the feeder. An observer labels each interval active (+1) or quiet (−1). Build a score that an observer can audit.
+:::
+
+## A weighted vote
+
+A **weight** says how far a score moves when one feature increases by one and the others stay fixed. Multiply matching entries, add them and include an intercept b. The boundary w·x+b=0 is a straight line in two dimensions. The vector w points across that line towards increasing scores. Switching minutes to seconds without rescaling weights changes the decision.
+
+
+```{.python .run}
+w = [2,-1]
+x = [4,5]
+print(sum(a*b for a,b in zip(w,x))-2)
+```
+
+
+The score is 1. More than zero predicts activity. A negative label would turn that positive score into a mistake.
+
+
+:::: {#q32-1 .exercise level="easy" title="One interval"}
+
+Return the dot product plus intercept for matching vectors. Reject unequal lengths.
+
+```{.python .starter}
+def score(x,w,b):
+    # One interval
+    pass
+```
+
+```{.python .tests}
+assert score([4,5],[2,-1],-2)==1
+assert score([],[],2)==2
+assert raises(ValueError,score,[1],[],0)
+```
+
+::: {.hint}
+Check dimensions before zip.
+:::
+
+::: {.solution}
+```python
+def score(x,w,b):
+    if len(x)!=len(w):
+        raise ValueError()
+    return b+sum(a*c for a,c in zip(x,w))
+```
+
+The empty vector exposes the intercept alone.
+:::
+
+::::
+
+
+## From mistakes to updates
+
+Multiply score by true label y to get the signed **functional margin**. Positive means the correct side. Multiplying weights and intercept by ten makes margins ten times larger without moving the boundary. Divide by the length of w for geometric distance. A perceptron corrects a mistake by adding yx to w and y to b. Its score on this example moves in the needed direction by the squared length of x plus one.
+
+
+:::: {#q32-2 .exercise level="medium" title="Grade a margin"}
+
+Return hinge loss max(0,1−y·score).
+
+```{.python .starter}
+def hinge(y,s):
+    # Grade a margin
+    pass
+```
+
+```{.python .tests}
+assert hinge(-1,2)==3
+assert hinge(1,2)==0
+assert hinge(1,0.5)==0.5
+```
+
+::: {.hint}
+A correct but small margin still costs something.
+:::
+
+::: {.solution}
+```python
+def hinge(y,s):
+    return max(0,1-y*s)
+```
+
+The target is a buffer of one unit, beyond simply being correct.
+:::
+
+::::
+
+
+## Confidence and restraint
+
+Logistic regression maps a score s to 1/(1+exp(−s)). It models a linear relationship with log odds, the logarithm of p/(1−p). Predicted probabilities need checking against observed frequencies. L2 adds squared weights to the objective. L1 adds absolute weights and can set some to zero. Scale inputs first so the penalty treats comparable changes alike.
+
+
+```{.python .run}
+from sklearn.linear_model import LogisticRegression
+m = LogisticRegression().fit([[-2],[-1],[1],[2]], [0,0,1,1])
+print(m.classes_,m.predict_proba([[0]]).round(2))
+```
+
+
+Symmetry puts half the probability on each class at zero. Inspect classes before choosing a column.
+
+
+:::: {#q32-3 .exercise level="hard" title="Shrink weights"}
+
+Return L1 and squared L2 penalties as a tuple before multiplying by any tuning strength.
+
+```{.python .starter}
+def costs(w):
+    # Shrink weights
+    pass
+```
+
+```{.python .tests}
+assert costs([-2,3])==(5,13)
+assert costs([])==(0,0)
+```
+
+::: {.hint}
+Apply each transformation before summing.
+:::
+
+::: {.solution}
+```python
+def costs(w):
+    return sum(map(abs,w)),sum(x*x for x in w)
+```
+
+Squaring charges a particularly high price for one large coefficient.
+:::
+
+::::
+
+
+## Independent practice
+
+
+:::: {#q32-4 .exercise level="medium" title="Measure distance"}
+
+Return signed distance from a score and nonzero weights.
+
+```{.python .starter}
+def distance(s,w):
+    # Measure distance
+    pass
+```
+
+```{.python .tests}
+assert distance(-10,[3,4])==-2
+assert distance(5,[0,5])==1
+```
+
+::: {.hint}
+Use the Euclidean length.
+:::
+
+::: {.solution}
+```python
+def distance(s,w):
+    from math import hypot
+    return s/hypot(*w)
+```
+
+Scaling both terms by a positive constant cancels.
+:::
+
+::::
+
+
+
+:::: {#q32-5 .exercise level="hard" title="Sparse scoring"}
+
+Compute the dot product of two dictionaries of nonzero entries. Iterate over the smaller one.
+
+```{.python .starter}
+def dot(a,b):
+    # Sparse scoring
+    pass
+```
+
+```{.python .tests}
+assert dot({4:2,8:1},{4:-3})==-6
+assert dot({}, {2:3})==0
+```
+
+::: {.hint}
+Absent positions contribute zero.
+:::
+
+::: {.solution}
+```python
+def dot(a,b):
+    if len(a)>len(b):
+        a,b=b,a
+    return sum(v*b.get(i,0) for i,v in a.items())
+```
+
+No dense array is required, even if an index is a million.
+:::
+
+::::
+
+
+
+:::: {#q32-6 .exercise level="extreme" title="Avoid overflow"}
+
+Return a sigmoid safe at scores of ±1000.
+
+```{.python .starter}
+def prob(s):
+    # Avoid overflow
+    pass
+```
+
+```{.python .tests}
+assert prob(1000)==1
+assert prob(-1000)==0
+assert prob(0)==0.5
+assert abs(prob(-1)-0.26894142)<1e-7
+```
+
+::: {.hint}
+Keep the exponent nonpositive.
+:::
+
+::: {.solution}
+```python
+def prob(s):
+    from math import exp
+    z=exp(-abs(s))
+    return 1/(1+z) if s>=0 else z/(1+z)
+```
+
+For negative s, multiply both sides of the fraction by exp(s).
+:::
+
+::::
+
+
+## Projects
+
+
+:::: {#j32-1 .exercise level="project" title="Beginner project · Audit a collar"}
+
+Return counts (wrong or tied, correct below unit margin, at least unit margin) for (score,label) pairs. Describe which group deserves manual review first.
+
+```{.python .starter}
+def audit(rows):
+    # Audit a collar
+    pass
+```
+
+```{.python .tests}
+assert audit([(0,1),(2,-1),(-0.2,-1),(1,1)])==(2,1,1)
+assert audit([])==(0,0,0)
+```
+
+::: {.hint}
+Partition at zero and one.
+:::
+
+::: {.solution}
+```python
+def audit(rows):
+    counts=[0,0,0]
+    for s,y in rows:
+        m=s*y
+        counts[0 if m<=0 else 1 if m<1 else 2]+=1
+    return tuple(counts)
+```
+
+Start with incorrect examples and ties. Separate weak correct predictions when checking sensitivity to noise.
+:::
+
+::::
+
+
+
+:::: {#j32-2 .exercise level="project" title="Intermediate project · Train one pass"}
+
+From zero weights and intercept, perform perceptron updates for margins ≤0 in given order. Return (weights list, intercept). Demonstrate how order affects the result.
+
+```{.python .starter}
+def epoch(X,y):
+    # Train one pass
+    pass
+```
+
+```{.python .tests}
+assert epoch([[1],[2]], [1,-1])==([-1],0)
+assert epoch([[2,1],[1,1]],[1,1])==([2,1],1)
+```
+
+::: {.hint}
+Recompute the margin after each update.
+:::
+
+::: {.solution}
+```python
+def epoch(X,y):
+    w=[0]*len(X[0])
+    b=0
+    for row,t in zip(X,y):
+        if t*(sum(a*c for a,c in zip(row,w))+b)<=0:
+            w=[a+t*c for a,c in zip(w,row)]
+            b+=t
+    return w,b
+```
+
+The second example sees the weights left by the first. Repeated passes need not settle when labels overlap.
+:::
+
+::::
+
+
+
+:::: {#j32-3 .exercise level="project" title="Advanced project · Fit a penalised classifier"}
+
+Implement n batch steps from zero weights for mean logistic loss plus λ‖w‖²/2, using 0/1 targets, no intercept. Return an array. Compare λ=0 and λ=1 and discuss a decision near zero.
+
+```{.python .starter}
+def learn(X,y,rate,lam,n):
+    # Fit a penalised classifier
+    pass
+```
+
+```{.python .tests}
+import numpy as np
+assert np.allclose(learn([[2],[-2]],[1,0],1,0,1),[1])
+assert np.allclose(learn([[2],[-2]],[1,0],1,1,2),[0.23840584])
+assert np.allclose(learn([[1,0]],[0],1,0,1),[-0.5,0])
+```
+
+::: {.hint}
+Differentiate with respect to the score first. Its derivative is p minus y.
+:::
+
+::: {.solution}
+```python
+def learn(X,y,rate,lam,n):
+    import numpy as np
+    from scipy.special import expit
+    X=np.asarray(X)
+    w=np.zeros(X.shape[1])
+    for _ in range(n):
+        p=expit(X@w)
+        w-=rate*(X.T@(p-y)/len(y)+lam*w)
+    return w
+```
+
+Multiplication by the transpose adds feature contributions. The penalty pushes large coefficients back towards zero even after classification is correct.
+:::
+
+::::
+
+
+**Further reading** · [Linear classification and penalties](https://scikit-learn.org/stable/modules/linear_model.html)
