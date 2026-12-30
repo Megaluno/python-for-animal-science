@@ -15,13 +15,23 @@
   // ---------- talking to Python ----------
   let worker = null, job = null, count = 0, timer = null, isReady = false;
   const queue = [];
+  // A cold download of Python or a scientific package can take several minutes.
+  // Keep the execution deadline separate. Only the worker's started event arms it.
+  function loading(message) {
+    clearTimeout(timer);
+    job.status(message);
+    timer = setTimeout(() => {
+      job.status(message + " Still downloading. Large packages may take a few minutes on a slow connection.");
+      timer = setTimeout(() => stop("Download timed out. Check your connection and try again."), 570000);
+    }, 30000);
+  }
   function start() {
     isReady = false;
     worker = new Worker(new URL("worker.js", base));
     worker.onmessage = ({ data: m }) => {
-      if (m.type === "ready") { isReady = true; if (job) job.status("Running…"); }
+      if (m.type === "ready") { isReady = true; if (job) loading("Preparing Python…"); }
       if (m.type === "fatal") { stop("Python could not start. Check your connection and try again."); }
-      if (m.type === "status" && job) job.status(m.text);
+      if (m.type === "status" && job) loading(m.text);
       if (m.type === "started" && job) { job.status("Running…"); clearTimeout(timer); timer = setTimeout(() => stop("Your code ran for 25 seconds without finishing. Look for a loop that never ends."), LIMIT); }
       if (m.type === "result" && job && m.id === job.id) { clearTimeout(timer); const j = job; job = null; j.done(m.result); next(); }
     };
@@ -37,8 +47,7 @@
     if (job || !queue.length) return;
     job = queue.shift();
     if (!worker) start();
-    job.status(isReady ? "Running…" : "Starting Python (the first time takes a few seconds)…");
-    timer = setTimeout(() => stop("Library download timed out. Check your connection and try again."), 180000);
+    loading(isReady ? "Preparing Python…" : "Downloading Python for this lesson…");
     worker.postMessage({ ...job.message(), id: job.id });
   }
   function ask(message, status, done) {
