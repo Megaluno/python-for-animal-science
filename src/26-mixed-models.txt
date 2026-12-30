@@ -8,6 +8,31 @@ Two sires have offspring averaging the same amount above their contemporary grou
 
 **In this module you will** tell fixed from random effects, build and solve Henderson's mixed model equations, estimate breeding values from pedigree and SNPs, estimate heritability with REML, and run a GWAS that copes with families.
 
+## Connect repeated records to the animal behind them
+
+Two readings from one animal often resemble one another because they share persistent conditions. Write a record as a common level plus a repeatable animal deviation plus a temporary error. If the level is 20 and the repeated readings are 21 and 23, the mean deviation is two. With very few readings, some of that apparent advantage may be noise.
+
+A variance describes how much a component varies across repetitions or animals. A covariance measures which variation two records share. If the shared variance is 4 and each record has an additional independent variance of 12, their covariance is 4, each variance is 16 and their correlation is 4/16. Shared conditions can be environmental as well as genetic.
+
+@ex learn-26-e | easy | Compute a repeatability
+Return the correlation for two measurements sharing variance u and each having independent error variance e. Return None if both variances vanish.
+@code
+def repeatability(u,e):
+    # Compute a repeatability
+    pass
+@test
+assert repeatability(4,12)==.25
+assert repeatability(3,0)==1
+assert repeatability(0,0) is None
+@hint
+Divide shared variance by total variance.
+@sol
+def repeatability(u,e):
+    return u/(u+e) if u+e else None
+@why
+A constant measurement has no defined correlation.
+@end
+
 ## Why predictions move towards the population mean
 
 | Group | Number of independent records | Mean deviation (kg) | Weight on group data | Predicted deviation |
@@ -52,6 +77,10 @@ Evidence changes how far to move in either direction from zero.
 @end
 
 ## Fixed or random?
+
+Read $y=Xb+Zu+e$ one row at a time. Suppose b stores the overall mean 20 and a second-period increase of 2. A row [1, 1] selects both. If u contains deviations [−1, 3], the row [0, 1] selects animal two. The fitted value is 20 + 2 + 3 = 25. An observation of 24 leaves a residual of −1. X and Z simply tell the model which terms to add.
+
+Heritability describes the share of population variance due to additive genetic differences under a specified model and environment. If additive, permanent environmental and temporary variances are 4, 3 and 9, the total is 16. Heritability is 4/16 and repeatability is 7/16 under this model. Multiplying sire variance by four relies on the paternal half-sib assumptions, including the absence of shared environmental confounding.
 
 $$\mathbf y = \mathbf X\mathbf b + \mathbf Z\mathbf u + \mathbf e$$
 
@@ -110,6 +139,41 @@ The tiny second example gives h² above 3, which is impossible. With few animals
 @end
 
 ## BLUP: Henderson's equations
+
+Strip the equations down to one unrelated group with the population mean known. Take three adjusted readings 1, 4 and 7. Their sum is 12. With residual-to-group variance ratio 3, solve $(3+3)u=12$. The result is 2. The unshrunk mean is 4. The extra three in the denominator comes from the penalty for unusually large group effects.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="How much evidence supports a group advantage?">
+<h4 class="unlisted unnumbered">How much evidence supports a group advantage?</h4><p class="study-question">Keep the observed mean deviation at 4 kg. Let the residual variance be three times the group variance. Predict how the estimate changes with replication.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">One record</h5><div class="study-bars"><span>Raw mean</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>4</strong><span>Prediction</span><span class="track" aria-hidden="true"><i style="width:25.00%"></i></span><strong>1</strong></div><small>Deviation above the reference in kg · Scale 0–4</small><p>One divided by four of the measured advantage remains.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Three records</h5><div class="study-bars"><span>Raw mean</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>4</strong><span>Prediction</span><span class="track" aria-hidden="true"><i style="width:50.00%"></i></span><strong>2</strong></div><small>Deviation above the reference in kg · Scale 0–4</small><p>The information from the records now equals the penalty weight.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Nine records</h5><div class="study-bars"><span>Raw mean</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>4</strong><span>Prediction</span><span class="track" aria-hidden="true"><i style="width:75.00%"></i></span><strong>3</strong></div><small>Deviation above the reference in kg · Scale 0–4</small><p>The weight is 9 divided by 12. There is still uncertainty.</p></div>
+</div></div>
+```
+
+For independent unit residuals scaled by a common variance, multiplying a transposed design matrix by the original in the order $Z^T Z$ counts records for each group when Z has a single one per row. $Z^T y$ adds their observations. $X^T Z$ records which fixed conditions coincide with each group. Related groups replace the separate penalties by a joint one using the inverse relationship matrix.
+
+@ex learn-26-m | medium | Build the two group summaries
+Given (group, adjusted value) pairs return a dictionary of group to (count,sum). Include genuine zeros.
+@code
+def group_totals(rows):
+    # Build the two group summaries
+    pass
+@test
+assert group_totals([("A",1),("B",0),("A",7)])=={"A":(2,8),"B":(1,0)}
+assert group_totals([])=={}
+@hint
+Update a pair of totals for each key.
+@sol
+def group_totals(rows):
+    result = {}
+    for key,value in rows:
+        n,s = result.get(key,(0,0))
+        result[key] = (n+1,s+value)
+    return result
+@why
+These are the diagonal counts and right-hand sums in the simplest group equations.
+@end
 
 C. R. Henderson showed that all estimates come from one system of equations. For the **animal model**, where every animal has its own breeding value and $\mathrm{Var}(\mathbf u) = \mathbf A\sigma^2_A$ with the relationship matrix **A** from module 6:
 
@@ -222,6 +286,8 @@ Each animal touches at most 9 cells, so the inverse for 10 million animals has f
 
 ## Genomic BLUP
 
+A pedigree matrix gives expected additive relationships under the pedigree model. A genomic relationship matrix estimates resemblance from observed marker counts relative to a reference population. For a count with reference frequency 0.25, the expected diploid count is 0.5. Subtracting it from counts 0, 1 and 2 produces −0.5, 0.5 and 1.5. Products of centred entries contribute to resemblance. Scaling and the reference population matter when comparing matrices.
+
 Replace **A**, the *expected* relationship, by **G**, the *realised* one from SNPs (module 13). Full sibs share 50% **on average**, but really somewhere between about 40 and 60%. G sees the difference, and so it can tell two brothers apart on the day they are born. **Single-step** evaluation combines A and G when only some animals are genotyped.
 
 GBLUP and SNP-BLUP (ridge regression) are the same model in two forms: predicting animals or predicting SNP effects.
@@ -244,6 +310,19 @@ print("accuracy of GBLUP:     ", np.corrcoef(u, tbv)[0, 1].round(2))
 These animals are unrelated, so relatives add little. With real families the gain is much larger, above all for animals **without** a record.
 
 ## REML: estimating the variances
+
+To see why restricted likelihood uses contrasts, take readings 21 and 25 that share an unknown intercept. Subtracting gives 4 whatever that intercept is. Under independent equal errors the variance of their difference is twice the error variance. More general contrasts remove the fixed-effect directions before estimating variance components. The final predictions then use the estimated components.
+
+@run
+import numpy as np
+design_demo = np.array([[1,0],[1,0],[0,1]],float)
+adjusted = np.array([3,5,4],float)
+lhs = design_demo.T @ design_demo + 3*np.eye(2)
+rhs = design_demo.T @ adjusted
+print(lhs,rhs,np.linalg.solve(lhs,rhs))
+@end
+
+The diagonal entries are 5 and 4. Divide totals 8 and 4 by them to get 1.6 and 1. Each group averaged four, yet the group with two independent records receives the larger prediction.
 
 BLUP needs the variances. **REML** (restricted maximum likelihood) chooses the values that make the data most likely, after removing the fixed effects, so that the loss of degrees of freedom is respected. It is an optimization problem (module 20). A trick makes it fast: rotate the data with the eigenvectors of K (module 18), and the related animals become independent.
 
@@ -296,6 +375,8 @@ Without the rotation, every trial value of h² would need the inverse of a 500 �
 
 ## GWAS with a mixed model
 
+A marker associated with family membership may appear associated with an outcome that differs among families. A mixed model represents background resemblance when testing the additional marker term. Check population structure, repeated observations and multiplicity. A statistical association alone cannot identify a causal mechanism.
+
 Principal components (module 24) handle a few breeds. For *families*, put all relationships in the model:
 
 $$\mathbf y = \mathbf X\mathbf b + \mathbf x_{\text{SNP}}\,\beta + \mathbf u + \mathbf e \qquad \mathbf u \sim N(0, \mathbf K\sigma^2_A)$$
@@ -337,6 +418,34 @@ $$\Delta G = \frac{i \cdot r \cdot \sigma_A}{L}$$
 - *L*: the generation interval in years
 
 In the progeny test era a dairy bull was proven with r ≈ 0.9 but was about 6 years old. A genomic bull has r ≈ 0.75 but can be used at under 2 years. 0.75/2 is far more than 0.9/6: **a slightly worse estimate, much earlier, wins.**
+
+## Compare groups with unequal evidence
+
+@ex learn-26-h | hard | Predict deviations for a full roster
+Inputs are unique requested group labels, observed (group, adjusted value) pairs and a positive variance ratio. Return a list of predicted deviations in roster order, including zero for an unobserved independent group. Refuse nonpositive ratios.
+@code
+def roster_blup(roster,rows,ratio):
+    # Predict deviations for a full roster
+    pass
+@test
+assert roster_blup(["A","B","C"],[("A",3),("A",5),("B",4)],3)==[1.6,1,0]
+assert roster_blup(["A"],[("A",-4)],1)==[-2]
+assert raises(ValueError,roster_blup,[],[],0)
+@hint
+Accumulate counts and sums separately. Add the ratio to each count before division.
+@sol
+def roster_blup(roster,rows,ratio):
+    if ratio<=0:
+        raise ValueError("variance ratio")
+    from collections import Counter
+    count,total = Counter(),Counter()
+    for g,y in rows:
+        count[g]+=1
+        total[g]+=y
+    return [total[g]/(count[g]+ratio) for g in roster]
+@why
+The zero prediction for a group without records follows from independence and the known zero centre. Relatives could change that answer in a joint animal model.
+@end
 
 ## Practice
 

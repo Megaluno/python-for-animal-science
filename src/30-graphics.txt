@@ -8,10 +8,35 @@ A live display of a pasture should put the north fence at the top even though ma
 
 **In this module you will** draw with SVG, turn data into pictures without a plotting library, separate a program's logic from its looks, and build a desktop tool with tkinter.
 
+## What does a visual program remember?
+
+A pasture monitor stores an animal’s measured position, the time of the reading and the current zoom. The **state** holds those facts. The **view** draws them. An **event** is a change such as a new reading or a click. A program responds by updating the state and redrawing the relevant parts.
+
+Use three pieces of paper. Write the current state on one, an event on the second and the expected new state on the third. You can already test what should happen when someone clicks outside the pasture, even before choosing a graphics library.
+
+@ex learn-30-e | easy | Advance a marker
+A marker moves along a track with constant speed in metres per second. Return its location after dt seconds from x.
+@code
+def advance_marker(x,speed,dt):
+    # Advance a marker
+    pass
+@test
+assert advance_marker(2,4,.5)==4
+assert advance_marker(10,-2,3)==4
+assert advance_marker(2,5,0)==2
+@hint
+Distance travelled equals speed times elapsed time.
+@sol
+def advance_marker(x,speed,dt):
+    return x+speed*dt
+@why
+A signed speed permits movement in either direction.
+@end
+
 ## Turn a field coordinate into a screen position
 
 ```{=html}
-<figure style="margin:1.6em 0"><svg viewBox="0 0 540 229" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="The southwest corner of the field maps to the lower left of the screen and the northeast maps to the upper right." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="227" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><rect x="94" y="40" width="320" height="160" fill="#d2e7d8" stroke="#15655b" stroke-width="2"/><path d="M94 120H414M254 40V200" stroke="#648e83" stroke-width="1" fill="none" stroke-dasharray="4 4"/><circle cx="94" cy="200" r="5" fill="#c45324"/><circle cx="254" cy="120" r="5" fill="#c45324"/><circle cx="414" cy="40" r="5" fill="#c45324"/><text x="254" y="25" font-size="16" fill="#153f40">20 m east →</text><text x="325" y="110" font-size="16" fill="#153f40">(120, 70)</text><text x="150" y="221" font-size="16" fill="#153f40">(20, 120)</text><text x="466" y="46" font-size="16" fill="#153f40">(220, 20)</text><text x="46" y="114" font-size="16" fill="#153f40">North ↑</text><text x="477" y="122" font-size="16" fill="#153f40">Row ↓</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">The three labels are screen coordinates. Increasing northing moves a point towards a smaller row number.</figcaption></figure>
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 229" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="The southwest corner of the field maps to the lower left of the screen and the northeast maps to the upper right." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="227" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><rect x="94" y="40" width="320" height="160" fill="#d6e5f7" stroke="#0c3262" stroke-width="2"/><path d="M94 120H414M254 40V200" stroke="#2868b0" stroke-width="1" fill="none" stroke-dasharray="4 4"/><circle cx="94" cy="200" r="5" fill="#daa01b"/><circle cx="254" cy="120" r="5" fill="#daa01b"/><circle cx="414" cy="40" r="5" fill="#daa01b"/><text x="254" y="25" font-size="16" fill="#0b2448">20 m east →</text><text x="325" y="110" font-size="16" fill="#0b2448">(120, 70)</text><text x="150" y="221" font-size="16" fill="#0b2448">(20, 120)</text><text x="466" y="46" font-size="16" fill="#0b2448">(220, 20)</text><text x="46" y="114" font-size="16" fill="#0b2448">North ↑</text><text x="477" y="122" font-size="16" fill="#0b2448">Row ↓</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">The three labels are screen coordinates. Increasing northing moves a point towards a smaller row number.</figcaption></figure>
 ```
 
 | Location | Field (east, north) in m | Screen (right, down) in pixels |
@@ -63,6 +88,10 @@ The vertical subtraction reverses the downward screen axis.
 
 ## SVG: drawing with text
 
+An SVG is a description of shapes in a coordinate space. A circle needs a centre and radius. A line needs two endpoints. The viewBox describes the portion of the coordinate space displayed. A browser can enlarge that description without changing the stored farm position. Shapes written later generally cover earlier shapes. Draw the background before the labels.
+
+To map data from 20–80 to pixels 10–250, first subtract 20. Divide by the span 60 to get a fraction. Multiply by 240 and add 10. A reading of 35 is one quarter of the way along and lands at 70. A constant dataset has zero span, so give it a defined fallback such as the midpoint.
+
 **SVG** (scalable vector graphics) is an image format made of plain text. Instead of pixels it stores shapes, so it stays sharp at any size, and Python can write it with f-strings. The origin (0, 0) is the **top left** corner, and **y grows downwards**.
 
 | Shape | Code |
@@ -81,7 +110,7 @@ def bar_chart(data, width=360, bar=24):
         y = i * (bar + 8)
         w = value / top * (width - 150)
         parts.append(f'<text x="0" y="{y + 17}" font-size="13">{name}</text>')
-        parts.append(f'<rect x="80" y="{y}" width="{w:.1f}" height="{bar}" fill="#0b5d8c"/>')
+        parts.append(f'<rect x="80" y="{y}" width="{w:.1f}" height="{bar}" fill="#2868b0"/>')
         parts.append(f'<text x="{85 + w:.1f}" y="{y + 17}" font-size="13">{value}</text>')
     return "\n".join(parts + ["</svg>"])
 svg = bar_chart({"Holstein": 240, "Angus": 243, "N'Dama": 117})
@@ -148,12 +177,53 @@ def sparkline(values, width=100, height=20):
         y = height / 2 if high == low else (high - v) / (high - low) * height
         points.append(f"{x:.1f},{y:.1f}")
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">'
-            f'<polyline points="{" ".join(points)}" fill="none" stroke="#0b5d8c"/></svg>')
+            f'<polyline points="{" ".join(points)}" fill="none" stroke="#2868b0"/></svg>')
 @why
 Sparklines, invented by Edward Tufte, are word-sized plots. One for each cow in a herd list shows at a glance who is dropping. The `xmlns` part tells programs that this XML is an SVG.
 @end
 
 ## Animation: a picture per time step
+
+```{=html}
+<div class="study-demo" role="group" aria-label="Will a faster display move the animal farther?">
+<h4 class="unlisted unnumbered">Will a faster display move the animal farther?</h4><p class="study-question">The marker should travel 2 metres in one second. Compare adding a fixed 0.1 m per frame with using elapsed time.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">10 frames</h5><div class="study-bars"><span>Fixed step</span><span class="track" aria-hidden="true"><i style="width:25.00%"></i></span><strong>1</strong><span>Elapsed time</span><span class="track" aria-hidden="true"><i style="width:50.00%"></i></span><strong>2</strong></div><small>Distance after one second in metres · Scale 0–4</small><p>Ten updates of 0.1 m cover only one metre. The clock-based step is 0.2 m.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">20 frames</h5><div class="study-bars"><span>Fixed step</span><span class="track" aria-hidden="true"><i style="width:50.00%"></i></span><strong>2</strong><span>Elapsed time</span><span class="track" aria-hidden="true"><i style="width:50.00%"></i></span><strong>2</strong></div><small>Distance after one second in metres · Scale 0–4</small><p>The two methods agree by coincidence at this frame rate.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">40 frames</h5><div class="study-bars"><span>Fixed step</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>4</strong><span>Elapsed time</span><span class="track" aria-hidden="true"><i style="width:50.00%"></i></span><strong>2</strong></div><small>Distance after one second in metres · Scale 0–4</small><p>The fixed-step version doubles the intended speed. The clock-based version uses 0.05 m per update.</p></div>
+</div></div>
+```
+
+For a group of moving objects, compute all new states from the same starting snapshot. Otherwise a later object can react to an earlier object’s future position. Drawing should consume the results without changing them.
+
+@run
+def move_demo(durations):
+    position = 0
+    for dt in durations:
+        position += 2*dt
+    return position
+print(move_demo([0.25]*4),move_demo([0.1,0.2,0.7]))
+@end
+
+@ex learn-30-m | medium | Rescale an axis
+Map x linearly from [a,b] to [left,right]. For a constant input range return the midpoint of the output. Support a reversed output range.
+@code
+def rescale_axis(x,a,b,left,right):
+    # Rescale an axis
+    pass
+@test
+assert rescale_axis(35,20,80,10,250)==70
+assert rescale_axis(0,0,10,100,0)==100
+assert rescale_axis(5,5,5,10,30)==20
+@hint
+Calculate the fraction of the source interval before scaling it.
+@sol
+def rescale_axis(x,a,b,left,right):
+    if a==b:
+        return (left+right)/2
+    return left+(x-a)*(right-left)/(b-a)
+@why
+Reversing the output endpoints converts upward field height to downward screen rows.
+@end
 
 @run
 import numpy as np
@@ -163,7 +233,7 @@ fig, axes = plt.subplots(1, 4, figsize=(11, 2.8))
 state = np.zeros((40, 40), int); state[20, 20] = 1           # 0 healthy, 1 sick, 2 recovered
 for step in range(31):
     if step % 10 == 0:
-        axes[step // 10].imshow(state, cmap="viridis", vmin=0, vmax=2); axes[step // 10].set(title=f"day {step}", xticks=[], yticks=[])
+        axes[step // 10].imshow(state, cmap="cividis", vmin=0, vmax=2); axes[step // 10].set(title=f"day {step}", xticks=[], yticks=[])
     sick = state == 1
     near = sum(np.roll(sick, s, a) for s in (-1, 1) for a in (0, 1))
     new = (state == 0) & (rng.random(state.shape) < 1 - 0.75 ** near)
@@ -204,6 +274,8 @@ Handing in the random numbers makes the function pure and easy to test: the test
 
 ## Logic first, looks later
 
+Specify the rule before the interface. An Add event appends a reading and saves a snapshot. Undo restores the previous snapshot. Redrawing twice should leave the data unchanged. This separation makes the rule testable in a notebook and reusable in a desktop window.
+
 The most important rule for programs with a face: **keep the model apart from the view.** The model knows the facts and the rules and has never heard of buttons. The view shows the model and passes on clicks. Then you can test the model without a screen, and give it a desktop window today and a web page tomorrow.
 
 A game shows it well. In **Breeder's Choice** you run a herd for ten years. Every year you choose two parents, and the calf replaces the weakest animal.
@@ -238,6 +310,8 @@ print("final values:", sorted((game.value(i) for i in range(6)), reverse=True), 
 Play it: change the strategy in the loop. Is it always best to mate the two best animals?
 
 ## A desktop window with tkinter
+
+A widget such as a button holds a callback, a function to call when the event occurs. Passing `command=save` hands over the function. Writing `command=save()` runs it immediately and passes its result. A long loop inside a callback blocks the main loop, so schedule a small next step with `after` and let the window process other events.
 
 **tkinter** comes with Python. It does not run inside a web page, so save this as `daily_gain.py` and start it on your computer:
 
@@ -360,11 +434,44 @@ Clamping protects the layout. Label off-scale values separately so an extreme ob
 
 ## The maths behind it: rotating a shape
 
+Rotate a point about a chosen centre by first subtracting the centre, then rotating the offset, then adding the centre back. On Cartesian axes a quarter-turn anticlockwise sends (x, y) to (−y, x). Check the downward screen axis before interpreting rotation visually.
+
 To turn a point around the origin by the angle θ, multiply by the rotation matrix of module 18:
 
 $$\begin{bmatrix} x' \\ y' \end{bmatrix} = \begin{bmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{bmatrix}\begin{bmatrix} x \\ y \end{bmatrix}$$
 
 To turn around another centre: subtract the centre, rotate, add it again. Pie charts, clock hands and the circular genome plots of publications use nothing else.
+
+## Test the model without opening a window
+
+@ex learn-30-h | hard | Play back a bounded position history
+Start at zero on a track from zero to limit. Each numerical event moves by that signed amount and saves the previous position, even when clipped. The string "undo" restores the last saved position if available. Return the positions after each event.
+@code
+def play_track(events,limit):
+    # Play back a bounded position history
+    pass
+@test
+assert play_track([3,5,"undo",-8,"undo"],6)==[3,6,3,0,3]
+assert play_track(["undo",2,"undo","undo"],5)==[0,2,0,0]
+assert play_track([],10)==[]
+@hint
+Keep undo history separate from the complete trace.
+@sol
+def play_track(events,limit):
+    x = 0
+    history,trace = [],[]
+    for action in events:
+        if action=="undo":
+            if history:
+                x = history.pop()
+        else:
+            history.append(x)
+            x = max(0,min(limit,x+action))
+        trace.append(x)
+    return trace
+@why
+Clipping discards the original overshoot, so subtracting the last move cannot reliably reconstruct the previous position. Save it before the update.
+@end
 
 ## Practice
 
@@ -418,7 +525,7 @@ Counting with whole numbers i and multiplying at the end avoids the drift that y
 ## Projects
 
 @ex j30-1 | project | Beginner project: draw a pedigree
-`pedigree_svg(ped, animal)` draws three generations as SVG: the animal, 2 parents, 4 grandparents. `ped` maps animal → `(sire, dam)`; unknown animals are shown as `"?"`. Canvas 480 × 240. Column g (0, 1, 2) has its boxes at x = 10 + 160·g; the 2ᵍ boxes are 130 wide and 24 high and centred at y = 240·(i + ½)/2ᵍ, for i = 0, 1, …; the sire is above the dam. Each box is a `<rect>` followed by a `<text>` with the name, and a `<line>` joins the middle of the right side of each child to the middle of the left side of each parent. Males (every sire) are `fill="#dbe9f1"`, all other boxes `fill="#f6e3da"`.
+`pedigree_svg(ped, animal)` draws three generations as SVG: the animal, 2 parents, 4 grandparents. `ped` maps animal → `(sire, dam)`; unknown animals are shown as `"?"`. Canvas 480 × 240. Column g (0, 1, 2) has its boxes at x = 10 + 160·g; the 2ᵍ boxes are 130 wide and 24 high and centred at y = 240·(i + ½)/2ᵍ, for i = 0, 1, …; the sire is above the dam. Each box is a `<rect>` followed by a `<text>` with the name, and a `<line>` joins the middle of the right side of each child to the middle of the left side of each parent. Males (every sire) are `fill="#dbe9f1"`, all other boxes `fill="#fff6dd"`.
 @setup
 import xml.etree.ElementTree as ET
 @code
@@ -428,7 +535,7 @@ def pedigree_svg(ped, animal):
 _s = pedigree_svg({"C": ("S", "D"), "S": ("SS", None)}, "C"); _r = ET.fromstring(_s); _n = "{http://www.w3.org/2000/svg}"
 assert [t.text for t in _r.iter(_n + "text")] == ["C", "S", "D", "SS", "?", "?", "?"]
 _b = [(float(x.get("x")), float(x.get("y")), x.get("fill")) for x in _r.iter(_n + "rect")]
-assert _b[0] == (10, 108, "#f6e3da") and _b[1] == (170, 48, "#dbe9f1") and _b[2] == (170, 168, "#f6e3da")
+assert _b[0] == (10, 108, "#fff6dd") and _b[1] == (170, 48, "#dbe9f1") and _b[2] == (170, 168, "#fff6dd")
 _l = [tuple(float(x.get(k)) for k in ("x1", "y1", "x2", "y2")) for x in _r.iter(_n + "line")]
 assert len(_l) == 6 and (140, 120, 170, 60) in _l
 assert "&amp;" in pedigree_svg({}, "A & B"), "Names are escaped"
@@ -456,7 +563,7 @@ def pedigree_svg(ped, animal):
             male = g > 0 and i % 2 == 0
             if g > 0:
                 out.append(f'<line x1="{x - 30}" y1="{middle(g - 1, i // 2)}" x2="{x}" y2="{y}" stroke="grey"/>')
-            out.append(f'<rect x="{x}" y="{y - 12}" width="130" height="24" fill="{"#dbe9f1" if male else "#f6e3da"}"/>')
+            out.append(f'<rect x="{x}" y="{y - 12}" width="130" height="24" fill="{"#dbe9f1" if male else "#fff6dd"}"/>')
             out.append(f'<text x="{x + 6}" y="{y + 5}" font-size="13">{escape(name, quote=False)}</text>')
     return "\n".join(out + ["</svg>"])
 @why

@@ -8,10 +8,37 @@ A growing lamb gains mass at different speeds across a month. Two weighings tell
 
 **In this module you will** compute slopes with code, learn the few rules you need, meet gradients of several variables, and build a small program that differentiates other programs.
 
+## Read a rate and its units
+
+A calf goes from 30 to 33 kg in six days. The gain is three kilograms. The rate divides that change by the six elapsed days, giving 0.5 kg/day. A second calf gains the same mass in three days. Its rate doubles. Subtract the starting value in both numerator and denominator so the two differences run in the same direction.
+
+In $f(t)$ the letter f names a rule and t is the input. The expression $f(t+h)$ means move forward h units and apply the rule again. The symbol Δ means a change. A limit describes the number approached as the jump becomes small. We can approach a zero time gap without ever dividing by zero.
+
+@ex learn-19-e | easy | Average gain
+Return signed change per day given first and last weights and two day numbers. Raise ValueError unless time advances.
+@code
+def average_gain(start,end,t0,t1):
+    # Average gain
+    pass
+@test
+assert average_gain(30,33,2,8)==0.5
+assert average_gain(33,30,1,4)==-1
+assert raises(ValueError,average_gain,30,31,2,2)
+@hint
+Use the difference of the day numbers.
+@sol
+def average_gain(start,end,t0,t1):
+    if t1<=t0:
+        raise ValueError("time order")
+    return (end-start)/(t1-t0)
+@why
+A loss of mass is a negative gain. A nonpositive interval violates the stated ordering.
+@end
+
 ## Zoom in on a growth curve
 
 ```{=html}
-<figure style="margin:1.6em 0"><svg viewBox="0 0 540 256" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="The growth curve and a tangent at day ten. A secant from day ten to day twelve rises slightly faster." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="254" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><path d="M65 20V210H503" stroke="#506b70" stroke-width="2" fill="none" stroke-dasharray=""/><path d="M80 205.5 Q280 133.5 480 25.5" stroke="#186d64" stroke-width="4" fill="none" stroke-dasharray=""/><path d="M90 210L470 39" stroke="#97421c" stroke-width="2" fill="none" stroke-dasharray="6 4"/><path d="M280 124.5L480 25.5" stroke="#24598f" stroke-width="2" fill="none" stroke-dasharray=""/><circle cx="280" cy="124.5" r="5" fill="#c45324"/><circle cx="480" cy="25.5" r="5" fill="#c45324"/><text x="92" y="33" font-size="16" fill="#153f40">kg</text><text x="280" y="235" font-size="16" fill="#153f40">Day 10</text><text x="478" y="235" font-size="16" fill="#153f40">Day 12</text><text x="94" y="235" font-size="16" fill="#153f40">Day 8</text><text x="207" y="53" font-size="16" fill="#186d64">Growth curve</text><text x="214" y="80" font-size="16" fill="#24598f">Two-day slope</text><text x="383" y="172" font-size="16" fill="#97421c">Tangent at day 10</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">The dashed tangent shows the instantaneous rate. The line connecting two observations measures an average rate.</figcaption></figure>
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 256" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="The growth curve and a tangent at day ten. A secant from day ten to day twelve rises slightly faster." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="254" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><path d="M65 20V210H503" stroke="#506b70" stroke-width="2" fill="none" stroke-dasharray=""/><path d="M80 205.5 Q280 133.5 480 25.5" stroke="#154985" stroke-width="4" fill="none" stroke-dasharray=""/><path d="M90 210L470 39" stroke="#885807" stroke-width="2" fill="none" stroke-dasharray="6 4"/><path d="M280 124.5L480 25.5" stroke="#2868b0" stroke-width="2" fill="none" stroke-dasharray=""/><circle cx="280" cy="124.5" r="5" fill="#daa01b"/><circle cx="480" cy="25.5" r="5" fill="#daa01b"/><text x="92" y="33" font-size="16" fill="#0b2448">kg</text><text x="280" y="235" font-size="16" fill="#0b2448">Day 10</text><text x="478" y="235" font-size="16" fill="#0b2448">Day 12</text><text x="94" y="235" font-size="16" fill="#0b2448">Day 8</text><text x="207" y="53" font-size="16" fill="#154985">Growth curve</text><text x="214" y="80" font-size="16" fill="#2868b0">Two-day slope</text><text x="383" y="172" font-size="16" fill="#885807">Tangent at day 10</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">The dashed tangent shows the instantaneous rate. The line connecting two observations measures an average rate.</figcaption></figure>
 ```
 
 | Day t | Predicted kg | Change from day 10 | Average kg per day |
@@ -62,6 +89,15 @@ The two evaluations bracket the day of interest. Dividing by h alone doubles the
 
 ## The derivative is a slope
 
+```{=html}
+<div class="study-demo" role="group" aria-label="Does a shorter gap improve the estimate?">
+<h4 class="unlisted unnumbered">Does a shorter gap improve the estimate?</h4><p class="study-question">For the growth curve above, compare the forward rate at day ten with the instantaneous rate. Then imagine an extra 0.1 kg in the change recorded by the scale.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">2 days</h5><div class="study-bars"><span>Instantaneous</span><span class="track" aria-hidden="true"><i style="width:37.43%"></i></span><strong>0.6</strong><span>Forward</span><span class="track" aria-hidden="true"><i style="width:41.17%"></i></span><strong>0.66</strong><span>With error</span><span class="track" aria-hidden="true"><i style="width:44.29%"></i></span><strong>0.71</strong></div><small>Kilograms per day · Scale 0–1.603</small><p>The measurement error adds just 0.05 kg per day.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">1 day</h5><div class="study-bars"><span>Instantaneous</span><span class="track" aria-hidden="true"><i style="width:37.43%"></i></span><strong>0.6</strong><span>Forward</span><span class="track" aria-hidden="true"><i style="width:39.30%"></i></span><strong>0.63</strong><span>With error</span><span class="track" aria-hidden="true"><i style="width:45.54%"></i></span><strong>0.73</strong></div><small>Kilograms per day · Scale 0–1.603</small><p>The curve approximation improves. The same scale error now adds 0.1 kg per day.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">0.1 day</h5><div class="study-bars"><span>Instantaneous</span><span class="track" aria-hidden="true"><i style="width:37.43%"></i></span><strong>0.6</strong><span>Forward</span><span class="track" aria-hidden="true"><i style="width:37.62%"></i></span><strong>0.603</strong><span>With error</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>1.603</strong></div><small>Kilograms per day · Scale 0–1.603</small><p>Dividing a 0.1 kg mistake by 0.1 day adds a whole kilogram per day.</p></div>
+</div></div>
+```
+
 Take two points on a growth curve and divide "how much higher" by "how much later". That is the average growth rate. Move the points closer and closer: the result is the growth rate *at one moment*, the **derivative**.
 
 $$f'(x) = \lim_{h \to 0} \frac{f(x+h) - f(x)}{h}$$
@@ -111,6 +147,8 @@ For the Gompertz curve the exact moment is ln(2.6)/0.12 = 7.96 months, when the 
 @end
 
 ## The rules you need
+
+To see why the chain rule multiplies, let a pump rotate twice per second and deliver three litres per turn. Its output increases by six litres per second. The intermediate turns cancel. For $u=2t+1$ and $y=u^2$, at t = 1 the inner rate is 2 and the outer rate is 2u = 6. The combined rate is 12. For a product of two changing quantities, each can contribute a change while the other is held fixed, which explains the two terms in the product rule.
 
 | Function | Derivative | In words |
 |---|---|---|
@@ -167,6 +205,38 @@ The derivative can be written with σ itself, so once you know σ the slope is f
 
 ## Several inputs: partial derivatives and the gradient
 
+Take $f(x,y)=x^2+3xy$ at (2, 1). Moving x alone gives a local slope of $2x+3y=7$. Moving y alone gives $3x=6$. Together these form the gradient (7, 6). A small move of (0.1, −0.1) predicts a change of 0.7 − 0.6 = 0.1. The actual change is 0.08. The missing −0.02 comes from the quadratic terms.
+
+@run
+def surface_demo(x,y):
+    return x*x + 3*x*y
+for step in [0.1,0.05,0.025]:
+    actual = surface_demo(2+step,1-step)-surface_demo(2,1)
+    predicted = 7*step-6*step
+    print(step,round(actual,6),round(actual-predicted,6))
+@end
+
+Halving both changes quarters this error. The Hessian arranges second derivatives in a square. Its off-diagonal entries describe how the slope in one variable changes when the other moves. Here each is 3.
+
+@ex learn-19-m | medium | Follow a composite rate
+For f(t) = (a times t plus b) squared, return its derivative at t.
+@code
+def composite_rate(t,a,b):
+    # Follow a composite rate
+    pass
+@test
+assert composite_rate(1,2,1)==12
+assert composite_rate(2,0,4)==0
+assert composite_rate(1,-2,3)==-4
+@hint
+Multiply the outer slope by the inner one.
+@sol
+def composite_rate(t,a,b):
+    return 2*(a*t+b)*a
+@why
+The sign depends on both the intermediate value and its direction of change.
+@end
+
 Milk depends on energy *and* protein. A **partial derivative** changes one input and holds the others still. All partial derivatives together form the **gradient**, written ∇f ("nabla f").
 
 @run
@@ -192,7 +262,7 @@ print("the same length, other direction:", milk(np.array([4, 2]) + 0.01 * np.arr
 import matplotlib.pyplot as plt
 e, p = np.meshgrid(np.linspace(2, 11, 60), np.linspace(0, 7, 60))
 fig, ax = plt.subplots(figsize=(5.5, 4))
-c = ax.contourf(e, p, milk([e, p]), levels=15, cmap="viridis"); fig.colorbar(c, label="Milk (kg)")
+c = ax.contourf(e, p, milk([e, p]), levels=15, cmap="cividis"); fig.colorbar(c, label="Milk (kg)")
 for q in ([4, 2], [9, 1.5], [4, 5]):
     d = gradient(milk, q); ax.arrow(*q, *(0.18 * d), color="white", width=0.05)
 ax.set(xlabel="Energy", ylabel="Protein", title="The gradient points uphill"); plt.show()
@@ -234,6 +304,8 @@ The derivative of the derivative says how the slope itself changes. Positive: th
 
 ## The Taylor series: every smooth curve is almost a line
 
+Approximate $3.1^2$ near 3. Start with 9, then add slope 6 times the change 0.1 to get 9.6. Adding half the second derivative, which is 2, times the squared change gives another 0.01. The quadratic answer 9.61 is exact here. For a more complex curve each extra term captures local detail. A distant prediction can still be poor.
+
 Close to a point, any smooth function looks like a straight line; a little further away, like a parabola:
 
 $$f(x + h) \approx f(x) + f'(x)\,h + \tfrac12 f''(x)\,h^2$$
@@ -273,6 +345,8 @@ Near the solution the number of correct digits roughly **doubles** with every st
 @end
 
 ## Integrals: adding up small pieces
+
+Suppose a flow meter reads 2, 4 and 3 litres per hour at hours 0, 1 and 3. With straight segments between readings, the first interval contributes the mean rate 3 times one hour. The second contributes 3.5 times two hours. Total volume is ten litres. An ordinary mean of the three readings would give the wrong time weighting.
 
 The derivative of a yield curve is the daily change. The other way round, the **integral** adds up daily milk to a total. It is the area under the curve.
 
@@ -319,6 +393,32 @@ Wood's curve is $y = a\,t^b e^{-ct}$. At the peak the slope is zero. Taking the 
 $$t_{\text{peak}} = \frac{b}{c}$$
 
 For b = 0.2 and c = 0.004 the peak is on day 50. **Taking logs before differentiating** is a trick you will see again and again in statistics, where products of many probabilities become sums.
+
+## Reconstruct a cumulative volume
+
+@ex learn-19-h | hard | Integrate irregular measurements
+Given a nonempty list of (time, rate) pairs, sum trapezoids in time order. Reject repeated or decreasing times with ValueError.
+@code
+def volume(rows):
+    # Integrate irregular measurements
+    pass
+@test
+assert volume([(0,2),(1,4),(3,3)])==10
+assert volume([(4,8)])==0
+assert raises(ValueError,volume,[(1,2),(1,4)])
+@hint
+Each adjacent pair supplies one width and two heights.
+@sol
+def volume(rows):
+    area = 0
+    for (a,u),(b,v) in zip(rows,rows[1:]):
+        if b<=a:
+            raise ValueError("time order")
+        area += (b-a)*(u+v)/2
+    return area
+@why
+One reading spans no time. The trapezoid rule assumes linear change between the recorded endpoints.
+@end
 
 ## Practice
 

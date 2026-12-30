@@ -8,7 +8,36 @@ A technician has a cheap tape measure and occasional access to a scale. Can an e
 
 **In this module you will** fit a line by hand and with statsmodels, read a regression table, use several predictors and categories, check the assumptions, predict yes/no outcomes, and avoid the classic traps.
 
+## What does a prediction line promise?
+
+Draw an animal as a dot using girth across the page and weight up the page. A vertical slice groups animals with similar girth. Regression estimates how the centre of those weights changes across slices. A fitted value describes the estimated mean at a chosen girth. A new individual can be heavier or lighter.
+
+For $y=a+bx$, a is the height at x = 0. Increase x by one and the fitted value rises by b, measured in outcome units per input unit. A hat over a symbol indicates an estimate. A subscript i picks a particular row.
+
+@ex learn-24-e | easy | Read a slope
+The fitted value is 28 kg at 75 cm and increases by 0.6 kg per cm. Return the fitted weight at girth x.
+@code
+def tape(x):
+    # Read a slope
+    pass
+@test
+assert tape(75)==28
+assert tape(80)==31
+assert tape(70)==25
+@hint
+Count centimetres relative to 75.
+@sol
+def tape(x):
+    return 28+0.6*(x-75)
+@why
+The reference prediction is meaningful because 75 is inside the observed range.
+@end
+
 ## Build the fitted line from three pairs
+
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 275" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Three observed weights with a fitted line and signed vertical errors." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="273" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><path d="M68 28V222H485" stroke="#577493" stroke-width="1.8" fill="none" stroke-dasharray=""/><path d="M90 198L450 54" stroke="#2466b6" stroke-width="3" fill="none" stroke-dasharray=""/><path d="M120 216V186" stroke="#b57a00" stroke-width="4" fill="none" stroke-dasharray=""/><circle cx="120" cy="216" r="6" fill="#103c76"/><text x="148" y="205" font-size="16" fill="#153357">−1</text><path d="M270 66V126" stroke="#b57a00" stroke-width="4" fill="none" stroke-dasharray=""/><circle cx="270" cy="66" r="6" fill="#103c76"/><text x="298" y="100" font-size="16" fill="#153357">+2</text><path d="M420 96V66" stroke="#b57a00" stroke-width="4" fill="none" stroke-dasharray=""/><circle cx="420" cy="96" r="6" fill="#103c76"/><text x="448" y="85" font-size="16" fill="#153357">−1</text><text x="120" y="242" font-size="16" fill="#0b2448">78</text><text x="270" y="242" font-size="16" fill="#0b2448">80</text><text x="420" y="242" font-size="16" fill="#0b2448">82</text><text x="270" y="265" font-size="16" fill="#0b2448">Girth (cm)</text><text x="48" y="22" font-size="16" fill="#0b2448">kg</text><text x="46" y="221" font-size="16" fill="#0b2448">29</text><text x="46" y="186" font-size="16" fill="#0b2448">30</text><text x="46" y="156" font-size="16" fill="#0b2448">31</text><text x="46" y="126" font-size="16" fill="#0b2448">32</text><text x="46" y="96" font-size="16" fill="#0b2448">33</text><text x="46" y="66" font-size="16" fill="#0b2448">34</text><text x="175" y="46" font-size="16" fill="#103c76">Observed mass</text><circle cx="101" cy="41" r="5" fill="#103c76"/><text x="385" y="30" font-size="16" fill="#2466b6">Fitted line</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Read the gold vertical segments as observed minus fitted mass. Positive residuals lie above the line.</figcaption></figure>
+```
 
 | Girth x (cm) | Mass y (kg) | x minus 80 | y minus 32 |
 |---|---|---|---|
@@ -55,6 +84,8 @@ A positive residual identifies an animal heavier than predicted.
 
 ## The best line
 
+Why square a miss? A positive and negative signed error can sum to zero while both predictions are wrong. Squaring prevents cancellation and weights large misses heavily. Fitting the mean alone gives a useful baseline. If adding girth cuts squared error from 14 to 6, the fraction removed is $(14-6)/14$, about 57%. This is the training R² for the example with an intercept.
+
 A **simple linear regression** is $y = \beta_0 + \beta_1 x + e$: the **intercept** β₀, the **slope** β₁, and an **error** *e* for everything else. "Best" means the smallest sum of squared errors. Calculus (module 19) gives
 
 $$\hat\beta_1 = \frac{\sum (x - \bar x)(y - \bar y)}{\sum (x - \bar x)^2} \qquad \hat\beta_0 = \bar y - \hat\beta_1 \bar x$$
@@ -100,6 +131,8 @@ The line always passes through the point of means. A high R² does not prove tha
 
 ## Reading the table
 
+Read across a model output row. Suppose a slope estimate is 0.60 and its standard error is 0.20. The estimate is three standard errors above zero. With many independent units, a rough 95% interval is 0.60 plus or minus 1.96 times 0.20, about 0.21 to 0.99 kg/cm. Small samples generally require a t multiplier. Report units and the interval before reading the significance column.
+
 @run
 print(model.summary().tables[1])
 print(f"R² = {model.rsquared:.3f}   residual sd = {model.mse_resid ** .5:.1f} kg   n = {int(model.nobs)}")
@@ -116,6 +149,41 @@ print(f"R² = {model.rsquared:.3f}   residual sd = {model.mse_resid ** .5:.1f} k
 The residual standard deviation says how far a typical calf lies from the line, in kg. It is often the most useful number of all.
 
 ## Several predictors at once
+
+Let g be 0 for pen A and 1 for B, and let d be girth minus 75. The equation $28+0.6d+2g+0.2dg$ gives A a reference weight of 28 and slope 0.6. For B substitute one, combine terms and get $30+0.8d$. That final product allows a different slope. When two predictors always move together, many coefficients can give identical predictions and individual effects become hard to separate.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="How does an interaction change a prediction?">
+<h4 class="unlisted unnumbered">How does an interaction change a prediction?</h4><p class="study-question">Compare the two fitted lines. Is the difference between pens constant as girth changes?</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">70 cm</h5><div class="study-bars"><span>Pen A</span><span class="track" aria-hidden="true"><i style="width:65.79%"></i></span><strong>25</strong><span>Pen B</span><span class="track" aria-hidden="true"><i style="width:68.42%"></i></span><strong>26</strong></div><small>Fitted weight in kilograms · Scale 0–38</small><p>Five centimetres below the reference, the predicted gap is one kilogram.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">75 cm</h5><div class="study-bars"><span>Pen A</span><span class="track" aria-hidden="true"><i style="width:73.68%"></i></span><strong>28</strong><span>Pen B</span><span class="track" aria-hidden="true"><i style="width:78.95%"></i></span><strong>30</strong></div><small>Fitted weight in kilograms · Scale 0–38</small><p>At the reference the product term vanishes. The pen coefficient gives the gap directly.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">85 cm</h5><div class="study-bars"><span>Pen A</span><span class="track" aria-hidden="true"><i style="width:89.47%"></i></span><strong>34</strong><span>Pen B</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>38</strong></div><small>Fitted weight in kilograms · Scale 0–38</small><p>The extra slope contributes two additional kilograms. The gap is now four.</p></div>
+</div></div>
+```
+
+@ex learn-24-m | medium | Apply an interaction
+Using the worked equation above, return a prediction for girth in cm and pen A or B. Reject unknown pen labels.
+@code
+def by_pen(cm,pen):
+    # Apply an interaction
+    pass
+@test
+assert by_pen(70,"A")==25
+assert by_pen(85,"B")==38
+assert by_pen(75,"B")==30
+assert raises(ValueError,by_pen,75,"C")
+@hint
+Centre girth first and code B as one.
+@sol
+def by_pen(cm,pen):
+    if pen not in ("A","B"):
+        raise ValueError("unknown pen")
+    g = int(pen=="B")
+    d = cm-75
+    return 28+0.6*d+2*g+0.2*d*g
+@why
+An unrecognised category must not quietly receive the reference prediction.
+@end
 
 In matrix form: $\mathbf y = \mathbf X\boldsymbol\beta + \mathbf e$. The solution projects y onto the space of the predictors (module 18):
 
@@ -203,6 +271,8 @@ print(m.pvalues.filter(like=":").round(3))      # do the slopes differ between b
 
 ## Check the assumptions
 
+Sketch residuals vertically against fitted values. A U shape suggests missing curvature. A widening fan suggests changing variance. A distant x value has leverage. Check influence by comparing the fitted line with and without that point, then investigate the record before deciding what belongs in the analysis.
+
 ::: {.callout-warning title="What really must hold"}
 You often read that all variables must be normally distributed. That is wrong. The list, from most to least important:
 
@@ -260,6 +330,8 @@ The last point has a *small* residual, because it pulled the line towards itself
 
 ## Predicting: two kinds of interval
 
+Suppose the estimated mean at one girth has standard error 1 kg and residual variation has standard deviation 3 kg. A new individual brings both sources of uncertainty. Approximate predictive standard error is the square root of $1^2+3^2$, about 3.16 kg. The mean alone needs only the first component.
+
 @run
 new = pd.DataFrame({"birth_weight": [32, 38, 44]})
 print(model.get_prediction(new).summary_frame(alpha=0.05)[["mean", "mean_ci_lower", "mean_ci_upper", "obs_ci_lower", "obs_ci_upper"]].round(1))
@@ -268,6 +340,16 @@ print(model.get_prediction(new).summary_frame(alpha=0.05)[["mean", "mean_ci_lowe
 `mean_ci` is the uncertainty of the *average* calf with this birth weight: narrow. `obs_ci`, the **prediction interval**, is for *one* new calf: wide, because calves differ. And **never extrapolate**: the line knows nothing about calves of 70 kg.
 
 ## Yes or no: logistic regression
+
+With a baseline event probability 0.2, odds equal 0.2/0.8 = 0.25. Doubling these odds gives 0.5. Recover the new probability by dividing odds by one plus odds. The result is one third. This is how an odds ratio of two can change probability by much less than a factor of two.
+
+@run
+from math import log,exp
+for base_p in [0.1,0.2,0.5,0.8]:
+    score = log(base_p/(1-base_p))
+    new_score = score+log(2)
+    print(base_p,round(1/(1+exp(-new_score)),3))
+@end
 
 Will the cow become pregnant? A straight line would predict probabilities below 0 and above 1. So we model the **log-odds**:
 
@@ -328,6 +410,8 @@ Counts (cases per farm) call for **Poisson regression**. Linear, logistic and Po
 
 ## Choosing a model honestly
 
+Adding terms can lower training error even if they only explain noise. AIC compares fits to the same observations by combining negative twice the maximised log likelihood with twice the parameter count. Cross-validation asks a separate practical question by predicting held-out rows. Keep related observations together if the goal is prediction for an unfamiliar family.
+
 More predictors *always* raise R² on the data used for fitting, even random numbers do. Fair measures: adjusted R², **AIC** (lower is better; it charges 2 for each parameter), and best of all **cross-validation**: predict animals that were not used for fitting.
 
 @ex q24-06 | medium | Cross-validation
@@ -387,6 +471,35 @@ An unbiased average can hide large individual misses. Inspect residuals by lacta
 ## The maths behind it: regression to the mean
 
 The word "regression" comes from Francis Galton. He saw that very tall parents have tall children, but not *as* tall. The slope of offspring on mid-parent is the heritability, which is below 1. An animal with an extreme record was partly lucky, and luck is not inherited. The same happens without genes: the worst pens this month will on average look better next month, *whatever you do*. That is why every trial needs a control group.
+
+## Translate model effects into probabilities
+
+@ex learn-24-h | hard | Apply several odds ratios
+Given 0 < p < 1 and a list of positive odds multipliers, return the updated probability. Reject invalid inputs with ValueError.
+@code
+def revise_odds(p,ratios):
+    # Apply several odds ratios
+    pass
+@test
+assert abs(revise_odds(.2,[2])-1/3)<1e-8
+assert revise_odds(.5,[2,.5])==.5
+assert raises(ValueError,revise_odds,.2,[0])
+assert raises(ValueError,revise_odds,1,[])
+@hint
+Apply factors on the odds scale before converting back once.
+@sol
+def revise_odds(p,ratios):
+    if not 0<p<1:
+        raise ValueError("baseline")
+    odds = p/(1-p)
+    for factor in ratios:
+        if factor<=0:
+            raise ValueError("ratio")
+        odds *= factor
+    return odds/(1+odds)
+@why
+Taking logs turns multiplicative odds effects into the additive changes of a logistic regression.
+@end
 
 ## Practice
 

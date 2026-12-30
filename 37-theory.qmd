@@ -6,6 +6,45 @@ A student tries 200 rules for identifying active lambs and reports only the best
 
 An apparently excellent rule can be the luckiest among many weak candidates. Before reading a probability bound, build an artificial contest where we know the truth. Every candidate makes independent fair guesses. This deliberately simple experiment separates the effect of searching from genuine predictive skill.
 
+## Think in repeated samples
+
+Suppose a rule makes an error on one in five independent cases. A future sample of five observations need not contain exactly one error. It might contain none. If the rule and population stay fixed, the chance of no errors is $0.8^5$, about 0.328. Perfect performance on a tiny sample is weak evidence.
+
+Write zero for a correct prediction and one for a mistake. Averaging this loss over observed cases gives an empirical error rate. The expected loss on fresh cases from a specified population is risk. A learning guarantee states the assumptions under which the first quantity helps us reason about the second.
+
+
+:::: {#learn-37-e .exercise level="easy" title="Chance of no observed mistakes"}
+
+Given error probability p and n independent observations, return the probability that a fixed rule makes no mistakes.
+
+```{.python .starter}
+def no_misses(p,n):
+    # Chance of no observed mistakes
+    pass
+```
+
+```{.python .tests}
+assert no_misses(.5,3)==.125
+assert no_misses(1,2)==0
+assert no_misses(.8,0)==1
+```
+
+::: {.hint}
+All n results must be correct.
+:::
+
+::: {.solution}
+```python
+def no_misses(p,n):
+    return (1-p)**n
+```
+
+Multiplication uses independence. Five readings from one animal may be highly dependent.
+:::
+
+::::
+
+
 ## How often does a lucky rule look perfect?
 
 | Number of guesses tested per rule | Chance one rule is perfect | Number of independent rules | Chance at least one is perfect |
@@ -69,6 +108,19 @@ Independence justifies the power here. The union bound below uses a weaker assum
 
 ## One rule or many
 
+**Read a probability bound as a budget.** Suppose a fixed rule is evaluated on 200 independent cases and we tolerate a gap of 0.10. The exponent in Hoeffding’s bound is −2 times 200 times 0.10 squared, which equals −4. Twice $e^{-4}$ is about 0.0366. This is an upper bound on the chance of a deviation in either direction under the stated assumptions.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="What is the price of searching?">
+<h4 class="unlisted unnumbered">What is the price of searching?</h4><p class="study-question">At 200 observations and tolerance 0.10, vary the number of candidate rules fixed in advance. Compare the upper bound with a 5% failure budget.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">One rule</h5><div class="study-bars"><span>Single rule</span><span class="track" aria-hidden="true"><i style="width:3.66%"></i></span><strong>3.66</strong><span>All rules</span><span class="track" aria-hidden="true"><i style="width:3.66%"></i></span><strong>3.66</strong></div><small>Probability upper bound in percent · Scale 0–100</small><p>The bound fits inside the 5% budget for one rule.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Ten rules</h5><div class="study-bars"><span>Single rule</span><span class="track" aria-hidden="true"><i style="width:3.66%"></i></span><strong>3.66</strong><span>All rules</span><span class="track" aria-hidden="true"><i style="width:36.63%"></i></span><strong>36.63</strong></div><small>Probability upper bound in percent · Scale 0–100</small><p>Adding ten upper bounds gives a loose 36.63%. The true probability could be smaller.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">One hundred</h5><div class="study-bars"><span>Single rule</span><span class="track" aria-hidden="true"><i style="width:3.66%"></i></span><strong>3.66</strong><span>All rules</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>100</strong></div><small>Probability upper bound in percent · Scale 0–100</small><p>The numerical sum exceeds one. Clipping to 100% makes clear that this certificate gives no useful assurance here.</p></div>
+</div></div>
+```
+
+To solve for a sample size require $2H\exp(-2n\epsilon^2)\leq\delta$. Divide both sides by 2H. Take the natural log, which preserves the inequality. Divide by the negative quantity $-2\epsilon^2$, which reverses its direction. The result is $n\geq\log(2H/\delta)/(2\epsilon^2)$. Round upward. A sufficient bound can be much larger than the minimum that works in practice.
+
 Risk is average loss under the population distribution. Empirical risk averages a sample. For a fixed rule with independent identically distributed losses between zero and one, Hoeffding’s inequality bounds the chance of a deviation at least ε by 2 exp(−2nε²). A union bound adds the failure probabilities for H candidate rules fixed in advance. The rules need not be independent of each other.
 
 
@@ -116,6 +168,51 @@ Halving the target deviation quadruples the unrounded requirement.
 
 ## Complexity is a choice
 
+**Can a rule express every labelling?** Put two points at 1 and 3. A threshold of the form “positive if x is at least t” can label neither, just the right one, or both. It cannot label just the left one. A single point can receive either label. The largest number of points that this family can shatter is therefore one. This is its VC dimension.
+
+
+```{.python .run}
+from itertools import product
+patterns = {tuple(int(x>=cut) for x in [1,3]) for cut in [0,2,4]}
+print(sorted(patterns))
+print("Absent",set(product([0,1],repeat=2))-patterns)
+```
+
+
+Empirical risk minimisation selects a rule with the smallest observed loss. Approximation error arises when the whole family misses an important pattern. Estimation error arises when a finite sample leads us to choose poorly within it. Enlarging the family can reduce the first and increase the second.
+
+
+:::: {#learn-37-m .exercise level="medium" title="Enumerate thresholds"}
+
+Given a list of scalar inputs and a list of thresholds, return a set of prediction tuples using one for x at least the threshold and zero otherwise.
+
+```{.python .starter}
+def threshold_patterns(xs,cuts):
+    # Enumerate thresholds
+    pass
+```
+
+```{.python .tests}
+assert threshold_patterns([1,3],[0,2,4])=={(1,1),(0,1),(0,0)}
+assert threshold_patterns([2,2],[2,3])=={(1,1),(0,0)}
+```
+
+::: {.hint}
+One tuple records a complete labelling. Store tuples in a set to discard repeats.
+:::
+
+::: {.solution}
+```python
+def threshold_patterns(xs,cuts):
+    return {tuple(int(x>=c) for x in xs) for c in cuts}
+```
+
+Identical inputs cannot receive opposite labels under a deterministic threshold.
+:::
+
+::::
+
+
 PAC means probably approximately correct. Specify a tolerable excess error and failure probability before collecting data. A small class can miss the signal (bias). A rich class may follow noise. VC dimension counts the largest number of points for which every binary labelling is possible. A one-way threshold on a line can label a single point either way but cannot mark a smaller point positive and a larger one negative.
 
 Rademacher complexity measures how well a class fits random signs on the observed inputs. A covering number counts representatives needed to approximate all rules to a chosen tolerance. Both can help when simply counting models is impossible. A sample bound alone says nothing about whether finding a good rule is computationally affordable.
@@ -154,9 +251,15 @@ Shattering requires realising every pattern.
 
 ## Alternatives to counting
 
+Imagine replacing one farm record and fitting again. If losses on other records barely change, the algorithm is stable in that experiment. A theoretical stability guarantee requires a bound over the specified replacements. Compression instead describes a fitted rule with a short message. A message of b binary digits can identify at most $2^b$ fixed descriptions at that length. This connects compression to counting.
+
+Rademacher complexity asks how strongly candidate predictions can align with randomly assigned plus and minus signs. A flexible family may align even with noise. PAC-Bayes uses a distribution over rules. Starting weights (0.5, 0.5) and learned weights (1, 0) give information cost $\log 2$ in natural units. Retaining the starting weights costs zero. Data-dependent prior choices require extra justification.
+
 Non-uniform bounds give rule h a failure budget δ times a preassigned weight π(h). The weights must sum to at most one. Compression arguments charge for how many observations and extra bits reconstruct a rule. Stability asks how much a prediction loss changes after replacing one training case. Strong convexity from an L2 penalty can support stability under bounded gradients.
 
 PAC-Bayes bounds compare a data-dependent distribution Q over rules with a data-independent prior P. A common cost is KL(Q‖P), the average log ratio under Q. This is different from the entropy of class predictions. For multiclass models, maximising entropy subject to expected feature constraints leads to exponential-family probabilities. Conditional maximum entropy normalises these scores separately for each input.
+
+Take two classes with no information favouring either. Probabilities (0.5, 0.5) have entropy $-\sum p_i\log p_i=\log 2$, while certainty (1, 0) has entropy zero under the convention that a zero-probability term contributes zero. If a feature constraint fixes the first probability at 0.8, the remaining class must receive 0.2. In more classes the maximum-entropy choice spreads remaining probability as evenly as the constraints permit. Scores of zero and log(3), after exponentiation and division by their sum, become probabilities 0.25 and 0.75. This normalisation is called softmax.
 
 
 :::: {#q37-3 .exercise level="hard" title="An information cost"}
@@ -191,6 +294,45 @@ Concentrating on a rule with low prior mass costs more.
 ::::
 
 
+## Distribute a failure budget
+
+
+:::: {#learn-37-h .exercise level="hard" title="Allow unequal prior weights"}
+
+For a nonempty list of strictly positive weights summing to at most one, sample size n>0 and failure budget delta in (0,1), return each two-sided allowance sqrt(log(2/(delta times weight))/(2n)). Reject invalid weights.
+
+```{.python .starter}
+def weighted_allowances(weights,n,delta):
+    # Allow unequal prior weights
+    pass
+```
+
+```{.python .tests}
+assert weighted_allowances([.75,.25],100,.05)[0]<weighted_allowances([.75,.25],100,.05)[1]
+assert abs(weighted_allowances([1],200,.05)[0]-.096032)<.00001
+assert raises(ValueError,weighted_allowances,[.7,.6],100,.05)
+assert raises(ValueError,weighted_allowances,[0,1],100,.05)
+```
+
+::: {.hint}
+Give each rule delta times its prespecified weight before solving the one-rule inequality.
+:::
+
+::: {.solution}
+```python
+def weighted_allowances(weights,n,delta):
+    from math import log,sqrt
+    if min(weights)<=0 or sum(weights)>1+1e-12:
+        raise ValueError("prior weights")
+    return [sqrt(log(2/(delta*w))/(2*n)) for w in weights]
+```
+
+A larger starting weight allows a larger individual failure budget and thus a tighter allowance. Set weights before examining the evaluation outcomes.
+:::
+
+::::
+
+
 ## Independent practice
 
 
@@ -219,7 +361,7 @@ Take logarithms and round up.
 choice = 2
 ```
 
-About four times the sample Halving the target deviation quadruples the unrounded requirement.
+The required count is proportional to the reciprocal of squared tolerance. Halving tolerance therefore multiplies the unrounded count by four.
 :::
 
 ::::
@@ -251,7 +393,7 @@ Each additional point doubles the options.
 choice = 3
 ```
 
-8 Shattering requires realising every pattern.
+Each of three points has two possible labels. The product 2 × 2 × 2 gives eight assignments and every one must be realisable.
 :::
 
 ::::
@@ -283,7 +425,7 @@ Weight the log ratios by Q.
 choice = 1
 ```
 
-Q equals P Concentrating on a rule with low prior mass costs more.
+Matching distributions give a ratio of one wherever Q is positive. Its natural log is zero. Concentrating on a rare rule instead has a cost.
 :::
 
 ::::

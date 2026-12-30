@@ -8,6 +8,31 @@ A farmer wants the mean weight of every lamb on a farm. You only have time to we
 
 **In this module you will** measure the uncertainty of an estimate, build confidence intervals in two ways, understand p-values by simulation, use the classic tests, and plan how many animals you need.
 
+## Describe variation before making a claim
+
+Four independent pen means are 8, 10, 10 and 12 hours. The mean is 10. Deviations are −2, 0, 0 and 2. Their sum is zero because the centre balances them. To measure spread, square first and add to get 8 squared hours. The sample variance is 8/3. Once the mean is known, the first three deviations fix the last one. This leaves three degrees of freedom.
+
+The square root returns to hours, about 1.63. This sample standard deviation describes the spread of pens. Divide by the square root of four for a standard error of 0.82 hours describing the estimated mean under independent sampling.
+
+@ex learn-22-e | easy | Separate the two spreads
+Given a sample standard deviation and a positive number of independent units, return the estimated standard error of their mean.
+@code
+def mean_se(sd,n):
+    # Separate the two spreads
+    pass
+@test
+assert mean_se(8,4)==4
+assert mean_se(8,16)==2
+assert mean_se(0,5)==0
+@hint
+Use the square root of the independent count.
+@sol
+def mean_se(sd,n):
+    return sd/(n**0.5)
+@why
+Four times the independent observations halves the standard error when the spread stays fixed.
+@end
+
 ## Watch a statistic vary from sample to sample
 
 | Possible pair (kg) | Pair mean (kg) | Error relative to 24 kg |
@@ -55,6 +80,8 @@ Bias measures systematic direction. Absolute errors answer a separate question a
 
 ## Population and sample
 
+Choose the sampling frame before collecting observations. If every fourth animal in a list is selected, a periodic ordering of that list can matter. If entire farms are sampled first, animals within one farm can share conditions. Match variance calculations to that design.
+
 The **population** is everything you want to know about. The **sample** is what you measured. A number of the population is a **parameter** (μ, σ, p: Greek or plain, fixed, unknown). A number of the sample is an **estimate** ($\bar x$, s, $\hat p$: known, but different in each sample).
 
 @run
@@ -72,6 +99,17 @@ That spread of an estimate is its **standard error**. Four times more animals ma
 **How the sample was taken matters more than its size.** If you weigh only the calves that came to the gate first, 10,000 weights will still be wrong, because the strongest come first. That is **bias**, and no formula removes it.
 
 ## Confidence intervals
+
+```{=html}
+<div class="study-demo" role="group" aria-label="What does a larger sample buy?">
+<h4 class="unlisted unnumbered">What does a larger sample buy?</h4><p class="study-question">Assume independent weights with known population standard deviation 6 kg and a normal mean model. Compare a 95% margin of 1.96 standard errors.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">9 animals</h5><div class="study-bars"><span>Standard error</span><span class="track" aria-hidden="true"><i style="width:51.02%"></i></span><strong>2</strong><span>Margin</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>3.92</strong></div><small>Kilograms · Scale 0–3.92</small><p>Six divided by three is two. A sample mean of 30 gives 26.08 to 33.92 kg.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">36 animals</h5><div class="study-bars"><span>Standard error</span><span class="track" aria-hidden="true"><i style="width:25.51%"></i></span><strong>1</strong><span>Margin</span><span class="track" aria-hidden="true"><i style="width:50.00%"></i></span><strong>1.96</strong></div><small>Kilograms · Scale 0–3.92</small><p>The count quadrupled. The interval half-width halved.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">144 animals</h5><div class="study-bars"><span>Standard error</span><span class="track" aria-hidden="true"><i style="width:12.76%"></i></span><strong>0.5</strong><span>Margin</span><span class="track" aria-hidden="true"><i style="width:25.00%"></i></span><strong>0.98</strong></div><small>Kilograms · Scale 0–3.92</small><p>Even a narrow interval misses systematic bias from weighing only the first animals at the gate.</p></div>
+</div></div>
+```
+
+With unknown population spread and four approximately normal independent pen averages, use a t multiplier with three degrees of freedom. About 3.182 times 0.816 gives 2.60 hours. The interval from 7.40 to 12.60 is wide. A bootstrap estimates variation by resampling units with replacement. Resampling individual observations from inside pens would discard the grouping.
 
 An estimate without a measure of uncertainty is half an answer. A **95% confidence interval** for a mean is
 
@@ -129,6 +167,38 @@ Drawing **with** replacement is the key: without it every resample would be the 
 @end
 
 ## Hypothesis tests: could it be luck?
+
+A test needs a claim, a statistic and a reference distribution. Suppose three pens are assigned to a treatment and three to control. If assignment was random and treatment changes no pen outcome, every choice of three treated pens is equally possible. Reassign the labels in every permitted way. Compare the observed absolute difference with that list, including ties.
+
+@run
+from itertools import combinations
+means_demo = [8,9,10,12,13,14]
+gaps = []
+for group in combinations(range(6),3):
+    treated = sum(means_demo[i] for i in group)
+    gaps.append(abs(2*treated-sum(means_demo))/3)
+print(len(gaps),max(gaps),sum(g>=4 for g in gaps)/len(gaps))
+@end
+
+Twenty assignments exist. Only the two assignments that separate the three largest from the three smallest achieve a gap of four. The two-sided probability is 2/20. A small experiment can have a substantial difference and a coarse test.
+
+@ex learn-22-m | medium | Tally a complete null distribution
+Return the two-sided tail fraction for an observed signed difference and a nonempty list of all equally likely differences under the null. Include ties.
+@code
+def exact_tail(observed,null):
+    # Tally a complete null distribution
+    pass
+@test
+assert exact_tail(-3,[-3,-1,1,3])==.5
+assert exact_tail(0,[0,1])==1
+@hint
+Count absolute values at least as large as the observed magnitude.
+@sol
+def exact_tail(observed,null):
+    return sum(abs(x)>=abs(observed) for x in null)/len(null)
+@why
+The reference distribution includes both tails and already enumerates all outcomes.
+@end
 
 New feed: 12 calves gained 1.12 kg a day on average, 12 on the old feed 1.02. Is the feed better, or was it luck?
 
@@ -189,6 +259,8 @@ Shuffling y breaks the link between the pairs but keeps both sets of values. The
 
 ## A map of the classic tests
 
+Two readings on one pen call for a paired comparison of within-pen differences. For different independent pens, consider Welch’s test for means with unequal spreads. For counts in categories, compare observed and expected counts. Very sparse cells can call for an exact method. A rank test changes the quantity being compared and still requires an appropriate sampling design.
+
 | Question | Test | SciPy |
 |---|---|---|
 | Is the mean equal to a value? | one-sample t | `ttest_1samp` |
@@ -240,6 +312,8 @@ def chi_square(table):
 
 ## Two ways to be wrong, and power
 
+Imagine 100 repetitions when there is no effect. A valid 5% procedure rejects on about five occasions in the long run. Now imagine 100 repetitions with a specified real difference. If 80 reject, the power for that difference is 80%. These two percentages refer to different worlds.
+
 | | No real effect | Real effect |
 |---|---|---|
 | We say "effect" | **type I error** (false alarm), chance α | correct: the **power** |
@@ -288,6 +362,8 @@ Half the effect needs **four times** as many animals. Do this calculation *befor
 @end
 
 ## Many tests: the lottery problem
+
+For three ordered p-values 0.012, 0.032 and 0.08 and target 0.05, compare each with its rank times 0.05/3. The second passes 0.0333 and the third fails 0.05. Select through rank two under the usual Benjamini–Hochberg assumptions of independence or suitable positive dependence.
 
 If you test 50,000 useless SNPs at α = 0.05, about 2,500 will look "significant". With many tickets somebody always wins. Two remedies:
 
@@ -354,9 +430,32 @@ Where do estimates come from? Ask: *which parameter value makes the data I saw m
 import matplotlib.pyplot as plt
 p = np.linspace(.01, .99, 200)
 fig, ax = plt.subplots(figsize=(6, 3))
-for k, n, c in ((7, 10, "#8fb3c7"), (70, 100, "#0b5d8c")):
+for k, n, c in ((7, 10, "#8db8eb"), (70, 100, "#2868b0")):
     L = stats.binom.pmf(k, n, p); ax.plot(p, L / L.max(), color=c, label=f"{k} of {n}")
 ax.set(xlabel="Pregnancy rate p", ylabel="Relative likelihood"); ax.legend(frameon=False); plt.show()
+@end
+
+## Handle several comparisons
+
+@ex learn-22-h | hard | Find the step-up cutoff
+For a list of p-values and level q, return the number selected by the Benjamini–Hochberg step-up rule. Handle empty input.
+@code
+def bh_count(values,q):
+    # Find the step-up cutoff
+    pass
+@test
+assert bh_count([.08,.032,.012],.05)==2
+assert bh_count([.03,.031,.8],.05)==2
+assert bh_count([],.05)==0
+assert bh_count([.9],.05)==0
+@hint
+Find the largest passing rank even if an earlier rank failed.
+@sol
+def bh_count(values,q):
+    m = len(values)
+    return max((i for i,p in enumerate(sorted(values),1) if p<=i*q/m),default=0)
+@why
+The step-up rule takes all entries up to that rank. Counting individual passing inequalities misses some selections.
 @end
 
 ## Practice

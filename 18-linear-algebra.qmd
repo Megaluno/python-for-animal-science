@@ -6,12 +6,53 @@ Every table of numbers is a matrix, and every animal in it is a point in space. 
 
 A feed mill gives you two price lists in different column orders. The arithmetic on both sheets is correct, yet they disagree on the cost of the same delivery. Linear algebra starts with a practical discipline. Decide what each position represents and keep that order fixed before multiplying anything.
 
-**In this module you will** see vectors as arrows, measure lengths and angles between animals, solve systems of equations, project data onto a line, and take a matrix apart with four famous decompositions.
+**In this module you will** see vectors as arrows, measure lengths and angles between animals, solve systems of equations, project data onto a line, and take a matrix apart with five matrix decompositions.
+
+## From one number to a row of measurements
+
+If the notation is unfamiliar, keep [Reading formulas](glossary.qmd#reading-formulas) open alongside this lesson.
+
+Write 3 on a card. It tells us a quantity once we know the unit. Now write (3, 2). We need a key for the positions, say hay first and meal second. Put another card underneath and align the ingredients. You have built a matrix. The word **shape** means how many rows, then how many columns. Three orders for two ingredients have shape 3 × 2.
+
+Read $a_{ij}$ as the entry in row i and column j. Mathematics often starts counting at one. Python starts at zero. In `orders[1][0]` the first index chooses the second order and the second chooses hay. Swapping the indices asks a different question.
+
+
+:::: {#learn-18-e .exercise level="easy" title="Read a column"}
+
+Return the entries at zero-based column j in a rectangular list of rows, keeping the row order.
+
+```{.python .starter}
+def column_at(rows,j):
+    # Read a column
+    pass
+```
+
+```{.python .tests}
+assert column_at([[3,2],[1,4]],0)==[3,1]
+assert column_at([[5,8,2]],2)==[2]
+assert column_at([],0)==[]
+```
+
+::: {.hint}
+Move down one row at a time and keep the column fixed.
+:::
+
+::: {.solution}
+```python
+def column_at(rows,j):
+    return [row[j] for row in rows]
+```
+
+The returned list has one entry for every order.
+:::
+
+::::
+
 
 ## Price one order before multiplying a matrix
 
 ```{=html}
-<figure style="margin:1.6em 0"><svg viewBox="0 0 540 120" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Follow the west order from quantities to cost." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="118" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><rect x="10" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="69.5" y="44" font-size="16" fill="white">Quantities</text><text x="69" y="92" font-size="16" fill="#153f40">3 kg, 2 kg</text><path d="M129 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="142" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="201.5" y="44" font-size="16" fill="white">Prices</text><text x="201" y="92" font-size="16" fill="#153f40">2, 3 per kg</text><path d="M261 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="274" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="333.5" y="44" font-size="16" fill="white">Products</text><text x="333" y="92" font-size="16" fill="#153f40">6 and 6</text><path d="M393 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="406" y="18" width="119" height="42" rx="5" fill="#93431e"/><text x="465.5" y="44" font-size="16" fill="white">Total</text><text x="465" y="92" font-size="16" fill="#153f40">12</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Match columns by ingredient, multiply each pair, then add the two costs.</figcaption></figure>
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 120" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Follow the west order from quantities to cost." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="118" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><rect x="10" y="18" width="119" height="42" rx="5" fill="#0c3262"/><text x="69.5" y="44" font-size="16" fill="white">Quantities</text><text x="69" y="92" font-size="16" fill="#0b2448">3 kg, 2 kg</text><path d="M129 39h12" stroke="#154985" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="142" y="18" width="119" height="42" rx="5" fill="#0c3262"/><text x="201.5" y="44" font-size="16" fill="white">Prices</text><text x="201" y="92" font-size="16" fill="#0b2448">2, 3 per kg</text><path d="M261 39h12" stroke="#154985" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="274" y="18" width="119" height="42" rx="5" fill="#0c3262"/><text x="333.5" y="44" font-size="16" fill="white">Products</text><text x="333" y="92" font-size="16" fill="#0b2448">6 and 6</text><path d="M393 39h12" stroke="#154985" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="406" y="18" width="119" height="42" rx="5" fill="#885807"/><text x="465.5" y="44" font-size="16" fill="white">Total</text><text x="465" y="92" font-size="16" fill="#0b2448">12</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Match columns by ingredient, multiply each pair, then add the two costs.</figcaption></figure>
 ```
 
 | Order | Hay (kg) | Meal (kg) | Total cost |
@@ -74,6 +115,8 @@ Multiplying within each column converts both products to the same units.
 
 
 ## Vectors: one animal, many numbers
+
+Moving three units east and four north draws a right triangle. Its squared diagonal is 9 + 16 = 25. The diagonal is five. Divide (3, 4) by five to retain direction with length one. A zero arrow has no direction to preserve. When dimensions mean kilograms and days, first choose comparable scales or the largest numerical unit can dominate this geometry.
 
 A **vector** is an ordered list of numbers. It is also an arrow from zero to a point. A cow with a birth weight of 40 and a weaning weight of 240 is the vector (40, 240).
 
@@ -156,6 +199,17 @@ This is the idea behind the nearest-neighbour method in Part III. One warning: a
 
 ## Matrices: machines that move vectors
 
+A table with three rows and two columns can multiply a column of two prices. Each output row needs both prices. This explains the matching inner sizes in (3 × 2) times (2 × 1), which produces (3 × 1). A transpose swaps rows and columns. It changes what is being summed.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="Two inputs, two bills">
+<h4 class="unlisted unnumbered">Two inputs, two bills</h4><p class="study-question">Hold both orders fixed at (3,2) and (1,4). Which bill changes most when one price rises by one?</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">Original</h5><div class="study-bars"><span>West</span><span class="track" aria-hidden="true"><i style="width:66.67%"></i></span><strong>12</strong><span>East</span><span class="track" aria-hidden="true"><i style="width:77.78%"></i></span><strong>14</strong></div><small>Cost in currency units · Scale 0–18</small><p>Each kilogram of hay costs 2 and meal costs 3.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Hay +1</h5><div class="study-bars"><span>West</span><span class="track" aria-hidden="true"><i style="width:83.33%"></i></span><strong>15</strong><span>East</span><span class="track" aria-hidden="true"><i style="width:83.33%"></i></span><strong>15</strong></div><small>Cost in currency units · Scale 0–18</small><p>West buys three kilograms of hay. Its bill rises by three. East buys one, so its bill rises by one.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Meal +1</h5><div class="study-bars"><span>West</span><span class="track" aria-hidden="true"><i style="width:77.78%"></i></span><strong>14</strong><span>East</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>18</strong></div><small>Cost in currency units · Scale 0–18</small><p>East buys four kilograms of meal. The change in bills reproduces the meal column.</p></div>
+</div></div>
+```
+
 A **matrix** is a table of numbers, but also a machine: put a vector in, get another vector out.
 
 
@@ -178,6 +232,43 @@ Multiplying matrices means doing one machine after the other, **from right to le
 | Inverse $\mathbf A^{-1}$ | undoes $\mathbf A$ | only some square matrices have one |
 
 ## Solving equations
+
+Suppose the first equation is $x+y=5$. The second is $2x+2y=10$. Subtract twice the first from the second. All that remains is $0=0$, so many pairs fit. Replace 10 by 11 and the same operation gives $0=1$, a contradiction. Replace the whole second equation by $2x+y=8$ and subtract the first once. Now $x=3$ and $y=2$. Rank counts independent directions of information.
+
+
+:::: {#learn-18-m .exercise level="medium" title="Diagnose a system"}
+
+For equations x+y=5 and 2x+b times y=c, return "one", "many" or "none". Assume integers.
+
+```{.python .starter}
+def diagnose(b,c):
+    # Diagnose a system
+    pass
+```
+
+```{.python .tests}
+assert diagnose(2,10)=="many"
+assert diagnose(2,9)=="none"
+assert diagnose(3,10)=="one"
+```
+
+::: {.hint}
+Subtract twice the first equation.
+:::
+
+::: {.solution}
+```python
+def diagnose(b,c):
+    if b != 2:
+        return "one"
+    return "many" if c==10 else "none"
+```
+
+A nonzero coefficient on y fixes its value. Otherwise check the remaining equality.
+:::
+
+::::
+
 
 Two feeds: one kg of hay has 8 MJ of energy and 90 g of protein, one kg of concentrate 12 MJ and 180 g. A cow needs 140 MJ and 1800 g. How much of each?
 
@@ -257,6 +348,8 @@ Without `.T` the feeds would be rows, and you would solve a different problem wi
 
 ## Projection: the shadow of a point
 
+Project (3, 1) onto the direction (1, 1). Any point on that line is (t, t). The squared error is $(3-t)^2+(1-t)^2=2(t-2)^2+2$. Its smallest value occurs at t = 2. The remaining arrow (1, −1) has dot product zero with the line. This right angle is the condition a least-squares fit uses.
+
 Hold a pencil over a table at noon. Its shadow is the closest point on the table. The **projection** of $\mathbf y$ onto the direction $\mathbf x$ is the point on that line closest to $\mathbf y$:
 
 $$\hat{\mathbf y} = \frac{\mathbf x \cdot \mathbf y}{\mathbf x \cdot \mathbf x}\,\mathbf x$$
@@ -318,7 +411,22 @@ This is what "corrected for age" means. In GWAS, breed and sex effects are proje
 ::::
 
 
-## Four ways to take a matrix apart
+## Five ways to take a matrix apart
+
+**Follow a factorisation by multiplication.** For the symmetric table with rows (4, 2) and (2, 2), try a lower triangle with rows (2, 0) and (1, 1). Multiply this triangle by its transpose. Row dot products give 4, 2, 2 and 2. This Cholesky construction works for a symmetric positive definite table, where every nonzero direction gives a positive quadratic form.
+
+
+```{.python .run}
+import numpy as np
+matrix_demo = np.array([[4.,2.],[2.,2.]])
+lower = np.linalg.cholesky(matrix_demo)
+print(lower, lower @ lower.T)
+q_demo,r_demo = np.linalg.qr(matrix_demo)
+print(np.round(q_demo.T @ q_demo,5), np.allclose(q_demo @ r_demo,matrix_demo))
+```
+
+
+`Q.T @ Q` has ones on its diagonal and zeros elsewhere because its columns have unit length and meet at right angles. R records how to rebuild each original column from these directions. LU instead stores elimination steps and the resulting triangular equations, sometimes after reordering rows. In an SVD the right directions describe inputs, the singular values give nonnegative stretch factors, and the left directions describe outputs. Keeping the largest few gives a reduced approximation.
 
 A number can be split into factors: 12 = 3 × 4. A matrix can, too, and the pieces reveal what it does.
 
@@ -328,11 +436,11 @@ A number can be split into factors: 12 = 3 × 4. A matrix can, too, and the piec
 | **Cholesky** $\mathbf L\mathbf L^\top$ | a "square root" of a symmetric positive matrix | simulating related animals |
 | **QR** | right-angled directions × triangle | stable regression |
 | **Eigen** | directions × stretches | symmetric matrices, PCA |
-| **SVD** | rotate, stretch, rotate | *every* matrix; compression and PCA |
+| **SVD** | orthogonal changes of axes and scaling | *every* matrix; compression and PCA |
 
 ### Eigenvectors: directions that do not turn
 
-Most vectors change direction when a matrix acts on them. An **eigenvector** only gets longer or shorter; the factor is its **eigenvalue** λ:
+Most vectors change direction when a matrix acts on them. An **eigenvector** can be stretched, shortened, reversed or mapped to zero; the factor is its **eigenvalue** λ:
 
 $$\mathbf A \mathbf v = \lambda \mathbf v$$
 
@@ -409,7 +517,7 @@ Any starting vector is a mixture of all eigenvectors. Each multiplication stretc
 
 ### SVD: the most useful of all
 
-Every matrix is a rotation, a stretch, and another rotation: $\mathbf X = \mathbf U \mathbf S \mathbf V^\top$. The stretches in **S** (the **singular values**) are sorted from most to least important. Keep only the first few and you have the best possible summary of the table.
+A real matrix can be decomposed into two changes of orthonormal coordinates with a diagonal scaling between them. The coordinate changes can include reflections. In symbols, $\mathbf X = \mathbf U \mathbf S \mathbf V^\top$. The stretches in **S** (the **singular values**) are sorted from most to least important. For a fixed rank, retaining the largest singular values gives a reconstruction with the smallest possible sum of squared entry errors. A feature with little variance can still matter for another scientific question.
 
 
 ```{.python .run}
@@ -472,6 +580,46 @@ A failed rank test means this system cannot determine a unique mix. A negative a
 ## The maths behind it: why two breeds separate on PC1
 
 Suppose the animals come from two breeds with different allele frequencies. After centring, all animals of one breed lean towards the same side at many SNPs at once. That shared lean is the direction in which the data are longest, so it becomes the first component. Nobody told the method about breeds: it found the longest direction, and that happened to be the breed difference. If a family is very large, the first component may show that family instead, so **look before you name an axis**.
+
+## Check a projection without a library
+
+
+:::: {#learn-18-h .exercise level="hard" title="Remove a shared direction"}
+
+Given equal-length nonempty vectors x and v, return x minus its projection onto v as a list. Refuse a zero direction with ValueError.
+
+```{.python .starter}
+def remove_shared(x,v):
+    # Remove a shared direction
+    pass
+```
+
+```{.python .tests}
+assert remove_shared([3,1],[1,1])==[1,-1]
+assert remove_shared([3,1],[2,2])==[1,-1]
+assert remove_shared([1,2,3],[0,1,0])==[1,0,3]
+assert raises(ValueError,remove_shared,[1],[0])
+```
+
+::: {.hint}
+Choose the coefficient so the remaining dot product with v is zero.
+:::
+
+::: {.solution}
+```python
+def remove_shared(x,v):
+    square = sum(b*b for b in v)
+    if square == 0:
+        raise ValueError("no direction")
+    scale = sum(a*b for a,b in zip(x,v))/square
+    return [a-scale*b for a,b in zip(x,v)]
+```
+
+Solving that dot-product equation divides by the squared length. Doubling v changes the coefficient but leaves the projection unchanged.
+:::
+
+::::
+
 
 ## Practice
 

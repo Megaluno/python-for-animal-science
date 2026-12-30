@@ -6,6 +6,31 @@ A hundred feeders record one event every few seconds. How can we compute a farm-
 
 A monthly feeder archive no longer fits comfortably in memory. Transferring every measurement to a central computer could cost more time than the arithmetic itself. To understand distributed computing, imagine two recorders working separately and decide exactly what each must send for the final answer to be correct.
 
+## When a table outgrows one machine
+
+A sensor sending one row per minute produces 60 × 24 = 1,440 daily rows. One thousand such sensors generate 1.44 million. At eight numeric columns of eight bytes each, the raw values occupy 92,160,000 bytes per day before strings, indexes and temporary copies. Start with this estimate before deciding how to process the table.
+
+A chunk is a piece of a file you can read at once. A partition is a logical piece of a distributed dataset. A task processes one partition during a stage. Executors run tasks, and a driver plans the computation and coordinates their results. Reading chunks on one machine is a useful rehearsal for the same arithmetic.
+
+@ex learn-44-e | easy | Estimate a day's records
+Given positive integer sensors and seconds between readings, return the daily row count if each sensor starts at midnight and the final timestamp must be strictly before the next midnight.
+@code
+def rows_per_day(sensors,seconds):
+    # Estimate a day's records
+    pass
+@test
+assert rows_per_day(1000,60)==1440000
+assert rows_per_day(1,50000)==2
+assert rows_per_day(3,86400)==3
+@hint
+Count starting instants from zero. Use ceiling division.
+@sol
+def rows_per_day(sensors,seconds):
+    return sensors*((86400+seconds-1)//seconds)
+@why
+A partial final interval can contain a valid starting reading. Do not duplicate the next day’s midnight.
+@end
+
 ## Design a summary that survives partitioning
 
 | Partition | Observations (kg) | Sum | Count | Local mean |
@@ -57,6 +82,10 @@ Empty partitions carry no weight. Genuine zero observations still contribute to 
 
 ## Split the work
 
+**Which summaries combine?** Minimum of two local minima is the global minimum. Count combines by addition. A mean needs both sum and count. Median is more demanding. Consider [1, 2, 100] and [3, 4, 5]. Averaging the two medians gives three. Sorting all six gives a middle pair of three and four, hence 3.5. Local medians alone have lost the ordering needed for exact recovery.
+
+For a variance, one option is to keep count, mean and the sum of squared deviations from that mean. Combining two partitions also needs a correction for their different centres. The final exercise derives that correction.
+
 A partition is a piece of a table assigned to a worker. For a mean, each worker can send just two numbers, sum and count. Adding these summaries gives the same answer as processing all valid records together, apart from floating-point rounding.
 
 @run
@@ -87,6 +116,50 @@ A zero counts even though it adds no mass.
 
 ## Bring similar keys together
 
+Imagine two files with pen labels [A, A, B] and [A, B, B]. First combine rows with the same key inside each file. File one emits A with count two and B with count one. File two emits A with one and B with two. Send partial counts for each key to the same worker and add them. Four messages now replace six original events.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="Will adding workers fix an uneven job?">
+<h4 class="unlisted unnumbered">Will adding workers fix an uneven job?</h4><p class="study-question">Each row costs the same time. Compare the largest worker load when one key dominates. The job must wait for its slowest worker.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">Balanced</h5><div class="study-bars"><span>Worker 1</span><span class="track" aria-hidden="true"><i style="width:40.00%"></i></span><strong>40</strong><span>Worker 2</span><span class="track" aria-hidden="true"><i style="width:40.00%"></i></span><strong>40</strong><span>Worker 3</span><span class="track" aria-hidden="true"><i style="width:40.00%"></i></span><strong>40</strong></div><small>Rows per worker · Scale 0–100</small><p>All workers finish after forty units of work.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">One busy key</h5><div class="study-bars"><span>Worker 1</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>100</strong><span>Worker 2</span><span class="track" aria-hidden="true"><i style="width:10.00%"></i></span><strong>10</strong><span>Worker 3</span><span class="track" aria-hidden="true"><i style="width:10.00%"></i></span><strong>10</strong></div><small>Rows per worker · Scale 0–100</small><p>Total rows are still 120 but the busiest worker takes 2.5 times as long.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Split then combine</h5><div class="study-bars"><span>Worker 1</span><span class="track" aria-hidden="true"><i style="width:34.00%"></i></span><strong>34</strong><span>Worker 2</span><span class="track" aria-hidden="true"><i style="width:43.00%"></i></span><strong>43</strong><span>Worker 3</span><span class="track" aria-hidden="true"><i style="width:43.00%"></i></span><strong>43</strong></div><small>Rows per worker · Scale 0–100</small><p>Distribute the busy key in three partial groups and merge the three summaries later. The extra stage also has a cost.</p></div>
+</div></div>
+```
+
+@run
+from collections import Counter
+files_demo = [["A","A","B"],["A","B","B"]]
+partials = [Counter(chunk) for chunk in files_demo]
+totals = Counter()
+for part_demo in partials:
+    totals.update(part_demo)
+print(partials,dict(totals),sum(len(p) for p in partials))
+@end
+
+A shuffle reorganises data between partitions. A join can also trigger a shuffle when equal keys start on different workers. A small reference table can sometimes be copied to each worker for a broadcast join. Check that the small side really fits, and validate uniqueness before joining. Repeated keys on both sides can multiply rows.
+
+@ex learn-44-m | medium | Count join output before joining
+Given two lists of nonmissing keys, return the number of matched rows in an inner join, retaining duplicate combinations.
+@code
+def join_size(left,right):
+    # Count join output before joining
+    pass
+@test
+assert join_size(["A","A","B"],["A","A","A","C"])==6
+assert join_size([],["A"])==0
+assert join_size([1,2],[1,2])==2
+@hint
+For each matching key multiply its two frequencies.
+@sol
+def join_size(left,right):
+    from collections import Counter
+    a,b = Counter(left),Counter(right)
+    return sum(count*b[key] for key,count in a.items())
+@why
+Two events matching three lookup rows create six results. A larger table can signal a duplicated reference key.
+@end
+
 A group-by may move rows between workers, called a shuffle. Reduce locally before moving results where possible. If one farm has most records, a single worker can become a bottleneck. This is called skew. Look at partition sizes before adding workers.
 
 @ex q44-2 | medium | Largest share
@@ -108,6 +181,12 @@ Unequal counts predict unequal work when row costs are similar.
 @end
 
 ## Work lazily
+
+Think of a lazy plan as a recipe. Selecting columns specifies the fields to keep. Filtering specifies eligible rows. Grouping and aggregating request a summary. An action asks the engine to deliver or store the result. Inspect the plan before running a large job. It can reveal a repeated scan or an expensive exchange of records.
+
+**Read a Spark expression one operation at a time.** In the companion environment a chain such as `events.where("kg IS NOT NULL").groupBy("pen").sum("kg")` first excludes missing readings, groups surviving rows by pen and adds their kilograms. Display a small ordered result with `orderBy("pen").show(5)`. An empty pen may disappear after filtering. Join to a complete pen roster if zero observations must be reported.
+
+When replaying a failed job, use stable event identifiers and a clear replacement policy for output partitions. A repeatable computation should yield the same records even after a retry. Repeated appends may duplicate otherwise correct results.
 
 Spark transformations such as filter and select describe a plan. Actions such as count request a result. Use explain to inspect the plan. Project needed columns and filter early. Calling collect transfers the result to the driver, the process coordinating the job. Restrict it to a bounded result. Spark SQL and DataFrame expressions can describe the same computation.
 
@@ -136,6 +215,36 @@ This excludes object overhead and temporary copies.
 [Open in Colab](https://colab.research.google.com/github/Megaluno/python-for-animal-science/blob/main/downloads/44-spark.ipynb) · [Download notebook](downloads/44-spark.ipynb)
 
 Run each cell in order. The notebook includes assertions and a follow-up investigation.
+
+## Merge variances without collecting records
+
+Suppose one partition contains two values with mean 2 and another two with mean 6. The combined mean is 4. Shifting each centre by two adds four squared units per observation, or sixteen in all. For general counts n and m and centre difference d, this between-partition correction is $d^2nm/(n+m)$.
+
+@ex learn-44-h | hard | Merge running variance summaries
+Each summary contains (count,mean,sum of squared deviations). Return the combined triple. An empty summary contributes nothing. Assume nonnegative counts.
+@code
+def merge_spread(a,b):
+    # Merge running variance summaries
+    pass
+@test
+assert merge_spread((2,2,2),(2,6,2))==(4,4,20)
+assert merge_spread((0,0,0),(2,5,8))==(2,5,8)
+assert merge_spread((1,1,0),(3,5,2))==(4,4,14)
+@hint
+Compute the new weighted mean and add both within sums plus the between correction.
+@sol
+def merge_spread(a,b):
+    n,x,s = a
+    m,y,t = b
+    if n==0:
+        return b
+    if m==0:
+        return a
+    d = y-x
+    return n+m,x+d*m/(n+m),s+t+d*d*n*m/(n+m)
+@why
+The third component is still a sum. Divide by the combined count minus one only at the end if a sample variance is wanted.
+@end
 
 ## Independent practice
 

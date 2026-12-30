@@ -17,7 +17,7 @@ days = [0, 50, 100, 150, 205]
 kg = [40, 88, 140, 190, 245]
 
 fig, ax = plt.subplots(figsize=(6, 3.5))     # a sheet of paper and one drawing area
-ax.plot(days, kg, marker="o", color="#0b5d8c")
+ax.plot(days, kg, marker="o", color="#2868b0")
 ax.set_xlabel("Age (days)")
 ax.set_ylabel("Weight (kg)")
 ax.set_title("Growth of calf BT081")
@@ -53,12 +53,12 @@ after_h = [9, 9, 9, 10, 12, 12]
 changes = [b - a for a, b in zip(before_h, after_h)]
 fig, (pairs, delta) = plt.subplots(1, 2, figsize=(8, 3.8), layout="constrained")
 for a, b in zip(before_h, after_h):
-    pairs.plot([0, 1], [a, b], "o-", color="#23677c", alpha=0.65)
+    pairs.plot([0, 1], [a, b], "o-", color="#154985", alpha=0.65)
 pairs.set_xticks([0, 1], ["Before", "After"])
 pairs.set(xlim=(-0.25, 1.25), ylabel="Rest (hours per day)", title="Repeated measures")
 pairs.yaxis.set_major_locator(MultipleLocator(1))
 delta.axvline(0, color="0.4", linestyle="--", linewidth=1)
-delta.scatter(changes, list("ABCDEF"), color="#8f441d", s=48)
+delta.scatter(changes, list("ABCDEF"), color="#885807", s=48)
 delta.set(xlabel="Change (hours per day)", ylabel="Animal", title="Within each animal")
 delta.annotate("Only decrease", xy=(-1, "C"), xytext=(0.2, "B"),
                arrowprops={"arrowstyle": "->"})
@@ -107,8 +107,8 @@ for i, (group, values) in enumerate(pens.items()):
     m = mean(values)
     half = 3.182 * stdev(values) / sqrt(len(values))
     ax.scatter([i-0.09, i-0.03, i+0.03, i+0.09], values,
-               color="#23677c", label="Pen" if i == 0 else None)
-    ax.errorbar(i+0.19, m, yerr=half, fmt="D", color="#993d13", capsize=5,
+               color="#154985", label="Pen" if i == 0 else None)
+    ax.errorbar(i+0.19, m, yerr=half, fmt="D", color="#885807", capsize=5,
                 label="Mean and 95% t interval" if i == 0 else None)
 ax.set_xticks([0, 1], list(pens))
 ax.set(xlim=(-0.3, 1.55), xlabel="Group", ylabel="Mean rest (h/day)")
@@ -169,7 +169,7 @@ Plotting endpoints as lengths would put both caps in the wrong place.
 ```{.python .run}
 import pandas as pd
 herd = pd.read_csv("data/herd.csv")
-colours = {"Holstein": "#0b5d8c", "Angus": "#c1440e", "N'Dama": "#3a7d44"}
+colours = {"Holstein": "#2868b0", "Angus": "#885807", "N'Dama": "#154985"}
 
 fig, axes = plt.subplots(1, 3, figsize=(12, 3.6))
 for breed, part in herd.groupby("breed"):
@@ -239,8 +239,8 @@ The title is calculated, so it stays right when the data change. Text typed by h
 
 ```{.python .run}
 fig, (a, b) = plt.subplots(1, 2, figsize=(8, 3))
-a.bar(["Feed A", "Feed B"], [1.10, 1.14], color="#c1440e"); a.set_ylim(1.09, 1.15); a.set_title("Looks huge")
-b.bar(["Feed A", "Feed B"], [1.10, 1.14], color="#0b5d8c"); b.set_title("The honest version")
+a.bar(["Feed A", "Feed B"], [1.10, 1.14], color="#885807"); a.set_ylim(1.09, 1.15); a.set_title("Looks huge")
+b.bar(["Feed A", "Feed B"], [1.10, 1.14], color="#2868b0"); b.set_title("The honest version")
 for x in (a, b): x.set_ylabel("Daily gain (kg)")
 fig.tight_layout(); plt.show()
 ```
@@ -307,7 +307,7 @@ import matplotlib.pyplot as plt
 times = [2, 2, 3, 3, 4, 6, 6, 7, 7, 8]
 fig, axes = plt.subplots(1, 2, figsize=(7, 3), sharey=True, layout="constrained")
 for ax, edges in zip(axes, [[0, 5, 10], list(range(11))]):
-    counts, boundaries, bars = ax.hist(times, bins=edges, edgecolor="white", color="#286575")
+    counts, boundaries, bars = ax.hist(times, bins=edges, edgecolor="white", color="#154985")
     ax.set(title=f"{len(bars)} bins", xlabel="Visit length (min)", xlim=(0, 10))
     print(boundaries, counts, sum(counts))
 axes[0].set_ylabel("Visits")
@@ -343,8 +343,8 @@ gwas["x"] = range(len(gwas))
 
 fig, ax = plt.subplots(figsize=(9, 3.2))
 for chrom, part in gwas.groupby("chrom"):
-    ax.scatter(part["x"], -np.log10(part["p"]), s=7, color=["#0b5d8c", "#8fb3c7"][chrom % 2])
-ax.axhline(-np.log10(0.05 / len(gwas)), ls="--", color="#c1440e")
+    ax.scatter(part["x"], -np.log10(part["p"]), s=7, color=["#2868b0", "#8db8eb"][chrom % 2])
+ax.axhline(-np.log10(0.05 / len(gwas)), ls="--", color="#885807")
 ax.set_xticks(gwas.groupby("chrom")["x"].mean(), range(1, 6))
 ax.set(xlabel="Chromosome", ylabel="−log10(p)", title="Simulated GWAS")
 plt.show()
@@ -414,7 +414,7 @@ p = M.mean(axis=0) / 2
 Z = M - 2 * p
 GRM = Z @ Z.T / (2 * (p * (1 - p)).sum())
 fig, ax = plt.subplots(figsize=(5, 4.2))
-image = ax.imshow(GRM, cmap="viridis")
+image = ax.imshow(GRM, cmap="cividis")
 fig.colorbar(image, label="Genomic relationship")
 ax.set(title="120 animals, sorted by breed", xlabel="Animal", ylabel="Animal")
 plt.show()
@@ -471,8 +471,8 @@ import matplotlib.pyplot as plt
 visits = pd.DataFrame({"pen": ["A"]*5 + ["B"]*5,
                        "minutes": [2, 3, 3, 4, 12, 2, 4, 5, 6, 7]})
 fig, ax = plt.subplots(figsize=(5, 3))
-sns.boxplot(data=visits, x="pen", y="minutes", showfliers=False, color="#c2dedc", ax=ax)
-sns.swarmplot(data=visits, x="pen", y="minutes", color="#163944", ax=ax)
+sns.boxplot(data=visits, x="pen", y="minutes", showfliers=False, color="#d6e5f7", ax=ax)
+sns.swarmplot(data=visits, x="pen", y="minutes", color="#0c3262", ax=ax)
 ax.set(xlabel="Pen", ylabel="Visit duration (min)")
 plt.show()
 ```

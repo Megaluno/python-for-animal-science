@@ -8,6 +8,30 @@ A research station compares two floor materials. All animals sharing a pen recei
 
 **In this module you will** learn the three principles of design, assign animals fairly, analyse experiments with ANOVA, use blocks and factorials, and run an A/B test.
 
+## Build the experiment on paper
+
+Write one row for each unit that can receive an independent assignment. Put the treatment in one column and the outcome in another. A treatment is a condition deliberately assigned. A response is the measured result. A comparison is meaningful only if we can say what would have happened under another assignment. We cannot see both outcomes on the same pen at the same time. Random assignment makes the comparison groups comparable on average.
+
+Eight pens hold ten birds each. Feed is delivered to a shared pen trough. There are eighty bird measurements and eight independently assignable units. Weighing each bird twice creates 160 readings. The treatment assignment still happened eight times.
+
+@ex learn-23-e | easy | Count independent pens
+Each row is a (pen, bird, day) observation. Count distinct pen IDs when the diet is assigned to the pen.
+@code
+def units_in(rows):
+    # Count independent pens
+    pass
+@test
+assert units_in([("A",1,1),("A",1,2),("B",2,1)])==2
+assert units_in([])==0
+@hint
+The first field identifies the assigned unit.
+@sol
+def units_in(rows):
+    return len({pen for pen,bird,day in rows})
+@why
+Repeated observations describe the same assignment.
+@end
+
 ## Identify the experimental unit before testing
 
 | Barn | Pen | Floor | Mean rest (hours) |
@@ -56,6 +80,8 @@ Consistent directions prevent label order from cancelling a real change.
 
 ## Why not just compare?
 
+Random sampling concerns who enters the study. Random assignment concerns which condition each enrolled unit receives. The first helps generalisation. The second supports causal comparison. If all pens come from one barn, randomising within it cannot establish performance in every climate.
+
 A farmer gives a new mineral mix to the calves in the north barn, and they grow better than the calves in the south barn. Was it the mix, the barn, the staff, or the calves he chose? We cannot know: these causes are **confounded**, which means mixed so that they cannot be separated.
 
 The three principles, all from Fisher:
@@ -96,6 +122,19 @@ def assign(animals, treatments, seed):
 @end
 
 ## Analysis of variance
+
+Begin with two groups of pen means, A = [8, 10] and B = [12, 14]. The grand mean is 11. Squaring distances from 11 gives 9 + 1 + 1 + 9 = 20. The group means are 9 and 13. Distances from their own group means contribute four squared units. The shift of the group means contributes $2(9-11)^2+2(13-11)^2=16$.
+
+Divide between-group variation by one degree of freedom and within-group variation by two. The F ratio is 16/2 = 8. Its reference distribution depends on the independent errors, common variance and normal model used in this simple analysis. A large ratio prompts investigation of which comparisons were planned.
+
+@run
+from statistics import mean
+groups_demo = [[8,10],[12,14]]
+grand = mean(x for group in groups_demo for x in group)
+within = sum((x-mean(g))**2 for g in groups_demo for x in g)
+between = sum(len(g)*(mean(g)-grand)**2 for g in groups_demo)
+print(grand,within,between,between/(within/2))
+@end
 
 With four feeds you could do six t-tests, but then false alarms pile up. **ANOVA** asks one question first: *do the group means differ more than luck allows?* It splits the total variation:
 
@@ -157,6 +196,8 @@ Nothing is significant, not even the first F-test. Is the feed really useless? L
 
 ## Blocks: take out the noise you know
 
+Suppose both pens in the southern barn rest three hours longer because of ventilation. Comparing the two treatments within each barn subtracts this shared offset. A block should be chosen using information collected before treatment. If the treatment effect itself differs by barn, show the separate contrasts as well.
+
 Calves from the same litter, pen or farm are alike. In a **randomised complete block design** each block contains every treatment once, so all comparisons happen *inside* blocks and the differences between blocks do no harm. The trial above was really done in 12 pens (blocks). Tell the analysis:
 
 @run
@@ -202,6 +243,33 @@ The last test shows the link: the paired t-test is a block design in which each 
 
 ## Factorials: two questions for the price of one
 
+```{=html}
+<div class="study-demo" role="group" aria-label="Does a treatment work equally in both barns?">
+<h4 class="unlisted unnumbered">Does a treatment work equally in both barns?</h4><p class="study-question">A bar shows mean hours of rest. Within each barn subtract A from B. Compare the two differences.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">Parallel</h5><div class="study-bars"><span>North A</span><span class="track" aria-hidden="true"><i style="width:53.33%"></i></span><strong>8</strong><span>North B</span><span class="track" aria-hidden="true"><i style="width:66.67%"></i></span><strong>10</strong><span>South A</span><span class="track" aria-hidden="true"><i style="width:73.33%"></i></span><strong>11</strong><span>South B</span><span class="track" aria-hidden="true"><i style="width:86.67%"></i></span><strong>13</strong></div><small>Hours of rest · Scale 0–15</small><p>The differences are 2 and 2. The change in effect is zero despite a large barn difference.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Stronger south</h5><div class="study-bars"><span>North A</span><span class="track" aria-hidden="true"><i style="width:53.33%"></i></span><strong>8</strong><span>North B</span><span class="track" aria-hidden="true"><i style="width:66.67%"></i></span><strong>10</strong><span>South A</span><span class="track" aria-hidden="true"><i style="width:73.33%"></i></span><strong>11</strong><span>South B</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>15</strong></div><small>Hours of rest · Scale 0–15</small><p>Two in the north and four in the south give a difference of differences of two.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Reversal</h5><div class="study-bars"><span>North A</span><span class="track" aria-hidden="true"><i style="width:53.33%"></i></span><strong>8</strong><span>North B</span><span class="track" aria-hidden="true"><i style="width:66.67%"></i></span><strong>10</strong><span>South A</span><span class="track" aria-hidden="true"><i style="width:73.33%"></i></span><strong>11</strong><span>South B</span><span class="track" aria-hidden="true"><i style="width:60.00%"></i></span><strong>9</strong></div><small>Hours of rest · Scale 0–15</small><p>Two and minus two average to zero. A single overall effect would hide opposite responses.</p></div>
+</div></div>
+```
+
+@ex learn-23-m | medium | Compare two effects
+Return (south B minus A) minus (north B minus A) for two pairs ordered A,B.
+@code
+def interaction_gap(north,south):
+    # Compare two effects
+    pass
+@test
+assert interaction_gap((8,10),(11,13))==0
+assert interaction_gap((8,10),(11,9))==-4
+@hint
+Subtract within locations before comparing them.
+@sol
+def interaction_gap(north,south):
+    return (south[1]-south[0])-(north[1]-north[0])
+@why
+The sign depends on the subtraction order, so always state it.
+@end
+
 Test protein (low, high) **and** vitamin (no, yes) in all four combinations. Every animal then helps to answer *both* questions, and you can see an **interaction**: does the vitamin help only when protein is high?
 
 @run
@@ -236,6 +304,8 @@ In the last case both main effects are zero, yet B matters enormously: it helps 
 
 ## A/B tests
 
+For a yes/no outcome, 8 successes in 20 units versus 12 in 20 gives 40% versus 60%. The absolute lift is 20 percentage points. The relative lift is 20/40 = 50%. Decide in advance which measure matters and how many assignments you will observe. Repeatedly stopping when a result looks interesting changes the false-positive rate of a fixed-sample test.
+
 Websites and apps show version A to half of the visitors and version B to the others. It is a randomised experiment with a yes/no result. An extension service sends farmers two versions of a reminder and counts who vaccinates:
 
 $$z = \frac{\hat p_B - \hat p_A}{\sqrt{\hat p(1 - \hat p)(\frac1{n_A} + \frac1{n_B})}} \qquad \hat p = \text{overall share}$$
@@ -266,6 +336,8 @@ Decide the number of farmers **before** you start and look at the result once. I
 @end
 
 ## Other designs in one table
+
+In a crossover each unit receives treatments in different periods. Randomise the order and consider carryover from the previous period. In a split-plot design one factor is assigned to an entire barn and another within it. The barn-level comparison has barn-level replication. Thousands of subplots cannot supply extra barns.
 
 | Design | Idea | Typical use |
 |---|---|---|
@@ -306,6 +378,38 @@ Let the variance between blocks be $\sigma_b^2$ and within blocks $\sigma_e^2$. 
 $$\frac{2(\sigma_b^2 + \sigma_e^2)}{n} \text{ without blocks} \qquad\qquad \frac{2\sigma_e^2}{n} \text{ with blocks}$$
 
 If pens cause 60% of the variation, blocking does the same job as 2.5 times more animals (1 ÷ 0.4), for free. The price is a few degrees of freedom, so blocks that explain nothing cost a little power.
+
+## Rebuild the variance table
+
+@ex learn-23-h | hard | Compute a one-way F ratio
+Given at least two groups of independent observations, calculate the one-way F statistic. Raise ValueError for empty groups, no residual degrees of freedom or zero within variation.
+@code
+def anova_ratio(groups):
+    # Compute a one-way F ratio
+    pass
+@test
+assert anova_ratio([[8,10],[12,14]])==8
+assert anova_ratio([[1,2,3],[2,2]])==0
+assert raises(ValueError,anova_ratio,[[2],[3]])
+assert raises(ValueError,anova_ratio,[[2,2],[4,4]])
+@hint
+Divide between variation by k minus one and within variation by n minus k.
+@sol
+def anova_ratio(groups):
+    from statistics import mean
+    k = len(groups)
+    n = sum(map(len,groups))
+    if k<2 or n<=k or not all(groups):
+        raise ValueError("insufficient groups")
+    centre = mean(x for g in groups for x in g)
+    a = sum(len(g)*(mean(g)-centre)**2 for g in groups)
+    b = sum((x-mean(g))**2 for g in groups for x in g)
+    if not b:
+        raise ValueError("no residual spread")
+    return (a/(k-1))/(b/(n-k))
+@why
+Estimating one centre per group uses k degrees of freedom. Size weighting keeps larger groups represented correctly.
+@end
 
 ## Practice
 

@@ -24,6 +24,8 @@ Start with one question from your field. Follow the numbered lessons for a first
 
 ## Mathematics and statistics
 
+Start with [reading formulas](glossary.qmd#reading-formulas) for a refresher on subscripts, sums, powers, logs and units. In each lesson, predict what will change before choosing another option in the blue and gold figure. Work through the first short exercise, then try the later challenges without opening the solution.
+
 - [18 · Linear Algebra](18-linear-algebra.qmd)
 - [19 · Calculus](19-calculus.qmd)
 - [20 · Optimization](20-optimization.qmd)
@@ -39,6 +41,8 @@ Start with one question from your field. Follow the numbered lessons for a first
 - [30 · Visual Programs](30-graphics.qmd)
 
 ## Models and validation
+
+Use [vectors and projections](18-linear-algebra.qmd) for feature calculations, [gradients](19-calculus.qmd) for training updates and [probability](21-probability.qmd) for uncertainty. For each model, identify the input, target, loss and evaluation unit before running its code.
 
 - [31 · Learning from farm records](31-workflow.qmd)
 - [32 · Scores, margins and linear predictors](32-linear.qmd)

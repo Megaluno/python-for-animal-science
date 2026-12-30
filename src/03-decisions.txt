@@ -174,10 +174,10 @@ def classify_birth(kg):
 
 ```{=html}
 <svg viewBox="0 0 640 164" role="img" aria-label="First check power. With no power, check the device. Otherwise flag low activity or file the reading." style="width:100%;max-width:680px">
-<path d="M136 82H222M180 82V25H440M360 82H440M400 82V140H440" fill="none" stroke="#799998" stroke-width="3"/>
-<g fill="#164b51"><rect x="4" y="60" width="132" height="44" rx="8"/><rect x="222" y="60" width="138" height="44" rx="8"/></g>
-<g fill="#e1f4ef"><rect x="440" y="4" width="194" height="42" rx="8"/><rect x="440" y="61" width="194" height="42" rx="8"/><rect x="440" y="119" width="194" height="42" rx="8"/></g>
-<g font-family="sans-serif" font-size="17" text-anchor="middle" fill="#164b51"><g fill="white"><text x="70" y="88">Power OK?</text><text x="291" y="88">Activity low?</text></g><text x="537" y="31">Check device</text><text x="537" y="88">Review activity</text><text x="537" y="146">File reading</text></g>
+<path d="M136 82H222M180 82V25H440M360 82H440M400 82V140H440" fill="none" stroke="#2868b0" stroke-width="3"/>
+<g fill="#0c3262"><rect x="4" y="60" width="132" height="44" rx="8"/><rect x="222" y="60" width="138" height="44" rx="8"/></g>
+<g fill="#eef5ff"><rect x="440" y="4" width="194" height="42" rx="8"/><rect x="440" y="61" width="194" height="42" rx="8"/><rect x="440" y="119" width="194" height="42" rx="8"/></g>
+<g font-family="sans-serif" font-size="17" text-anchor="middle" fill="#0c3262"><g fill="white"><text x="70" y="88">Power OK?</text><text x="291" y="88">Activity low?</text></g><text x="537" y="31">Check device</text><text x="537" y="88">Review activity</text><text x="537" y="146">File reading</text></g>
 <g fill="currentColor" font-size="14"><text x="190" y="18">no</text><text x="190" y="74">yes</text><text x="372" y="74">yes</text><text x="407" y="131">no</text></g></svg>
 ```
 

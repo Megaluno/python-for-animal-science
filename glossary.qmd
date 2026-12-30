@@ -1,5 +1,53 @@
 # Glossary {.unnumbered}
 
+## Reading formulas {#reading-formulas}
+
+Read a formula as a short set of instructions. Find the inputs, the unit attached to each one and what the answer measures. Work with two or three observations before trying a full dataset.
+
+| Notation | Read aloud | Try it with numbers |
+|---|---|---|
+| $x_i$ | observation i | With 8, 10, 12, the second is 10. Python uses `xs[1]`. |
+| $n$ | number of units | Three independent pens give n = 3 even when each has many readings. |
+| $\sum_i x_i$ | add all the observations | 8 + 10 + 12 = 30 |
+| $\bar x$ | x bar, the sample mean | 30 divided by 3 gives 10. |
+| $x_i-\bar x$ | signed deviation | The first pen gives 8 − 10 = −2. |
+| $\lvert x\rvert$ | magnitude regardless of sign | The magnitude of −2 is 2. |
+| $x^2$ and $\sqrt{x}$ | square and nonnegative square root | (−2)² is 4. The square root of 4 is 2. |
+| $\prod_i x_i$ | multiply the terms | Independent chances of 0.5 and 0.4 multiply to 0.2. |
+| $\hat y$ | y hat, fitted or predicted y | Observed 12 minus predicted 10 gives a residual of 2. |
+| $P(A\mid B)$ | probability of A given B | Keep the records in B, then count the fraction also in A. |
+| $E[X]$ | expectation | A 25% chance of 4 and 75% chance of 8 give 0.25 × 4 + 0.75 × 8 = 7. |
+| $X^T$ | transpose | Swap rows and columns. A 3 by 2 table becomes 2 by 3. |
+| $\partial f/\partial x$ | partial derivative | Change x a little while holding the other inputs fixed. |
+| $\arg\min_x f(x)$ | input giving the smallest output | If costs for A and B are 9 and 4, the minimising choice is B and the minimum cost is 4. |
+
+### Fractions, percentages and rates
+
+A fraction divides a part by a whole. A proportion of 3 out of 12 is 3/12 = 0.25. Multiply by 100 for 25%. A change from 25% to 30% is five percentage points. Relative to the original 25%, it is a 20% increase because 5/25 = 0.20. A rate names an exposure, such as three visits per animal-day. Always specify what is counted in the denominator.
+
+### Powers, exponentials and logarithms
+
+Two multiplied by itself three times gives eight, written $2^3=8$. Starting with eight and asking which power of two produced it gives $\log_2(8)=3$. A natural logarithm uses the base e, about 2.718. Python’s `math.exp(x)` raises e to x. `math.log` reverses that operation for a positive input.
+
+| Question | Python expression | Value |
+|---|---|---|
+| What is two cubed? | `2**3` | 8 |
+| How many doublings produce eight? | `math.log2(8)` | 3 |
+| What happens at a zero exponent? | `math.exp(0)` | 1 |
+| Why does a negative exponent give decay? | `math.exp(-1)` | About 0.368, the reciprocal of e |
+
+Multiplication of powers adds their exponents. Consequently the log of a positive product is the sum of its logs. For example, two independent observations each assigned probability 0.5 have joint probability 0.25. Two copies of log(0.5) sum to log(0.25). Working with sums helps computers avoid rounding a long product of tiny probabilities to zero.
+
+### Follow a training calculation
+
+| Quantity | Purpose | Where to practise |
+|---|---|---|
+| Input, target and fitted transformation | Decide what information may enter a model | [Farm records](31-workflow.qmd) |
+| Loss and gradient | Measure error and choose a direction for an update | [Optimization](20-optimization.qmd) |
+| Parameter and hyperparameter | Fit a weight, then choose a penalty on separate validation data | [Linear predictors](32-linear.qmd) |
+| Embedding and latent code | Represent observations with learned coordinates | [Text](41-language.qmd) and [generative models](42-generative.qmd) |
+| Validation and release | Evaluate new cases and notice missing outcomes | [Monitoring](45-operations.qmd) |
+
 ## Genetics
 
 | Term | Meaning |

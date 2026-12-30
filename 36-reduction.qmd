@@ -6,10 +6,48 @@ Four measurements of body size can say almost the same thing. Can we replace the
 
 Suppose length and height move together in a small set of growth records. Each animal occupies a point on a sheet of graph paper. We want one number describing its position along the main direction of variation and a way to reconstruct what was discarded. This is the geometry behind principal component analysis.
 
+## What does one dimension mean?
+
+A ruler gives one coordinate, a map needs two and a table with ten measurement columns places each row in ten dimensions. The number of recorded columns can exceed the number of independent directions of change. If every second reading is exactly twice the first, knowing either one recovers the other.
+
+To compress a table we need a way to encode a row as fewer numbers, a way to reconstruct it, and an error measure for what we lose. Keeping an animal identifier alongside its compressed score lets us inspect the original record when a reconstruction fails.
+
+
+:::: {#learn-36-e .exercise level="easy" title="Detect an exact relationship"}
+
+For a list of (x,y) pairs return the indices where y differs from twice x by more than tolerance tol.
+
+```{.python .starter}
+def exceptions_to_line(rows,tol):
+    # Detect an exact relationship
+    pass
+```
+
+```{.python .tests}
+assert exceptions_to_line([(1,2),(2,5),(3,6)],.1)==[1]
+assert exceptions_to_line([(2,4.25)],.25)==[]
+```
+
+::: {.hint}
+Inspect the absolute reconstruction error for each row.
+:::
+
+::: {.solution}
+```python
+def exceptions_to_line(rows,tol):
+    return [i for i,(x,y) in enumerate(rows) if abs(y-2*x)>tol]
+```
+
+The tolerance reflects precision. A small deviation can be measurement noise.
+:::
+
+::::
+
+
 ## Project onto a diagonal and come back
 
 ```{=html}
-<figure style="margin:1.6em 0"><svg viewBox="0 0 540 270" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="A and B lie on the diagonal. C and D project onto the origin along the perpendicular direction." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="268" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><path d="M270 10V258M142 135H398" stroke="#b3c9c4" stroke-width="2" fill="none" stroke-dasharray=""/><path d="M153 252L387 18" stroke="#166960" stroke-width="3" fill="none" stroke-dasharray=""/><path d="M220 85L320 185" stroke="#93431e" stroke-width="2" fill="none" stroke-dasharray="4 4"/><circle cx="170" cy="235" r="5" fill="#c45324"/><text x="188" y="239" font-size="16" fill="#153f40">A</text><circle cx="370" cy="35" r="5" fill="#c45324"/><text x="388" y="39" font-size="16" fill="#153f40">B</text><circle cx="320" cy="185" r="5" fill="#c45324"/><text x="338" y="189" font-size="16" fill="#153f40">C</text><circle cx="220" cy="85" r="5" fill="#c45324"/><text x="238" y="89" font-size="16" fill="#153f40">D</text><circle cx="270" cy="135" r="5" fill="#152f37"/><text x="96" y="68" font-size="16" fill="#93431e">Lost contrast</text><text x="431" y="82" font-size="16" fill="#166960">Retained axis</text><text x="97" y="92" font-size="16" fill="#93431e">D → C</text><text x="433" y="106" font-size="16" fill="#166960">A → B</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">The main diagonal keeps A and B apart. Dropping the perpendicular contrast makes C and D coincide.</figcaption></figure>
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 270" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="A and B lie on the diagonal. C and D project onto the origin along the perpendicular direction." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="268" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><path d="M270 10V258M142 135H398" stroke="#d6e5f7" stroke-width="2" fill="none" stroke-dasharray=""/><path d="M153 252L387 18" stroke="#154985" stroke-width="3" fill="none" stroke-dasharray=""/><path d="M220 85L320 185" stroke="#885807" stroke-width="2" fill="none" stroke-dasharray="4 4"/><circle cx="170" cy="235" r="5" fill="#daa01b"/><text x="188" y="239" font-size="16" fill="#0b2448">A</text><circle cx="370" cy="35" r="5" fill="#daa01b"/><text x="388" y="39" font-size="16" fill="#0b2448">B</text><circle cx="320" cy="185" r="5" fill="#daa01b"/><text x="338" y="189" font-size="16" fill="#0b2448">C</text><circle cx="220" cy="85" r="5" fill="#daa01b"/><text x="238" y="89" font-size="16" fill="#0b2448">D</text><circle cx="270" cy="135" r="5" fill="#0b2448"/><text x="96" y="68" font-size="16" fill="#885807">Lost contrast</text><text x="431" y="82" font-size="16" fill="#154985">Retained axis</text><text x="97" y="92" font-size="16" fill="#885807">D → C</text><text x="433" y="106" font-size="16" fill="#154985">A → B</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">The main diagonal keeps A and B apart. Dropping the perpendicular contrast makes C and D coincide.</figcaption></figure>
 ```
 
 | Animal | Two centred measurements | Diagonal reconstruction | Residual |
@@ -76,6 +114,23 @@ Projection onto the diagonal preserves the average of the two coordinates and dr
 
 ## Find a direction
 
+**Derive a direction from a table.** Consider centred points (−2, −1), (0, 0), (2, 1). Multiply each coordinate by itself and by its partner. Adding and dividing by two, the sample covariance matrix has rows (4, 2) and (2, 1). Multiplying it by (2, 1) gives (10, 5), or five times the same direction. The perpendicular vector (−1, 2) maps to zero. All the sample variance lies along the first direction.
+
+
+```{.python .run}
+import numpy as np
+points_demo = np.array([[-2.,-1.],[0.,0.],[2.,1.]])
+cov_demo = points_demo.T @ points_demo/(len(points_demo)-1)
+vals_demo,vecs_demo = np.linalg.eigh(cov_demo)
+axis_demo = vecs_demo[:,-1]
+scores_demo = points_demo @ axis_demo
+print(cov_demo,vals_demo)
+print(np.outer(scores_demo,axis_demo))
+```
+
+
+`eigh` solves a symmetric eigenproblem and returns eigenvectors as columns in ascending eigenvalue order. Take the last column for the largest variance. The dot product supplies a score, the coordinate along the axis. The outer product multiplies each score by every direction component, rebuilding a rectangular table.
+
 Centre each column by subtracting its training mean. A projection is a shadow on an axis. PCA chooses a unit axis whose shadows have greatest variance. A second axis captures as much remaining variance as possible at a right angle to the first. Without the unit-length constraint, stretching an axis would inflate variance indefinitely.
 
 
@@ -122,6 +177,51 @@ Reusing training means places new records in the same coordinate system.
 
 ## Quantify the loss
 
+```{=html}
+<div class="study-demo" role="group" aria-label="How much variation survives?">
+<h4 class="unlisted unnumbered">How much variation survives?</h4><p class="study-question">A centred table has principal variances 6, 3 and 1. Choose how many directions to store. The original total variance is ten.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">One axis</h5><div class="study-bars"><span>Retained</span><span class="track" aria-hidden="true"><i style="width:60.00%"></i></span><strong>6</strong><span>Discarded</span><span class="track" aria-hidden="true"><i style="width:40.00%"></i></span><strong>4</strong></div><small>Variance units · Scale 0–10</small><p>Six tenths is 60%. A one-number summary loses four units of variation.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Two axes</h5><div class="study-bars"><span>Retained</span><span class="track" aria-hidden="true"><i style="width:90.00%"></i></span><strong>9</strong><span>Discarded</span><span class="track" aria-hidden="true"><i style="width:10.00%"></i></span><strong>1</strong></div><small>Variance units · Scale 0–10</small><p>Nine tenths is 90%. A second coordinate gains three units.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Three axes</h5><div class="study-bars"><span>Retained</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>10</strong><span>Discarded</span><span class="track" aria-hidden="true"><i style="width:0.00%"></i></span><strong>0</strong></div><small>Variance units · Scale 0–10</small><p>This restores all directions with no dimension reduction.</p></div>
+</div></div>
+```
+
+A direction with large variance may reflect measurement units or device noise. Changing metres to centimetres multiplies variance by 10,000. Standardising a column divides by its training standard deviation so each varying column starts with unit variance. This choice also gives noisy small-scale variables more influence. Examine both the units and the recording process.
+
+
+:::: {#learn-36-m .exercise level="medium" title="Translate singular values"}
+
+A centred table has singular values in decreasing order. Return the proportion of squared variation captured by the first k. Return None if all singular values are zero.
+
+```{.python .starter}
+def sv_share(values,k):
+    # Translate singular values
+    pass
+```
+
+```{.python .tests}
+assert sv_share([4,3],1)==.64
+assert sv_share([3,1],2)==1
+assert sv_share([0,0],1) is None
+```
+
+::: {.hint}
+Variances are proportional to squared singular values.
+:::
+
+::: {.solution}
+```python
+def sv_share(values,k):
+    total = sum(v*v for v in values)
+    return sum(v*v for v in values[:k])/total if total else None
+```
+
+The common factor from dividing by sample size minus one cancels in the ratio.
+:::
+
+::::
+
+
 In the example, doubling the first measurement always gives the second. One direction explains all the variation. For centred matrix X=USVᵀ, the rows of Vᵀ give the axes. Squared singular values in S measure sums of squared scores. Their fractions tell us how much variation survives. A direction and its negative describe the same line.
 
 
@@ -158,6 +258,10 @@ Variance reflects squared displacement.
 
 ## Choose the picture with care
 
+**Ask what the axis represents.** In a one-factor model imagine two standardised measurements with loadings 0.8 and 0.5 on a shared factor of variance one. Under independent measurement noises the shared covariance is their product, 0.4. The unexplained variances are 1 − 0.64 and 1 − 0.25. PCA makes no such split between shared causes and measurement noise.
+
+In a neighbourhood map, pick five point IDs and list their closest neighbours in the full scaled table. Check how many remain nearby on the map. A t-SNE display tries to preserve local similarity probabilities. UMAP builds a weighted neighbour graph and seeks a low-dimensional layout with similar connections. Change the neighbourhood settings and random seed. Treat gaps that appear only once with caution.
+
 Factor analysis models shared hidden factors plus feature-specific noise. PCA instead seeks a low-error linear reconstruction. Neighbourhood maps such as t-SNE and UMAP try to preserve local relationships. Distances between islands may change with settings. Colour a map by observer and device before suggesting breed groups.
 
 
@@ -192,6 +296,43 @@ Flipping score and axis together leaves the product unchanged.
 ::::
 
 
+## Audit a low-dimensional display
+
+
+:::: {#learn-36-h .exercise level="hard" title="Measure neighbourhood retention"}
+
+Two dictionaries map the same IDs to nonempty sets of neighbour IDs before and after projection. Return mean per-point fraction of original neighbours retained. Reject different ID sets or empty original sets. Assume at least one point.
+
+```{.python .starter}
+def neighbour_retention(original,shown):
+    # Measure neighbourhood retention
+    pass
+```
+
+```{.python .tests}
+assert neighbour_retention({"A":{1,2},"B":{2}},{"A":{2,3},"B":{2}})==.75
+assert neighbour_retention({"A":{1}},{"A":{2}})==0
+assert raises(ValueError,neighbour_retention,{"A":{1}},{"B":{1}})
+```
+
+::: {.hint}
+Divide each intersection size by its original set size before averaging.
+:::
+
+::: {.solution}
+```python
+def neighbour_retention(original,shown):
+    if original.keys()!=shown.keys() or not all(original.values()):
+        raise ValueError("neighbour sets")
+    return sum(len(v & shown[k])/len(v) for k,v in original.items())/len(original)
+```
+
+Equal weighting per point avoids letting one unusually large neighbourhood dominate the score.
+:::
+
+::::
+
+
 ## Independent practice
 
 
@@ -220,7 +361,7 @@ Subtract before projecting.
 choice = 2
 ```
 
-The training mean Reusing training means places new records in the same coordinate system.
+Subtract the training mean. Recentring the new batch would change the coordinate system and could conceal a population shift.
 :::
 
 ::::
@@ -252,7 +393,7 @@ Square before summing.
 choice = 3
 ```
 
-Half Variance reflects squared displacement.
+Each direction contributes the same squared singular value. Dividing one copy by the sum of two copies gives one half.
 :::
 
 ::::
@@ -284,7 +425,7 @@ Reverse projection along the axis, then restore the centre.
 choice = 2
 ```
 
-Neither reconstruction nor distances Flipping score and axis together leaves the product unchanged.
+A sign reversal changes both the coordinate and its axis. Their product, the reconstruction, stays fixed. Pairwise distances are unchanged.
 :::
 
 ::::

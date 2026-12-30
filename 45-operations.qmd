@@ -6,6 +6,48 @@ A feed forecast passed its test in March. In June, one farm switches from kilogr
 
 The feed office receives a daily forecast before actual consumption is known. A unit mistake can be detected immediately. A loss of accuracy may take days to verify. Monitoring needs two clocks, one for the arriving inputs and another for the later outcomes. The team must also know who can pause the service and what staff should use in its place.
 
+## What exactly are we releasing?
+
+A model file contains learned numbers. A working forecasting system also needs an input definition, transformations, timing, a prediction rule, a version and a plan for unavailable inputs. Write down who will use the forecast and what they should do when it cannot be produced. These details determine which failures matter.
+
+Imagine a perfectly fitted rule expecting kilograms. Sending 1,000 grams as the number 1,000 changes the meaning by a factor of a thousand. Checking the declared unit before applying the rule can prevent a larger error than another round of model tuning.
+
+
+:::: {#learn-45-e .exercise level="easy" title="Validate the unit boundary"}
+
+Return the mass in kilograms for a nonnegative amount and unit "g" or "kg". Reject negative values and unfamiliar units with ValueError. Assume finite numbers.
+
+```{.python .starter}
+def to_kilos(value,unit):
+    # Validate the unit boundary
+    pass
+```
+
+```{.python .tests}
+assert to_kilos(1200,"g")==1.2
+assert to_kilos(0,"kg")==0
+assert raises(ValueError,to_kilos,1,"lb")
+assert raises(ValueError,to_kilos,-1,"g")
+```
+
+::: {.hint}
+Convert only when the unit is explicitly recognised.
+:::
+
+::: {.solution}
+```python
+def to_kilos(value,unit):
+    if value<0 or unit not in ("g","kg"):
+        raise ValueError("review record")
+    return value/1000 if unit=="g" else value
+```
+
+An unknown unit needs review. Inferring the unit from magnitude alone could silently change a correct value.
+:::
+
+::::
+
+
 ## Rehearse an incident with a delayed outcome
 
 | Day | Declared unit | Prediction (kg) | Later observation (kg) | Immediate action |
@@ -71,6 +113,10 @@ A delivered prediction can still be waiting for its target. A zero is an observe
 
 ## Reproduce the result
 
+**Build three levels of tests.** A unit test gives the converter 1,200 g and checks for 1.2 kg. An integration test feeds a small record through parsing, conversion and prediction to verify that each step passes the intended quantity onwards. A regression test keeps an example that once failed and checks it after each change. Save the input, expected result and reason the test exists.
+
+Record data version, training dates, code revision, package versions, feature order, seed and evaluation split. A seed helps reproduce random choices but cannot restore a changed file. A useful reproduction test is to rebuild the report from an empty session and compare key predictions with a justified numerical tolerance.
+
 Keep the analysis code under Git. Record the data version, unit definitions, split IDs, package versions, seed and metrics for every run. MLflow can track these together. A Docker image captures a software environment. Neither tool can reconstruct an undocumented change in sensor calibration.
 
 
@@ -117,6 +163,67 @@ Silent conversion hides a changed instrument contract.
 
 ## Monitor the right quantity
 
+Suppose farm A has 90 forecasts with mean absolute error 1 kg, and farm B has ten with error 5 kg. The pooled error is $(90×1+10×5)/100=1.4$ kg. Giving each farm equal importance produces 3 kg. A pooled measure answers what happened to a typical delivered forecast. An equal-farm measure describes a typical participating farm.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="Can the pooled score improve without helping a farm?">
+<h4 class="unlisted unnumbered">Can the pooled score improve without helping a farm?</h4><p class="study-question">Hold each farm’s error constant at 1 and 5 kg. Change only the mix of scored forecasts. Predict what happens to the combined mean absolute error.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">Equal counts</h5><div class="study-bars"><span>Farm A</span><span class="track" aria-hidden="true"><i style="width:20.00%"></i></span><strong>1</strong><span>Farm B</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>5</strong><span>Pooled</span><span class="track" aria-hidden="true"><i style="width:60.00%"></i></span><strong>3</strong></div><small>Mean absolute error in kilograms · Scale 0–5</small><p>Each farm contributes half the evidence.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">90% from A</h5><div class="study-bars"><span>Farm A</span><span class="track" aria-hidden="true"><i style="width:20.00%"></i></span><strong>1</strong><span>Farm B</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>5</strong><span>Pooled</span><span class="track" aria-hidden="true"><i style="width:28.00%"></i></span><strong>1.4</strong></div><small>Mean absolute error in kilograms · Scale 0–5</small><p>The overall score appears better because more easy cases were counted.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">90% from B</h5><div class="study-bars"><span>Farm A</span><span class="track" aria-hidden="true"><i style="width:20.00%"></i></span><strong>1</strong><span>Farm B</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>5</strong><span>Pooled</span><span class="track" aria-hidden="true"><i style="width:92.00%"></i></span><strong>4.6</strong></div><small>Mean absolute error in kilograms · Scale 0–5</small><p>The score rises even though neither farm’s predictor changed. Track the mix and both farm errors.</p></div>
+</div></div>
+```
+
+Input drift changes the distribution of readings. To see why the mean alone can miss it, compare [9, 11] with [5, 15]. Both average ten. The second sample spreads further in both directions. Concept drift changes the outcome associated with a given input. You need later observations to test that relationship.
+
+
+```{.python .run}
+from statistics import mean,pstdev
+for readings_demo in [[9,11],[5,15],[19,21]]:
+    print(readings_demo,mean(readings_demo),pstdev(readings_demo))
+for n_a in [10,50,90]:
+    print(n_a,(n_a*1+(100-n_a)*5)/100)
+```
+
+
+To probe reliance on a feature, measure held-out error, shuffle that feature among comparable cases and measure error again. Repeat the shuffle. A large increase indicates predictive reliance under that perturbation. Correlated features can substitute for each other, and unrealistic combinations can exaggerate the change. Avoid causal interpretations.
+
+
+:::: {#learn-45-m .exercise level="medium" title="Measure both averages"}
+
+Given a dictionary of farm names to nonempty lists of signed errors, return (pooled MAE,equal-farm MAE). Assume at least one farm.
+
+```{.python .starter}
+def farm_errors(errors):
+    # Measure both averages
+    pass
+```
+
+```{.python .tests}
+assert farm_errors({"A":[-1,1,1],"B":[5]})==(2,3)
+assert farm_errors({"A":[-2,2]})==(2,2)
+assert farm_errors({"A":[0],"B":[0]})==(0,0)
+```
+
+::: {.hint}
+Take absolute values before either average.
+:::
+
+::: {.solution}
+```python
+def farm_errors(errors):
+    from statistics import mean
+    pooled = [abs(e) for rows in errors.values() for e in rows]
+    means = [mean(map(abs,rows)) for rows in errors.values()]
+    return mean(pooled),mean(means)
+```
+
+Differences between the summaries reveal how the case mix influences the reported result.
+:::
+
+::::
+
+
 Data drift means inputs change distribution. Concept drift means the relationship between inputs and outcome changes. A shift in the input mean can flag a unit problem, but a stable mean cannot guarantee stable predictions. When labels arrive, compare errors by farm and season. Permuting a feature and measuring a loss increase probes model reliance, with caution when predictors are correlated.
 
 
@@ -155,6 +262,10 @@ A zero spread gives no unit for measuring a shift.
 
 ## Decide when to pause
 
+**Practise a release decision.** A candidate runs beside the approved model without sending its outputs to the feed office. Use the same timestamped cases for the comparison. If a candidate reduces overall error but doubles error at a smaller site, inspect that site before rollout. Set a minimum amount of evidence and a tolerable deterioration before seeing the results.
+
+When a release fails, record the affected version, start and end times, sites, missing outputs and fallback used. Return to the last approved version only after checking that its input contract still matches the incoming data. Assign responsibility for correcting records and for reviewing any decisions made during the incident. Summarise the known limitation and recovery test in the model card.
+
 Continuous integration runs tests on each change. Before release, score a candidate beside the current model without changing decisions. Define a rollback rule, an owner for reviews and a manual fallback. Record the intended population and known failures in a model card. Keep private records out of public notebooks and logs.
 
 
@@ -184,6 +295,47 @@ def breaches(errors,limit):
 ```
 
 The strict inequality includes equality in the acceptable range.
+:::
+
+::::
+
+
+## Make a comparison with delayed labels
+
+
+:::: {#learn-45-h .exercise level="hard" title="Compare like with like"}
+
+Rows are (old prediction,new prediction,actual). Ignore a row when any entry is None. Return (number matched,mean change in absolute error,number worse) for new versus old. With no matches use (0,None,0).
+
+```{.python .starter}
+def paired_audit(rows):
+    # Compare like with like
+    pass
+```
+
+```{.python .tests}
+assert paired_audit([(10,11,12),(4,7,4),(1,None,0)])==(2,1,1)
+assert paired_audit([(0,0,0)])==(1,0,0)
+assert paired_audit([(3,2,None)])==(0,None,0)
+assert paired_audit([(1,3,3)])==(1,-2,0)
+```
+
+::: {.hint}
+Calculate one signed difference of absolute errors per matched case.
+:::
+
+::: {.solution}
+```python
+def paired_audit(rows):
+    deltas = []
+    for old,new,y in rows:
+        if None not in (old,new,y):
+            deltas.append(abs(new-y)-abs(old-y))
+    n = len(deltas)
+    return n,sum(deltas)/n if n else None,sum(d>0 for d in deltas)
+```
+
+A negative average favours the new version. Count lost coverage separately, because restricting to matched rows can hide a service that failed to produce difficult forecasts.
 :::
 
 ::::

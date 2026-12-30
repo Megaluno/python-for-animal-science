@@ -6,6 +6,45 @@ An unfamiliar grazing pattern arrives from a collar. Compare it with labelled wi
 
 A collar stores activity duration in seconds and a small movement score. If a neighbour search changes its answer when a technician converts seconds to minutes, the algorithm is responding to units. We need a way to say what a meaningful difference is in each measurement.
 
+## Decide what an example should resemble
+
+Suppose a new collar interval lasted 12 minutes. Three labelled intervals lasted 9, 13 and 18 minutes. Subtract 12 and take absolute values. The distances are 3, 1 and 6. The nearest stored observation is the second. A neighbour method stores labelled examples and decides how to compare new cases with them.
+
+In two dimensions an observation becomes a point. Manhattan distance adds absolute coordinate differences, like walking along grid lines. Euclidean distance uses a straight diagonal. From (0, 0) to (3, 4) they give seven and five. Both are legitimate, yet they encode different notions of proximity.
+
+
+:::: {#learn-33-e .exercise level="easy" title="Calculate a grid distance"}
+
+Return Manhattan distance between two equal-length lists. Reject unequal lengths with ValueError.
+
+```{.python .starter}
+def taxi(a,b):
+    # Calculate a grid distance
+    pass
+```
+
+```{.python .tests}
+assert taxi([0,0],[3,4])==7
+assert taxi([2,-1],[2,-1])==0
+assert raises(ValueError,taxi,[1],[1,2])
+```
+
+::: {.hint}
+Add the magnitudes of coordinate differences.
+:::
+
+::: {.solution}
+```python
+def taxi(a,b):
+    return sum(abs(x-y) for x,y in zip(a,b,strict=True))
+```
+
+Opposite directions cannot cancel when measuring total distance.
+:::
+
+::::
+
+
 ## Make a distance comparison fair
 
 | Record | Duration (seconds) | Movement | Known label |
@@ -70,6 +109,8 @@ The square root is increasing, so squared distances give the same nearest-neighb
 
 ## Decide what close means
 
+Ask what happens when you add twenty irrelevant sensor channels. Even if each contributes a small random distance, the combined effect can outweigh the two channels that distinguish behaviours. Compare distances and validation performance with and without those channels. Select features and scales inside training folds so test labels cannot guide the definition of closeness.
+
 Euclidean distance is the straight line between two records. Squaring differences prevents cancellation. The square root returns to the original units. Rescaling just one column can change who wins. Fit the scale using training animals only. Nearby records must genuinely have comparable outcomes.
 
 
@@ -113,6 +154,57 @@ A single large coordinate can dominate the sum.
 
 
 ## Neighbour voting
+
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 145" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Three labelled points on a number line with the query marked at twelve." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="143" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><path d="M45 73H499" stroke="#577493" stroke-width="1.8" fill="none" stroke-dasharray=""/><path d="M60 67v12" stroke="#153357" stroke-width="1" fill="none" stroke-dasharray=""/><text x="60" y="104" font-size="15" fill="#153357">9</text><path d="M112 67v12" stroke="#153357" stroke-width="1" fill="none" stroke-dasharray=""/><text x="112" y="104" font-size="15" fill="#153357">10</text><path d="M164 67v12" stroke="#153357" stroke-width="1" fill="none" stroke-dasharray=""/><text x="164" y="104" font-size="15" fill="#153357">11</text><path d="M216 67v12" stroke="#153357" stroke-width="1" fill="none" stroke-dasharray=""/><text x="216" y="104" font-size="15" fill="#153357">12</text><path d="M268 67v12" stroke="#153357" stroke-width="1" fill="none" stroke-dasharray=""/><text x="268" y="104" font-size="15" fill="#153357">13</text><path d="M320 67v12" stroke="#153357" stroke-width="1" fill="none" stroke-dasharray=""/><text x="320" y="104" font-size="15" fill="#153357">14</text><path d="M372 67v12" stroke="#153357" stroke-width="1" fill="none" stroke-dasharray=""/><text x="372" y="104" font-size="15" fill="#153357">15</text><path d="M424 67v12" stroke="#153357" stroke-width="1" fill="none" stroke-dasharray=""/><text x="424" y="104" font-size="15" fill="#153357">16</text><path d="M476 67v12" stroke="#153357" stroke-width="1" fill="none" stroke-dasharray=""/><text x="476" y="104" font-size="15" fill="#153357">17</text><circle cx="164" cy="73" r="7" fill="#2466b6"/><text x="164" y="46" font-size="16" fill="#153357">A</text><circle cx="216" cy="73" r="7" fill="#b57a00"/><text x="216" y="46" font-size="16" fill="#153357">Query</text><circle cx="320" cy="73" r="7" fill="#2466b6"/><text x="320" y="46" font-size="16" fill="#153357">B</text><circle cx="372" cy="73" r="7" fill="#2466b6"/><text x="372" y="46" font-size="16" fill="#153357">B</text><text x="270" y="131" font-size="16" fill="#153357">Duration in minutes</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">The nearest example is A. Expanding the neighbourhood to three examples includes both B records.</figcaption></figure>
+```
+
+For a query at 12, neighbours at 11, 14 and 15 have distances one, two and three. If their labels are A, B and B, counting gives B two votes. Weighting by reciprocal distance gives A one unit and B just 1/2 + 1/3. A wins. A zero-distance duplicate needs an explicit rule because division by zero has no meaning.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="Can more neighbours flip the vote?">
+<h4 class="unlisted unnumbered">Can more neighbours flip the vote?</h4><p class="study-question">Read the ordered labels A, B, B, A, A. Give each neighbour one vote. Predict which label wins at each cutoff.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">k = 1</h5><div class="study-bars"><span>Class A</span><span class="track" aria-hidden="true"><i style="width:33.33%"></i></span><strong>1</strong><span>Class B</span><span class="track" aria-hidden="true"><i style="width:0.00%"></i></span><strong>0</strong></div><small>Number of votes · Scale 0–3</small><p>The closest interval decides. A single mislabel would change the prediction.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">k = 3</h5><div class="study-bars"><span>Class A</span><span class="track" aria-hidden="true"><i style="width:33.33%"></i></span><strong>1</strong><span>Class B</span><span class="track" aria-hidden="true"><i style="width:66.67%"></i></span><strong>2</strong></div><small>Number of votes · Scale 0–3</small><p>The next two intervals both favour B.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">k = 5</h5><div class="study-bars"><span>Class A</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>3</strong><span>Class B</span><span class="track" aria-hidden="true"><i style="width:66.67%"></i></span><strong>2</strong></div><small>Number of votes · Scale 0–3</small><p>The wider neighbourhood restores A. Choose k with validation data, including rare behaviours.</p></div>
+</div></div>
+```
+
+
+:::: {#learn-33-m .exercise level="medium" title="Weight nearby evidence"}
+
+Given nonempty (distance,value) pairs with nonnegative distances, average values of exact matches if present. Otherwise return the reciprocal-distance weighted mean.
+
+```{.python .starter}
+def local_value(rows):
+    # Weight nearby evidence
+    pass
+```
+
+```{.python .tests}
+assert local_value([(1,10),(2,16)])==12
+assert local_value([(0,2),(0,4),(1,100)])==3
+assert local_value([(5,4)])==4
+```
+
+::: {.hint}
+Normalise weights by their sum after considering exact duplicates.
+:::
+
+::: {.solution}
+```python
+def local_value(rows):
+    same = [v for d,v in rows if d==0]
+    if same:
+        return sum(same)/len(same)
+    return sum(v/d for d,v in rows)/sum(1/d for d,v in rows)
+```
+
+The weighted mean remains between the smallest and largest contributing outcomes.
+:::
+
+::::
+
 
 Choose k training windows nearest the new one. Small k follows local detail and noise. Large k smooths across behaviour boundaries. Tune it on held-out animals. With three classes even an odd k can tie. Document a rule before counting votes.
 
@@ -162,6 +254,25 @@ Ties reveal sensitivity to the decision rule.
 
 ## A curved boundary
 
+**Construct a separating band.** On a one-dimensional axis, negative examples lie at 1 and 3. Positive examples lie at 7 and 9. A cutoff anywhere between 3 and 7 classifies these four correctly. At five the distance to the nearest point on each side is two, the widest possible minimum gap. Moving the outer observations 1 and 9 further away leaves this solution unchanged. The two inner points support the boundary.
+
+In a soft-margin support vector machine we minimise half the squared weight length plus C times the total hinge loss. Larger C makes violations more expensive. A smaller C accepts more violations if this permits a wider margin. Scale inputs first. For a radial kernel, γ controls how quickly similarity decays. Tune both together using training folds.
+
+**Build a kernel from an explicit feature.** Values −2 and 2 might belong to the same group while 0 belongs to another. No single cutoff on x separates their ends from the middle. Square x first. The transformed values 4, 4 and 0 can be split at two. The inner product of two transformed scalar inputs is $x^2z^2$. A kernel can calculate this comparison without storing each transformed representation.
+
+
+```{.python .run}
+from math import exp
+def support_score(x,gamma):
+    supports = [(-2,1),(0,-1),(2,1)]
+    return sum(weight*exp(-gamma*(x-centre)**2) for centre,weight in supports)
+for gamma in (0.05,0.5,2):
+    print(gamma,[round(support_score(x,gamma),3) for x in [-2,-1,0,1,2]])
+```
+
+
+These coefficients were chosen for illustration. A fitted support vector machine learns its coefficients and intercept from the data. At small γ even the distant positive centres influence zero. Increase γ and observe the increasingly local influence.
+
 An SVM seeks a wide separating band and pays a penalty C for violations. A kernel compares examples as if mapped to a larger space. The radial basis function exp(−γd²) is 1 for a match and decays with distance. Large γ makes influence local. Support vectors are training points with nonzero coefficients that determine the boundary. For several classes, SVC fits pairwise classifiers.
 
 
@@ -197,6 +308,45 @@ A larger exponent magnitude makes distant records matter less.
 ::::
 
 
+## Evaluate a nonlinear decision function
+
+
+:::: {#learn-33-h .exercise level="hard" title="Score a kernel classifier"}
+
+For a scalar x, nonnegative gamma, bias and a list of (support point,signed coefficient), return the sum of coefficient times exp(−gamma times squared distance), plus the bias. Reject negative gamma.
+
+```{.python .starter}
+def kernel_score(x,supports,gamma,bias):
+    # Score a kernel classifier
+    pass
+```
+
+```{.python .tests}
+assert kernel_score(1,[(1,2)],1,-1)==1
+assert abs(kernel_score(0,[(-1,1),(1,-1)],2,.25)-.25)<1e-8
+assert kernel_score(2,[],1,3)==3
+assert raises(ValueError,kernel_score,0,[],-1,0)
+```
+
+::: {.hint}
+Multiply signed coefficients by similarities, then add the intercept once.
+:::
+
+::: {.solution}
+```python
+def kernel_score(x,supports,gamma,bias):
+    from math import exp
+    if gamma<0:
+        raise ValueError("gamma")
+    return bias+sum(c*exp(-gamma*(x-z)**2) for z,c in supports)
+```
+
+The coefficients already contain class signs. Normalising them as positive neighbour weights would change the classifier.
+:::
+
+::::
+
+
 ## Independent practice
 
 
@@ -225,7 +375,7 @@ Examine squared differences before the root.
 choice = 2
 ```
 
-Multiplying one feature by 100 A single large coordinate can dominate the sum.
+Multiplying one feature by 100 multiplies its squared distance contribution by 10,000. A shared translation leaves all pairwise differences unchanged.
 :::
 
 ::::
@@ -257,7 +407,7 @@ Sort first by negative frequency.
 choice = 1
 ```
 
-3 Ties reveal sensitivity to the decision rule.
+With three neighbours and three classes, votes A, B and C give each class one vote. One neighbour cannot create that tie.
 :::
 
 ::::
@@ -289,7 +439,7 @@ Keep the negative sign.
 choice = 2
 ```
 
-Lowers similarity A larger exponent magnitude makes distant records matter less.
+Increasing gamma makes the exponent more negative at any fixed positive distance. The exponential therefore decreases.
 :::
 
 ::::

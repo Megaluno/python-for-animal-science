@@ -8,6 +8,31 @@ Two possible reliability settings could explain an unfamiliar milk meter. We hav
 
 **In this module you will** combine prior knowledge with data, see why this "shrinks" extreme results, sample from distributions no formula can describe, and estimate SNP effects the Bayesian way.
 
+## Separate an uncertain quantity from an observation
+
+A meter has some probability p of recording a check correctly. We observe passes and failures. We cannot directly observe p. A prior distributes our uncertainty over possible p values before seeing these checks. A likelihood asks how compatible a particular observed sequence is with each candidate. The posterior combines the two and rescales.
+
+With independent checks at a fixed p, the ordered sequence pass, pass, fail has probability $p^2(1-p)$. At p = 0.5 this is 0.125. At p = 0.8 it is 0.128. The observation offers very little reason to choose between these candidates. A likelihood is a function of the candidate with the data held fixed.
+
+@ex learn-25-e | easy | Weigh a sequence
+Return the likelihood of an ordered series with s passes and f failures at a given probability p. Assume independent trials.
+@code
+def sequence_likelihood(p,s,f):
+    # Weigh a sequence
+    pass
+@test
+assert sequence_likelihood(.5,2,1)==.125
+assert sequence_likelihood(.3,0,0)==1
+assert sequence_likelihood(1,1,1)==0
+@hint
+Multiply one factor for each observation.
+@sol
+def sequence_likelihood(p,s,f):
+    return p**s*(1-p)**f
+@why
+The empty sequence multiplies no evidence into the prior and has likelihood one.
+@end
+
 ## Update two explanations one observation at a time
 
 | Candidate | Starting weight | Chance of a pass | Weight after one pass before scaling |
@@ -58,6 +83,8 @@ Zero total evidence makes conditioning undefined under the assumed model.
 
 ## Learning = prior × likelihood
 
+A grid replaces an infinite range of candidate probabilities with a finite list. With equal spacing and a uniform prior, multiply each candidate’s prior mass by its likelihood. Divide by the sum of those products. Add posterior weights in increasing order until the total reaches 0.025 and 0.975 to locate approximate equal-tail limits.
+
 $$\underbrace{P(\theta \mid \text{data})}_{\text{posterior}} \;\propto\; \underbrace{P(\text{data} \mid \theta)}_{\text{likelihood}} \times \underbrace{P(\theta)}_{\text{prior}}$$
 
 ∝ means "proportional to": multiply first and make the total 1 at the end. You did this in module 21 with two possibilities (infected or not). Now θ can be *any* number.
@@ -75,7 +102,7 @@ posterior = prior * likelihood
 posterior /= posterior.sum()
 print("posterior mean:", (theta * posterior).sum().round(3), "  the data alone say 0.7, the prior alone 0.6")
 fig, ax = plt.subplots(figsize=(6, 3))
-for name, d, c in (("prior", prior, "#8fb3c7"), ("likelihood", likelihood, "#c1440e"), ("posterior", posterior, "#0b5d8c")):
+for name, d, c in (("prior", prior, "#8db8eb"), ("likelihood", likelihood, "#885807"), ("posterior", posterior, "#2868b0")):
     ax.plot(theta, d / d.max(), label=name, color=c)
 ax.set(xlabel="Pregnancy rate θ", yticks=[]); ax.legend(frameon=False); plt.show()
 @end
@@ -115,6 +142,39 @@ The binomial coefficient is left out, because it is the same for every θ and di
 
 ## Conjugate priors: when the algebra is kind
 
+A Beta distribution gives weights to possible proportions between zero and one. Its density is proportional to $p^{a-1}(1-p)^{b-1}$. Multiplying by the likelihood adds exponents, so s successes add to a and f failures to b. The posterior has the same mathematical form. This convenient match is called conjugacy.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="How long does a prior matter?">
+<h4 class="unlisted unnumbered">How long does a prior matter?</h4><p class="study-question">Compare two prior means, 50% from Beta(1,1) and 80% from Beta(8,2). Observe batches in which half the checks pass.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">No records</h5><div class="study-bars"><span>50% prior</span><span class="track" aria-hidden="true"><i style="width:62.50%"></i></span><strong>50</strong><span>80% prior</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>80</strong></div><small>Posterior mean in percent · Scale 0–80</small><p>Divide a by a+b. The second starting distribution puts more weight near high reliability.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">10 records</h5><div class="study-bars"><span>50% prior</span><span class="track" aria-hidden="true"><i style="width:62.50%"></i></span><strong>50</strong><span>80% prior</span><span class="track" aria-hidden="true"><i style="width:81.25%"></i></span><strong>65</strong></div><small>Posterior mean in percent · Scale 0–80</small><p>Five successes and five failures give 13 divided by 20 for the second model.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">90 records</h5><div class="study-bars"><span>50% prior</span><span class="track" aria-hidden="true"><i style="width:62.50%"></i></span><strong>50</strong><span>80% prior</span><span class="track" aria-hidden="true"><i style="width:66.25%"></i></span><strong>53</strong></div><small>Posterior mean in percent · Scale 0–80</small><p>With 45 successes and 45 failures the second mean becomes 53 divided by 100. The two estimates approach each other.</p></div>
+</div></div>
+```
+
+@ex learn-25-m | medium | Update a prior
+Return the posterior mean for Beta(a,b) with s successes in n trials. Reject nonpositive prior shapes and impossible counts.
+@code
+def beta_update(a,b,s,n):
+    # Update a prior
+    pass
+@test
+assert beta_update(8,2,5,10)==.65
+assert beta_update(1,1,0,0)==.5
+assert raises(ValueError,beta_update,0,1,2,4)
+assert raises(ValueError,beta_update,2,3,7,5)
+@hint
+Add failures to b as well as successes to a.
+@sol
+def beta_update(a,b,s,n):
+    if min(a,b)<=0 or not 0<=s<=n:
+        raise ValueError("check inputs")
+    return (a+s)/(a+b+n)
+@why
+The denominator increases by the total number of observations.
+@end
+
 For some pairs the posterior has the same form as the prior, so that updating is just adding.
 
 **Shares:** prior Beta(a, b) + k successes and m failures → posterior **Beta(a + k, b + m)**. The prior acts like a + b animals you saw earlier.
@@ -146,6 +206,24 @@ One daughter with +300 kg makes a bull worth +19; a hundred daughters with +20 m
 @end
 
 ## MCMC: exploring by walking
+
+Imagine two candidate states with target masses 1 and 3. Always propose the other state. From the light state accept a move to the heavy state. From the heavy state accept the reverse move with probability one third. A rejected proposal spends another step at the same state. At equilibrium the flow each way is one quarter per step. This explains why the long-run share of time at the heavy state is three quarters.
+
+@run
+from random import Random
+walk_rng = Random(25)
+mass_demo = [1,3]
+state_demo = 0
+visits_demo = []
+for _ in range(5000):
+    proposal = 1-state_demo
+    if walk_rng.random()<min(1,mass_demo[proposal]/mass_demo[state_demo]):
+        state_demo = proposal
+    visits_demo.append(state_demo)
+print(sum(visits_demo)/len(visits_demo))
+@end
+
+Run several chains from dispersed starting points and inspect whether they explore comparable ranges. Consecutive draws can be similar, reducing effective sample size. An asymmetric proposal requires the reverse-to-forward proposal probability ratio as well as the target ratio.
 
 With 5 unknowns a grid of 100 values each has 10¹⁰ points. **Markov chain Monte Carlo** walks through the space so that it visits each region in proportion to its probability. The **Metropolis** rule is wonderfully simple:
 
@@ -211,6 +289,8 @@ Tiny steps are always accepted but go nowhere; huge steps are always refused. An
 
 ## Gibbs sampling: one unknown at a time
 
+Gibbs sampling replaces a joint draw by a series of conditional draws. For a table with cell weights (3,1) in row A and (2,4) in row B, fixing the first column gives row A probability 3/5. If A is then chosen, the second column has probability 1/4. Use the most recently sampled coordinate for each following draw.
+
 Often the joint posterior is hard, but each parameter *given all the others* is easy. The **Gibbs sampler** draws them in turn. Example: mean and variance of a normal sample.
 
 @run
@@ -230,6 +310,8 @@ print("P(sd > 18)         =", (draws[:, 1] > 18).mean().round(3))
 The last lines show the charm of the method: **any** question about the parameters is answered by counting draws.
 
 ## A prior is a penalty
+
+Taking a negative log turns a product into a sum. Normal observation errors contribute a squared residual cost. A zero-centred normal prior contributes a squared coefficient cost. Optimising that combined expression gives the posterior mode. A full posterior also describes how much uncertainty surrounds it.
 
 Regression with a normal prior $\beta \sim N(0, \tau^2)$ on each effect: the most probable value minimises
 
@@ -280,6 +362,8 @@ For this model the exact answer exists, so why sample? Because you can now chang
 
 ## Hierarchical models: borrowing strength
 
+Consider pen success rates estimated from two and two hundred observations. A shared population distribution lets the smaller pen borrow more information. A hierarchical model learns how much pens vary. A common rate for every pen is complete pooling, while fitting each separately is no pooling.
+
 Ten farms report how many heifers became pregnant. Farm 7 has 2 of 2. Is it the best farm? A **hierarchical model** assumes that the farms are a sample from a population of farms: each has its own rate, but the rates come from a common distribution whose shape is learned from all farms. Small farms are pulled strongly towards the overall mean, large ones hardly.
 
 @run
@@ -296,6 +380,8 @@ for i in (6, 7, 8):
 Estimating the prior from the data is called **empirical Bayes**. It answers the fair objection "where does your prior come from?".
 
 ## Comparing models
+
+A model that can produce many different outcomes spreads its prior predictive probability among them. For equally weighted candidates assigning probabilities 0.1 and 0.5 to our data, the model evidence is their average 0.3. Against a second model assigning 0.2, the evidence ratio is 1.5. Multiply that by the prior model odds to get posterior model odds.
 
 The **Bayes factor** is P(data | model 1) ÷ P(data | model 2). It is an average over the prior and not a maximum, and so it punishes models that are too flexible by themselves.
 
@@ -350,6 +436,34 @@ Call 1/variance the **precision**. For normal prior and data:
 $$\text{posterior precision} = \text{prior precision} + \text{data precision}$$
 
 and the posterior mean is the average of both, weighted by precision. Every new source of information, such as parents, own record, progeny or genotype, adds its precision. That is how a genetic evaluation combines everything known about a bull.
+
+## Test the sampling mechanism
+
+@ex learn-25-h | hard | Include rejected moves
+Implement a two-state Metropolis trace starting at index zero. Always propose the other state, accept when the supplied uniform value is strictly below the acceptance probability and append the current index after every step. Assume positive weights.
+@code
+def two_state(weights,uniforms):
+    # Include rejected moves
+    pass
+@test
+assert two_state([1,3],[.99,.9,.2,.1])==[1,1,0,1]
+assert two_state([1,1],[.3,.4])==[1,0]
+assert two_state([3,1],[])==[]
+@hint
+Append outside the acceptance branch.
+@sol
+def two_state(weights,uniforms):
+    state = 0
+    trace = []
+    for u in uniforms:
+        new = 1-state
+        if u<min(1,weights[new]/weights[state]):
+            state = new
+        trace.append(state)
+    return trace
+@why
+Omitting rejections would make this two-state sequence alternate regardless of the intended target weights.
+@end
 
 ## Practice
 

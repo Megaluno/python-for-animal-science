@@ -334,7 +334,7 @@ Call `savefig` **before** `plt.show()` — after showing, some backends hand you
 
 *Source: Edabit-style (bar chart)*
 
-`composition_plot(seq)` draws one bar per base A, C, G, T (in that order) with heights = counts, colours `green, blue, orange, red`, black edges, the count written above each bar (`ax.text`, centred), y label `"Count"` and title `"Base composition (n=<length>)"`. Return `fig, ax`.
+`composition_plot(seq)` draws one bar per base A, C, G, T (in that order) with heights = counts, colours `navy, royalblue, goldenrod, gold`, black edges, the count written above each bar (`ax.text`, centred), y label `"Count"` and title `"Base composition (n=<length>)"`. Return `fig, ax`.
 
 ```{.python .setup}
 import numpy as np
@@ -356,7 +356,7 @@ def composition_plot(seq):
 ```{.python .tests}
 fig, ax = composition_plot("AAACCGTTTTGA")
 assert [round(p.get_height()) for p in ax.patches] == [4, 2, 2, 4]
-assert [mcolors.to_hex(p.get_facecolor()) for p in ax.patches] == [mcolors.to_hex(c) for c in ["green", "blue", "orange", "red"]]
+assert [mcolors.to_hex(p.get_facecolor()) for p in ax.patches] == [mcolors.to_hex(c) for c in ["navy", "royalblue", "goldenrod", "gold"]]
 assert ax.get_title() == "Base composition (n=12)" and ax.get_ylabel() == "Count"
 assert sorted(t.get_text() for t in ax.texts) == ["2", "2", "4", "4"]
 assert [t.get_text() for t in ax.get_xticklabels()] == ["A", "C", "G", "T"]
@@ -373,7 +373,7 @@ def composition_plot(seq):
     bases = ["A", "C", "G", "T"]
     counts = [seq.count(b) for b in bases]
     fig, ax = plt.subplots(figsize=(4, 3))
-    ax.bar(bases, counts, color=["green", "blue", "orange", "red"], edgecolor="black")
+    ax.bar(bases, counts, color=["navy", "royalblue", "goldenrod", "gold"], edgecolor="black")
     for x, c in zip(bases, counts):
         ax.text(x, c + 0.05 * max(counts), str(c), ha="center")      # a little above the bar
     ax.set_ylabel("Count")
@@ -454,7 +454,7 @@ The skew goes up at G and down at C, so its lowest point marks where the strand 
 
 *Source: GWAS / selection scans*
 
-`manhattan(df, alpha=0.05)` draws −log₁₀(p) against cumulative position (chromosome offsets = sum of previous chromosomes' max positions), one `ax.scatter` **per chromosome** alternating colours `"#1f4e79"` / `"#7fa7d1"`, a red dashed Bonferroni line at −log₁₀(alpha/n), x ticks at the **middle** of each chromosome labelled with the chromosome number, x label `"Chromosome"`, y label `"-log10(p)"`. Return `fig, ax`.
+`manhattan(df, alpha=0.05)` draws −log₁₀(p) against cumulative position (chromosome offsets = sum of previous chromosomes' max positions), one `ax.scatter` **per chromosome** alternating colours `"#0c3262"` / `"#8db8eb"`, a red dashed Bonferroni line at −log₁₀(alpha/n), x ticks at the **middle** of each chromosome labelled with the chromosome number, x label `"Chromosome"`, y label `"-log10(p)"`. Return `fig, ax`.
 
 ```{.python .setup}
 import numpy as np
@@ -478,7 +478,7 @@ def manhattan(df, alpha=0.05):
 fig, ax = manhattan(gw)
 assert len(ax.collections) == 3
 cols = [mcolors.to_hex(c.get_facecolor()[0]) for c in ax.collections]
-assert cols == ["#1f4e79", "#7fa7d1", "#1f4e79"]
+assert cols == ["#0c3262", "#8db8eb", "#0c3262"]
 thr = [l for l in ax.lines if l.get_linestyle() == "--"][0]
 assert np.isclose(thr.get_ydata()[0], -np.log10(0.05 / len(gw)))
 assert [t.get_text() for t in ax.get_xticklabels()] == ["1", "2", "3"]
@@ -507,7 +507,7 @@ def manhattan(df, alpha=0.05):
     d["x"] = d["pos"] + d["chrom"].map(offsets)
     d["y"] = -np.log10(d["p"])
     fig, ax = plt.subplots(figsize=(9, 3.5))
-    colors = ["#1f4e79", "#7fa7d1"]
+    colors = ["#0c3262", "#8db8eb"]
     ticks, labels = [], []
     for k, (chrom, sub) in enumerate(d.groupby("chrom")):
         ax.scatter(sub["x"], sub["y"], s=8, color=colors[k % 2])
@@ -598,7 +598,7 @@ Symmetric limits around 0 keep "white = unrelated" — with a diverging map, asy
 
 *Source: Game (chess)*
 
-`draw_rook(square)` draws an 8 × 8 chessboard with `ax.imshow` (alternating dark/light cells, a1 dark), puts a rook symbol `"♜"` on `square` with `ax.text`, and draws **green hollow circles** (`ax.scatter(..., facecolors="none", edgecolors="lime")`) on every square the rook can reach. Column ticks `a…h`, row ticks `1…8` with row 1 at the **bottom**. Return `fig, ax, moves` where `moves` is the sorted list of reachable squares.
+`draw_rook(square)` draws an 8 × 8 chessboard with `ax.imshow` (alternating dark/light cells, a1 dark), puts a rook symbol `"♜"` on `square` with `ax.text`, and draws **gold hollow circles** (`ax.scatter(..., facecolors="none", edgecolors="gold")`) on every square the rook can reach. Column ticks `a…h`, row ticks `1…8` with row 1 at the **bottom**. Return `fig, ax, moves` where `moves` is the sorted list of reachable squares.
 
 ```{.python .setup}
 import numpy as np
@@ -642,7 +642,7 @@ Three layers: the board (an image), the piece (text), the moves (scatter). Use 0
 :::
 
 ::: {.hint}
-`ax.scatter(xs, ys, facecolors="none", edgecolors="lime")`.
+`ax.scatter(xs, ys, facecolors="none", edgecolors="gold")`.
 :::
 
 ::: {.solution}
@@ -656,7 +656,7 @@ def draw_rook(square):
     ax.text(c, r, "♜", ha="center", va="center", fontsize=22, color="crimson")
     targets = [(c, rr) for rr in range(8) if rr != r] + [(cc, r) for cc in range(8) if cc != c]
     xs, ys = zip(*targets)
-    ax.scatter(xs, ys, s=250, facecolors="none", edgecolors="lime", linewidths=2)
+    ax.scatter(xs, ys, s=250, facecolors="none", edgecolors="gold", linewidths=2)
     ax.set_xticks(range(8)); ax.set_xticklabels(list(cols))
     ax.set_yticks(range(8)); ax.set_yticklabels([str(i) for i in range(1, 9)])
     moves = sorted(cols[x] + str(y + 1) for x, y in targets)
@@ -872,7 +872,7 @@ Refactor: write helper functions `draw_x(ax, data)` that draw into a **given** a
 def _composition(ax, seq):
     bases = ["A", "C", "G", "T"]
     counts = [seq.count(b) for b in bases]
-    ax.bar(bases, counts, color=["green", "blue", "orange", "red"], edgecolor="black")
+    ax.bar(bases, counts, color=["navy", "royalblue", "goldenrod", "gold"], edgecolor="black")
     ax.set_ylabel("Count")
 
 def _manhattan(ax, df, alpha=0.05):
@@ -880,7 +880,7 @@ def _manhattan(ax, df, alpha=0.05):
     d["x"] = d["pos"] + d["chrom"].map(d.groupby("chrom")["pos"].max().cumsum().shift(fill_value=0))
     d["y"] = -np.log10(d["p"])
     for k, (chrom, sub) in enumerate(d.groupby("chrom")):
-        ax.scatter(sub["x"], sub["y"], s=5, color=["#1f4e79", "#7fa7d1"][k % 2])
+        ax.scatter(sub["x"], sub["y"], s=5, color=["#0c3262", "#8db8eb"][k % 2])
     ax.axhline(-np.log10(alpha / len(d)), color="red", linestyle="--")
     ax.set_ylabel("-log10(p)")
 
@@ -1079,7 +1079,7 @@ Use one dictionary breed → colour in **all** panels, so that a colour always m
 ```python
 def dashboard(herd, geno):
     breeds = sorted(herd["breed"].unique())
-    colour = dict(zip(breeds, ["#c1440e", "#0b5d8c", "#3a7d44", "#7a5195", "#b8860b"]))
+    colour = dict(zip(breeds, ["#885807", "#2868b0", "#154985", "#7a5195", "#b8860b"]))
     fig, axes = plt.subplots(2, 2, figsize=(10, 7))
     a, b, c, d = axes.ravel()
 

@@ -6,10 +6,35 @@ A poultry unit logs feeder visits and camera outages. Can we predict which inter
 
 A poultry monitoring team can inspect only a few video intervals. They need a rule they can read, such as checking low visit counts first. A tree chooses such a question by measuring how much less mixed the labels become after a split. Work through every candidate before letting a library choose.
 
+## Ask one question at a time
+
+Draw a box containing six intervals. Put a proposed question above it, such as “were there at most two visits?” Place each interval in exactly one of two smaller boxes. The original box is a node. The question is a split. A terminal box with a prediction is a leaf. A tree with just one split is a stump.
+
+For a classification leaf containing three flagged intervals and one clear interval, the observed positive fraction is 3/4. A majority decision flags the next case. For a numerical outcome with values 3, 4 and 8, the mean five minimises squared error in that leaf. A leaf’s prediction therefore depends on the chosen loss.
+
+@ex learn-34-e | easy | Read a leaf
+Return the empirical positive fraction for a nonempty list of binary outcomes. Return None for an empty leaf.
+@code
+def leaf_share(labels):
+    # Read a leaf
+    pass
+@test
+assert leaf_share([1,1,1,0])==.75
+assert leaf_share([0,0])==0
+assert leaf_share([]) is None
+@hint
+Count positive labels and divide by all examples in the leaf.
+@sol
+def leaf_share(labels):
+    return sum(labels)/len(labels) if labels else None
+@why
+An empty leaf contains no evidence for a probability estimate.
+@end
+
 ## Compare two splits on the same six intervals
 
 ```{=html}
-<figure style="margin:1.6em 0"><svg viewBox="0 0 540 204" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="A split at 2.5 sends two positive cases left and four mixed cases right." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="202" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><path d="M270 50V78H128V110M270 78H412V110" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="163" y="14" width="214" height="44" rx="5" fill="#185e5d"/><text x="270" y="41" font-size="16" fill="white">Visits ≤ 2.5?</text><text x="98" y="92" font-size="16" fill="#153f40">Yes</text><text x="438" y="92" font-size="16" fill="#153f40">No</text><rect x="16" y="108" width="224" height="40" rx="5" fill="#185e5d"/><text x="128" y="133" font-size="16" fill="white">2 review · 0 clear</text><rect x="298" y="108" width="224" height="40" rx="5" fill="#93431e"/><text x="410" y="133" font-size="16" fill="white">1 review · 3 clear</text><text x="128" y="177" font-size="16" fill="#153f40">Impurity 0</text><text x="410" y="177" font-size="16" fill="#153f40">Impurity 0.375</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">The right branch contains four of the six cases, so its impurity receives twice the weight of the left branch.</figcaption></figure>
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 204" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="A split at 2.5 sends two positive cases left and four mixed cases right." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="202" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><path d="M270 50V78H128V110M270 78H412V110" stroke="#154985" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="163" y="14" width="214" height="44" rx="5" fill="#0c3262"/><text x="270" y="41" font-size="16" fill="white">Visits ≤ 2.5?</text><text x="98" y="92" font-size="16" fill="#0b2448">Yes</text><text x="438" y="92" font-size="16" fill="#0b2448">No</text><rect x="16" y="108" width="224" height="40" rx="5" fill="#0c3262"/><text x="128" y="133" font-size="16" fill="white">2 review · 0 clear</text><rect x="298" y="108" width="224" height="40" rx="5" fill="#885807"/><text x="410" y="133" font-size="16" fill="white">1 review · 3 clear</text><text x="128" y="177" font-size="16" fill="#0b2448">Impurity 0</text><text x="410" y="177" font-size="16" fill="#0b2448">Impurity 0.375</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">The right branch contains four of the six cases, so its impurity receives twice the weight of the left branch.</figcaption></figure>
 ```
 
 | Visits | 1 | 2 | 3 | 4 | 5 | 6 |
@@ -56,6 +81,28 @@ A tiny pure leaf should have a tiny effect on the average.
 
 ## Learn a split
 
+**Try a numerical target.** Order feeder intervals by visit count 1, 2, 3 and 4. Their measured delays are 2, 4, 8 and 10 minutes. A single mean six has total squared error 40. Splitting after the second interval gives leaf means 3 and 9. Each observation is one minute from its leaf mean. The total squared error falls to four.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="Where should a stump split?">
+<h4 class="unlisted unnumbered">Where should a stump split?</h4><p class="study-question">For the four delays above, compare the error removed by each midpoint. The parent starts with 40 squared minutes of error.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">After 1</h5><div class="study-bars"><span>Remaining</span><span class="track" aria-hidden="true"><i style="width:51.86%"></i></span><strong>18.67</strong><span>Removed</span><span class="track" aria-hidden="true"><i style="width:59.25%"></i></span><strong>21.33</strong></div><small>Squared minutes of error · Scale 0–36</small><p>The first case is alone. The three others still vary around 7.33 minutes.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">After 2</h5><div class="study-bars"><span>Remaining</span><span class="track" aria-hidden="true"><i style="width:11.11%"></i></span><strong>4</strong><span>Removed</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>36</strong></div><small>Squared minutes of error · Scale 0–36</small><p>Two compact groups form around 3 and 9 minutes. This split removes the most squared error.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">After 3</h5><div class="study-bars"><span>Remaining</span><span class="track" aria-hidden="true"><i style="width:51.86%"></i></span><strong>18.67</strong><span>Removed</span><span class="track" aria-hidden="true"><i style="width:59.25%"></i></span><strong>21.33</strong></div><small>Squared minutes of error · Scale 0–36</small><p>The last case is alone. The first three still vary around 4.67 minutes.</p></div>
+</div></div>
+```
+
+@run
+from statistics import mean
+delays = [2,4,8,10]
+def leaf_sse(group):
+    m = mean(group)
+    return sum((x-m)**2 for x in group)
+for k in range(1,len(delays)):
+    score = leaf_sse(delays[:k])+leaf_sse(delays[k:])
+    print(k+0.5,round(score,3))
+@end
+
 A pure leaf has one class. If fraction p needs review, two independent labels drawn from the leaf disagree with probability p(1−p)+(1−p)p. This is Gini impurity. Compare a parent with the size-weighted impurity of its children. Weighting prevents a tiny perfect leaf from drowning out a large messy one.
 
 @run
@@ -83,6 +130,30 @@ The two orders of disagreement count equally.
 @end
 
 ## Control depth
+
+Adding another split cannot worsen the best possible error on those same training rows if we can keep the original predictions. It may isolate a recording mistake. Tune maximum depth and minimum leaf size on separate sessions. A random forest instead combines many varied trees. Drawing four indices [0, 2, 2, 3] with replacement leaves index 1 out of that tree’s fit. That tree can supply an out-of-bag prediction for index 1.
+
+Averaging helps most when the trees make different errors. If every tree copies the same timestamp artefact, averaging preserves it. Keep an independent evaluation on later recording days. An out-of-bag assessment can still share a camera or a pen with training data.
+
+@ex learn-34-m | medium | Combine tree votes
+A nonempty list contains positive probabilities from different trees. Return (mean probability,decision) with decision one at or above 0.5. Use mean probability before thresholding.
+@code
+def forest_result(probs):
+    # Combine tree votes
+    pass
+@test
+assert forest_result([.25,.75])==(.5,1)
+assert forest_result([0,0,1])[1]==0
+assert forest_result([.4,.4,1])[1]==1
+@hint
+Threshold once after averaging the supplied probabilities.
+@sol
+def forest_result(probs):
+    p = sum(probs)/len(probs)
+    return p,int(p>=.5)
+@why
+Two individual trees can vote negative yet supply enough positive probability for the combined decision to be positive.
+@end
 
 A deep tree can memorise equipment noise. Limit depth or require several training examples per leaf. A **bootstrap** sample draws with replacement. Bagging averages trees trained on different bootstrap samples. A random forest also limits candidate features at a split. The benefit comes from cancelling different errors. Trees making identical mistakes cannot help each other.
 
@@ -114,6 +185,10 @@ Out-of-bag rows can be scored by trees that missed them. Related records may rem
 
 ## Correct mistakes in sequence
 
+Start all four predictions at six. Actual minus predicted gives residuals −4, −2, 2 and 4. A stump predicts the means −3 and 3 in the two halves. At learning rate 0.5 add half the correction to each original prediction. The new predictions are 4.5, 4.5, 7.5 and 7.5. Their squared errors total 13. The next learner fits the remaining misses. A forest averages separate predictions whereas boosting adds successive corrections.
+
+For classification with logistic loss, the negative gradient on the score scale is label minus predicted probability. Adding corrections to scores and then applying the sigmoid keeps probabilities within bounds. A validation curve can tell us when further boosting rounds start fitting noise.
+
 For squared loss, the negative gradient of half the squared error is observed minus predicted. Boosting fits a small tree to these residuals, adds a fraction of its prediction and repeats. XGBoost also uses curvature and penalties to control tree complexity. Choose the stopping round with validation data.
 
 @ex q34-3 | hard | Correction
@@ -134,6 +209,33 @@ def step(p,y,r):
 A correction can decrease a prediction.
 @end
 
+## Evaluate a forest without using each row twice
+
+@ex learn-34-h | hard | Combine out-of-bag predictions
+Each tree is a pair (drawn row indices, predictions for all n rows). Return one mean per row using only trees that omitted that row. Use None when all trees trained on it.
+@code
+def oob_means(n,trees):
+    # Combine out-of-bag predictions
+    pass
+@test
+assert oob_means(3,[([0,0],[9,2,4]),([0,1],[9,9,6])])==[None,2,5]
+assert oob_means(2,[])==[None,None]
+assert oob_means(1,[([],[0])])==[0]
+@hint
+Store a separate list of eligible predictions for each original row.
+@sol
+def oob_means(n,trees):
+    out = [[] for _ in range(n)]
+    for draw,pred in trees:
+        used = set(draw)
+        for i in range(n):
+            if i not in used:
+                out[i].append(pred[i])
+    return [sum(a)/len(a) if a else None for a in out]
+@why
+A row drawn several times is still in the training set. A row outside every eligible assessment needs explicit missing status.
+@end
+
 ## Independent practice
 
 @ex q34-4 | medium | Trace · Impurity
@@ -152,7 +254,7 @@ Imagine two draws with replacement.
 @sol
 choice = 2
 @why
-Half flagged The two orders of disagreement count equally.
+For p equal to one half, the two ordered ways to disagree have probability one quarter each. Their sum of one half is the maximum.
 @end
 
 @ex q34-5 | hard | Diagnose · Find unused pens
@@ -171,7 +273,7 @@ Remove any index used at least once.
 @sol
 choice = 1
 @why
-Sampling with replacement Out-of-bag rows can be scored by trees that missed them. Related records may remain in training.
+Sampling with replacement allows duplicate indices and can leave some rows out. Only trees that omitted a row qualify for its out-of-bag estimate.
 @end
 
 @ex q34-6 | extreme | Challenge · Correction
@@ -190,7 +292,7 @@ Keep the sign of the residual.
 @sol
 choice = 2
 @why
-90% A correction can decrease a prediction.
+A perfect correction would remove the full residual. Scaling it by 0.1 removes one tenth, leaving nine tenths with the original sign.
 @end
 
 ## Projects

@@ -6,6 +6,30 @@ A team wants artificial feeder traces for testing a dashboard. A plausible avera
 
 Suppose two feeders dispense the same daily total in completely different patterns. The dashboard needs realistic peaks, gaps and timing. A model that matches only the total might never exercise its alarm panel. We will first compress two traces, then ask what additional information a generator needs to recreate their variety.
 
+## Copying a record and generating a new one
+
+Start with days described by morning and evening feed totals. A reconstruction task begins with a particular day and asks how faithfully we can reproduce it after compression. Generation begins with a sampled input and asks whether the resulting day resembles the distribution of plausible days. A perfect copier can still be useless for creating new patterns.
+
+A latent variable is a number used inside the model rather than observed directly. A positive timing coordinate could indicate a morning-heavy pattern. The model may instead discover a coordinate that combines several properties. Interpret it by changing one value at a time and observing the output.
+
+@ex learn-42-e | easy | Check a daily total
+Given a list of (morning,evening) quantities, return the daily totals in order. Preserve repeated days.
+@code
+def daily_totals(rows):
+    # Check a daily total
+    pass
+@test
+assert daily_totals([(8,2),(2,8),(5,5)])==[10,10,10]
+assert daily_totals([])==[]
+@hint
+Add within a day.
+@sol
+def daily_totals(rows):
+    return [a+b for a,b in rows]
+@why
+The identical results show exactly what this summary loses about timing.
+@end
+
 ## Recover timing from a short code
 
 | Trace | Morning | Evening | Mean m | Half difference d |
@@ -56,6 +80,10 @@ The total is twice the mean. Bounding the contrast keeps both reconstructed amou
 
 ## Compress and reconstruct
 
+Suppose the input is [8, 2] and a decoder predicts [6, 4]. The reconstruction errors are −2 and 2. Their signed average is zero but the mean of their squares is four. During training, the loss flows back through the decoder and then the encoder. A bottleneck limits how much information can pass between them.
+
+Try a denoising task. Mask a reading in the input but compare the output to the original complete record. A model that just copies the corrupted input cannot recover the missing reading. Use an explicit mask if zero is a legitimate measurement.
+
 An encoder maps many readings to a short latent code. A decoder expands it into a reconstruction. An autoencoder learns both parts to minimise reconstruction error. Keeping only the daily mean is a crude encoder. It loses timing entirely.
 
 @run
@@ -84,6 +112,53 @@ Squaring prevents cancellation.
 
 ## Sampling needs a distribution
 
+**Build a variational code.** Instead of returning one fixed coordinate, an encoder produces a centre μ and a positive spread σ. Draw a standard normal number ε and form $z=\mu+\sigma\epsilon$. With centre 2, spread 0.5 and ε = −1, z is 1.5. Holding the random draw fixed makes it possible to differentiate the calculation with respect to the centre and spread.
+
+For one Gaussian coordinate, its divergence from a standard normal prior is $(\mu^2+\sigma^2-1-\log(\sigma^2))/2$. At μ = 0 and σ = 1 this is zero. At μ = 2 and σ = 1 it is two. Add a weighted divergence term to a reconstruction cost. Raising that weight encourages codes closer to the sampling prior and can reduce the information carried about individual days.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="How much does a shifted code cost?">
+<h4 class="unlisted unnumbered">How much does a shifted code cost?</h4><p class="study-question">Use a unit spread and a fixed reconstruction loss of one. Compare the divergence and combined loss with weight one.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">Centre 0</h5><div class="study-bars"><span>Reconstruction</span><span class="track" aria-hidden="true"><i style="width:33.33%"></i></span><strong>1</strong><span>Divergence</span><span class="track" aria-hidden="true"><i style="width:0.00%"></i></span><strong>0</strong><span>Combined</span><span class="track" aria-hidden="true"><i style="width:33.33%"></i></span><strong>1</strong></div><small>Loss units · Scale 0–3</small><p>The code distribution matches the standard normal prior.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Centre 1</h5><div class="study-bars"><span>Reconstruction</span><span class="track" aria-hidden="true"><i style="width:33.33%"></i></span><strong>1</strong><span>Divergence</span><span class="track" aria-hidden="true"><i style="width:16.67%"></i></span><strong>0.5</strong><span>Combined</span><span class="track" aria-hidden="true"><i style="width:50.00%"></i></span><strong>1.5</strong></div><small>Loss units · Scale 0–3</small><p>The centre contributes half its squared displacement.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Centre 2</h5><div class="study-bars"><span>Reconstruction</span><span class="track" aria-hidden="true"><i style="width:33.33%"></i></span><strong>1</strong><span>Divergence</span><span class="track" aria-hidden="true"><i style="width:66.67%"></i></span><strong>2</strong><span>Combined</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>3</strong></div><small>Loss units · Scale 0–3</small><p>Doubling the displacement quadruples its penalty. A better reconstruction would need to justify the extra cost.</p></div>
+</div></div>
+```
+
+@run
+from math import log
+def gaussian_cost(mu,sigma):
+    variance = sigma**2
+    return (mu**2+variance-1-log(variance))/2
+for spread in [0.1,0.5,1,2]:
+    print(spread,round(gaussian_cost(0,spread),3))
+@end
+
+Even at the correct centre a very narrow distribution can be expensive. In a full variational model the reconstruction term is derived from the chosen probability model for the observations. A squared-error reconstruction is one common choice for continuous quantities.
+
+@ex learn-42-m | medium | Calculate a regularised loss
+Return reconstruction cost plus beta times the one-dimensional divergence above. Raise ValueError for nonpositive spread or negative beta.
+@code
+def vae_cost(reconstruction,mu,sigma,beta):
+    # Calculate a regularised loss
+    pass
+@test
+assert vae_cost(1,0,1,1)==1
+assert vae_cost(1,2,1,.5)==2
+assert raises(ValueError,vae_cost,1,0,0,1)
+@hint
+The formula contains variance while the input gives standard deviation.
+@sol
+def vae_cost(reconstruction,mu,sigma,beta):
+    from math import log
+    if sigma<=0 or beta<0:
+        raise ValueError("scale")
+    v = sigma*sigma
+    return reconstruction+beta*(mu*mu+v-1-log(v))/2
+@why
+Squaring the spread before taking the logarithm keeps both variance terms consistent.
+@end
+
 A decoder trained on arbitrary codes may fail between them. A variational autoencoder encourages codes to follow a chosen reference distribution while learning reconstruction. A normal latent draw can be written μ+σz where z is standard normal. Keeping z separate lets gradients flow through μ and σ.
 
 @ex q42-2 | medium | Sample a code
@@ -106,6 +181,10 @@ Zero spread always gives the centre.
 
 ## Adversarial training
 
+A discriminator gives a probability that a trace is real. If it reports 0.8 for an observed day and 0.3 for a generated day, the classification loss summed over the pair is $-\log(0.8)-\log(0.7)$, about 0.58. A common generator loss on that fake day is $-\log(0.3)$, about 1.20. The two training steps have different targets. Hold one player’s parameters fixed during the other’s update.
+
+Check quality independently of the training loss. Forty early and sixty late reference days give shares 0.4 and 0.6. Generating only early days loses the late mode entirely. Also inspect out-of-range quantities, repeated outputs, nearest matches to training records and downstream performance on withheld observations.
+
 A GAN generator transforms noise into proposed examples. A discriminator learns to distinguish real from generated observations. Alternate their updates. If every output is the same realistic day, the generator has suffered mode collapse. Compare distributions and missing modes on held-out data. Synthetic output may memorise records, so generation alone gives no privacy guarantee.
 
 @ex q42-3 | hard | Count modes
@@ -124,6 +203,29 @@ def coverage(expected,generated):
     return len(set(expected)&set(generated))/len(set(expected))
 @why
 Repeated common days cannot replace missing rare days.
+@end
+
+## Measure a lost pattern
+
+@ex learn-42-h | hard | Compare category distributions
+Given two nonempty lists of category labels, return total variation distance, half the sum of absolute differences between category proportions across the union of labels.
+@code
+def distribution_gap(reference,generated):
+    # Compare category distributions
+    pass
+@test
+assert distribution_gap(["A","B"],["A","A"])==.5
+assert distribution_gap([0],[1])==1
+assert distribution_gap([0,1],[1,0,1,0])==0
+@hint
+Normalise each count by its own sample size, including categories absent on one side.
+@sol
+def distribution_gap(reference,generated):
+    from collections import Counter
+    a,b = Counter(reference),Counter(generated)
+    return sum(abs(a[k]/len(reference)-b[k]/len(generated)) for k in set(a)|set(b))/2
+@why
+The factor of one half prevents counting a loss in one category and the matching gain elsewhere twice.
 @end
 
 ## Independent practice

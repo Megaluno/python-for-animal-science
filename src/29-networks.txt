@@ -8,10 +8,34 @@ A stockperson wants to reach a distant pen using the fewest gate openings. A con
 
 **In this module you will** describe networks with matrices and with NetworkX, find the most important nodes, discover communities, simulate an epidemic, and build a gene co-expression network.
 
+## From a visit log to a network
+
+Write three observed trips A to B, A to B again, and B to C. A list of events has three rows. A network of unique directed routes has two links. A weighted network can retain both links and their trip counts. If the question is how often a route was used, reducing the file to unique links has discarded useful information.
+
+Decide whether an isolated gate belongs in the map. A gate with no recorded trip still matters when checking coverage. Keep the full roster separately so a silent gate does not disappear.
+
+@ex learn-29-e | easy | Count unique destinations
+Given directed (source,target) trips and gate g, count its distinct destinations. Ignore trips back to the same gate.
+@code
+def destinations(trips,g):
+    # Count unique destinations
+    pass
+@test
+assert destinations([("A","B"),("A","B"),("B","A"),("A","A")],"A")==1
+assert destinations([],"Z")==0
+@hint
+Filter by source before taking a set.
+@sol
+def destinations(trips,g):
+    return len({v for u,v in trips if u==g and v!=g})
+@why
+Repeated trips increase link weight but do not add destinations.
+@end
+
 ## Draw four gates and compare routes
 
 ```{=html}
-<figure style="margin:1.6em 0"><svg viewBox="0 0 540 208" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Two routes from A to B. The direct path costs eight metres and the route through C and D costs six." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="206" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><path d="M62 50H478" stroke="#a34a24" stroke-width="4" fill="none" stroke-dasharray=""/><path d="M62 50L162 154H378L478 50" stroke="#186d64" stroke-width="4" fill="none" stroke-dasharray=""/><circle cx="62" cy="50" r="21" fill="#143e43"/><text x="62" y="56" font-size="16" fill="white">A</text><circle cx="162" cy="154" r="21" fill="#143e43"/><text x="162" y="160" font-size="16" fill="white">C</text><circle cx="378" cy="154" r="21" fill="#143e43"/><text x="378" y="160" font-size="16" fill="white">D</text><circle cx="478" cy="50" r="21" fill="#143e43"/><text x="478" y="56" font-size="16" fill="white">B</text><text x="270" y="38" font-size="16" fill="#153f40">8 m</text><text x="78" y="130" font-size="16" fill="#153f40">2 m</text><text x="270" y="182" font-size="16" fill="#153f40">2 m</text><text x="461" y="130" font-size="16" fill="#153f40">2 m</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Count gate transitions, then add distances. The best route depends on the chosen cost.</figcaption></figure>
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 208" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Two routes from A to B. The direct path costs eight metres and the route through C and D costs six." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="206" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><path d="M62 50H478" stroke="#885807" stroke-width="4" fill="none" stroke-dasharray=""/><path d="M62 50L162 154H378L478 50" stroke="#154985" stroke-width="4" fill="none" stroke-dasharray=""/><circle cx="62" cy="50" r="21" fill="#0b2448"/><text x="62" y="56" font-size="16" fill="white">A</text><circle cx="162" cy="154" r="21" fill="#0b2448"/><text x="162" y="160" font-size="16" fill="white">C</text><circle cx="378" cy="154" r="21" fill="#0b2448"/><text x="378" y="160" font-size="16" fill="white">D</text><circle cx="478" cy="50" r="21" fill="#0b2448"/><text x="478" y="56" font-size="16" fill="white">B</text><text x="270" y="38" font-size="16" fill="#0b2448">8 m</text><text x="78" y="130" font-size="16" fill="#0b2448">2 m</text><text x="270" y="182" font-size="16" fill="#0b2448">2 m</text><text x="461" y="130" font-size="16" fill="#0b2448">2 m</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Count gate transitions, then add distances. The best route depends on the chosen cost.</figcaption></figure>
 ```
 
 | Connection | Walking distance (m) | Gate transitions |
@@ -58,6 +82,8 @@ The penalty is applied per crossing regardless of distance.
 
 ## Nodes and edges
 
+For A to B to C in that order, put a one in row A column B and row B column C. Row sums count outgoing links and column sums count incoming ones. Multiplying the adjacency table by itself adds products over intermediate gates. The A,C entry becomes one because there is one two-step walk through B.
+
 A **graph** has **nodes** (farms) and **edges** (sales). An edge can have a direction (from seller to buyer) and a **weight** (number of animals).
 
 @run
@@ -69,7 +95,7 @@ farms = pd.read_csv("data/farms.csv").set_index("farm")
 where = {f: (farms.loc[f, "lon"], farms.loc[f, "lat"]) for f in G}
 size = [20 + 40 * G.in_degree(f) for f in G]
 fig, ax = plt.subplots(figsize=(7, 5))
-nx.draw_networkx(G, where, node_size=size, node_color="#0b5d8c", edge_color="#9fb3bf", arrowsize=7, with_labels=False, ax=ax)
+nx.draw_networkx(G, where, node_size=size, node_color="#2868b0", edge_color="#9fb3bf", arrowsize=7, with_labels=False, ax=ax)
 ax.set_title("Cattle trade; dot size = number of suppliers"); plt.show()
 @end
 
@@ -106,6 +132,17 @@ The number of links is called the **degree**: out-degree for buyers and in-degre
 @end
 
 ## Who is important?
+
+```{=html}
+<div class="study-demo" role="group" aria-label="Who connects a four-gate path?">
+<h4 class="unlisted unnumbered">Who connects a four-gate path?</h4><p class="study-question">Start with A–B–C–D. Count the shortest routes between other pairs that need each gate as an intermediate stop. The second view closes the path into a ring.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">Path</h5><div class="study-bars"><span>A</span><span class="track" aria-hidden="true"><i style="width:0.00%"></i></span><strong>0</strong><span>B</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>2</strong><span>C</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>2</strong><span>D</span><span class="track" aria-hidden="true"><i style="width:0.00%"></i></span><strong>0</strong></div><small>Unnormalised betweenness · Scale 0–2</small><p>B lies between A and C and between A and D. C has two analogous contributions.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Add D–A</h5><div class="study-bars"><span>A</span><span class="track" aria-hidden="true"><i style="width:25.00%"></i></span><strong>0.5</strong><span>B</span><span class="track" aria-hidden="true"><i style="width:25.00%"></i></span><strong>0.5</strong><span>C</span><span class="track" aria-hidden="true"><i style="width:25.00%"></i></span><strong>0.5</strong><span>D</span><span class="track" aria-hidden="true"><i style="width:25.00%"></i></span><strong>0.5</strong></div><small>Unnormalised betweenness · Scale 0–2</small><p>Each opposite pair now has two equal shortest routes. An intermediate gate gets half credit.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">All connected</h5><div class="study-bars"><span>A</span><span class="track" aria-hidden="true"><i style="width:0.00%"></i></span><strong>0</strong><span>B</span><span class="track" aria-hidden="true"><i style="width:0.00%"></i></span><strong>0</strong><span>C</span><span class="track" aria-hidden="true"><i style="width:0.00%"></i></span><strong>0</strong><span>D</span><span class="track" aria-hidden="true"><i style="width:0.00%"></i></span><strong>0</strong></div><small>Unnormalised betweenness · Scale 0–2</small><p>Every pair has a direct link. No gate lies inside a shortest route, even though each now has three neighbours.</p></div>
+</div></div>
+```
+
+Closeness rewards short paths to many nodes. Betweenness rewards being on routes between others. A popularity measure such as PageRank passes a fraction of each node’s score to its destinations and adds a small restart share. On disconnected graphs, decide how to treat unreachable destinations before interpreting any ranking.
 
 | Measure | Question | In an epidemic |
 |---|---|---|
@@ -155,6 +192,31 @@ This is the power method of module 18: r is an eigenvector of the transition mat
 
 ## Shortest paths
 
+Give A–B a cost of eight, A–C two and C–B three. Tentative distances from A are 8 to B and 2 to C. Settle C first. Going through C reaches B for 5, so replace 8 by 5. This replacement is called relaxation. Nonnegative costs ensure a settled minimum cannot later be undercut by a longer route with a negative step.
+
+@ex learn-29-m | medium | Relax one edge
+Given a dictionary of known distances and a nonnegative link cost from a known u to v, return an updated copy. Use the cheaper route. Never modify the original.
+@code
+def relax_once(dist,u,v,cost):
+    # Relax one edge
+    pass
+@test
+d={"A":0,"B":8,"C":2}
+assert relax_once(d,"C","B",3)["B"]==5
+assert d["B"]==8
+assert relax_once(d,"A","D",4)["D"]==4
+assert relax_once(d,"B","C",4)["C"]==2
+@hint
+Use infinity for a destination without a current route.
+@sol
+def relax_once(dist,u,v,cost):
+    result = dist.copy()
+    result[v] = min(result.get(v,float("inf")),dist[u]+cost)
+    return result
+@why
+A candidate adds cost to the distance already travelled. A worse candidate leaves the current best unchanged.
+@end
+
 Without weights, breadth-first search finds them (module 12). With weights, for example km of road, use **Dijkstra**: always continue from the closest node not yet finished.
 
 @ex q29-03 | hard | Dijkstra
@@ -203,6 +265,15 @@ The direct road A–B costs 4, but the detour over C only 3. The method is greed
 
 ## Communities
 
+Suppose two groups each contain a triangle of three gates and a single bridge joins the triangles. Six of seven edges lie within groups. Each group holds half the edge ends. A random pairing based on these shares gives a within-group benchmark of one half. Modularity here is 6/7 minus 1/2, about 0.357.
+
+@run
+from collections import Counter
+edges_demo = [("A","B"),("A","C"),("B","C"),("C","D"),("D","E"),("D","F"),("E","F")]
+degrees = Counter(gate for edge in edges_demo for gate in edge)
+print(degrees,sum(degrees.values()),2*len(edges_demo))
+@end
+
 A **community** is a group with many links inside and few to the outside: friends, herds, gene families. **Modularity** Q compares the links inside groups with the number expected if links were random:
 
 $$Q = \frac{1}{2m}\sum_{ij}\left(A_{ij} - \frac{k_i k_j}{2m}\right)[\text{same group}]$$
@@ -240,6 +311,8 @@ Simply counting inside links would favour one huge group. Subtracting what chanc
 @end
 
 ## Epidemics on a network
+
+A network snapshot loses timing. A message carried from A to B at noon cannot have travelled onwards on a B to C trip that morning. Record time order when studying how a notice could reach different farms. A simulation step should read from one snapshot and write to a new one so loop order alone cannot determine the result.
 
 In the **SIR model** each farm is **S**usceptible, **I**nfected or **R**ecovered. Each day an infected farm passes the disease along each outgoing link with probability β and recovers with probability γ.
 
@@ -288,6 +361,8 @@ Letting a farm infected this morning pass on the disease the same afternoon woul
 
 ## Gene networks
 
+A correlation graph is constructed from a table of observations. If two signals both rise with temperature, they can be strongly correlated without directly influencing one another. Comparing their residuals after accounting for temperature asks how much association remains. Edge selection and the number of comparisons affect the resulting picture.
+
 Genes that rise and fall together over many samples probably work together. Compute all correlations of the expression values, connect pairs above a limit, and look for communities: a **co-expression network**.
 
 ::: {.callout-warning title="A link is not a cause"}
@@ -319,6 +394,32 @@ Repeated encounters measure intensity. Distinct partners measure reach. These an
 ## The maths behind it: friends have more friends
 
 Take a random *link* and look at the farm at its end. Farms with many links are reached more often, so its average degree is $\langle k^2\rangle/\langle k\rangle$, which is larger than the mean degree $\langle k\rangle$. This **friendship paradox** has a practical use: if you have few vaccine doses and no map of the network, ask random farms to name a trading partner, and vaccinate the *partner*. In networks with a few large hubs this is far better than vaccinating at random.
+
+## Check a network representation
+
+@ex learn-29-h | hard | Build a weighted adjacency table
+Use the supplied unique node order. Count repeated directed trips in a square list of lists. Ignore self-trips. Assume every endpoint appears in nodes.
+@code
+def trip_table(nodes,trips):
+    # Build a weighted adjacency table
+    pass
+@test
+assert trip_table(["A","B","C"],[("A","B"),("A","B"),("B","A")])==[[0,2,0],[1,0,0],[0,0,0]]
+assert trip_table(["A"],[("A","A")])==[[0]]
+assert trip_table([],[])==[]
+@hint
+Create each row separately and place the source first.
+@sol
+def trip_table(nodes,trips):
+    pos = {node:i for i,node in enumerate(nodes)}
+    a = [[0]*len(nodes) for _ in nodes]
+    for u,v in trips:
+        if u!=v:
+            a[pos[u]][pos[v]]+=1
+    return a
+@why
+Summing this table should recover the number of non-self trips. An isolated node keeps an empty row and column of zeros.
+@end
 
 ## Practice
 

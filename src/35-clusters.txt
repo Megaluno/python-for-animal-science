@@ -6,6 +6,31 @@ A flock produces thousands of daily grazing durations without labels. Grouping s
 
 No one has labelled grazing days as short or long. A clustering algorithm can create that division even in a continuous population. By carrying out one full iteration ourselves we can see exactly what the labels mean, how starting guesses matter and why a small fitting error is insufficient evidence for biological types.
 
+## What is a group when no one supplied a label?
+
+Write daily grazing durations 8, 9, 10, 28 and 29 on separate cards. Spread them along a ruler. There is a large gap between 10 and 28. Grouping by proximity suggests two groups. If the underlying recording devices changed at noon, those groups could reflect the devices. The algorithm can expose a pattern but cannot name its cause.
+
+Decide whether each point represents a day, an animal or a herd. Seven similar days from one animal give seven points in a day-level analysis. Summarising first gives that animal one point. These analyses weight the evidence differently.
+
+@ex learn-35-e | easy | Find the largest gap
+Given at least two numbers, sort a copy and return the largest difference between adjacent values.
+@code
+def largest_gap(xs):
+    # Find the largest gap
+    pass
+@test
+assert largest_gap([29,9,10,8,28])==18
+assert largest_gap([5,5])==0
+@hint
+Take differences only after sorting.
+@sol
+def largest_gap(xs):
+    ordered = sorted(xs)
+    return max(b-a for a,b in zip(ordered,ordered[1:]))
+@why
+A gap suggests where to investigate. It supplies no evidence by itself for a biological category.
+@end
+
 ## Move two centres by hand
 
 | Duration (minutes) | Distance to 10 | Distance to 30 | Initial assignment |
@@ -59,6 +84,8 @@ The chosen policy leaves an unassigned centre available for the next iteration.
 
 ## Hard groups
 
+For a group [8, 10, 12], a proposed centre 9 has squared deviations 1, 1 and 9. Moving to the mean 10 reduces the total from 11 to 8. Moving to 11 raises it to 11 again. This explains the update in k-means. With an absolute-distance loss the median is an appropriate centre. An isolated day at 100 pulls the mean much further than it pulls the median.
+
 K-means alternates two jobs. Assign each point to the nearest centre, then move each centre to the mean of its members. Each job can only reduce or preserve the sum of squared distances. Starting points matter because the final answer can be a local minimum. Euclidean distance favours compact groups on comparable scales.
 
 @run
@@ -87,6 +114,45 @@ Keeping the index instead of the full record is vector quantisation.
 
 ## How many groups?
 
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 219" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Single-linkage tree for observations at one, two, five and nine. Merge heights one, three and four." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="217" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><path d="M55 25V181H495" stroke="#577493" stroke-width="1.8" fill="none" stroke-dasharray=""/><path d="M110 180V145H220V180 M165 145V75H330V180 M247.5 75V40H440V180" stroke="#2466b6" stroke-width="3" fill="none" stroke-dasharray=""/><path d="M55 100H495" stroke="#b57a00" stroke-width="2" fill="none" stroke-dasharray="6 4"/><text x="110" y="201" font-size="16" fill="#153357">1</text><text x="220" y="201" font-size="16" fill="#153357">2</text><text x="330" y="201" font-size="16" fill="#153357">5</text><text x="440" y="201" font-size="16" fill="#153357">9</text><text x="36" y="150" font-size="16" fill="#153357">1</text><text x="36" y="115" font-size="16" fill="#153357">2</text><text x="36" y="80" font-size="16" fill="#153357">3</text><text x="36" y="45" font-size="16" fill="#153357">4</text><text x="154" y="21" font-size="16" fill="#103c76">Merge distance</text><text x="388" y="91" font-size="16" fill="#153357">Cut</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">At the gold cut, 1 and 2 have joined. The observations at 5 and 9 still stand alone, giving three groups.</figcaption></figure>
+```
+
+**Build a hierarchy.** Start with four separate points at 1, 2, 5 and 9. First merge 1 and 2. Single linkage uses the nearest pair between groups, so distance to 5 is three. Complete linkage uses the furthest pair, giving four. Average linkage gives 3.5. A dendrogram draws each join at its merge distance. Cutting across it at a chosen height determines the groups.
+
+For a point, let a be average distance to other members of its own cluster and b the smallest average distance to another cluster. Silhouette is $(b-a)/\max(a,b)$ for a nonsingleton point when the denominator is positive. For a = 2 and b = 8 the score is 0.75. Near zero signals an ambiguous boundary. A negative value suggests that another group may fit better.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="Which groups are well separated?">
+<h4 class="unlisted unnumbered">Which groups are well separated?</h4><p class="study-question">Compare within-group distance a with nearest other-group distance b. Predict the sign of the silhouette before reading the explanation.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">Well inside</h5><div class="study-bars"><span>Within</span><span class="track" aria-hidden="true"><i style="width:25.00%"></i></span><strong>2</strong><span>Other</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>8</strong></div><small>Mean distance in minutes · Scale 0–8</small><p>The silhouette is (8 − 2)/8 = 0.75. Nearby days are mainly in this group.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Boundary</h5><div class="study-bars"><span>Within</span><span class="track" aria-hidden="true"><i style="width:62.50%"></i></span><strong>5</strong><span>Other</span><span class="track" aria-hidden="true"><i style="width:62.50%"></i></span><strong>5</strong></div><small>Mean distance in minutes · Scale 0–8</small><p>Both mean distances are the same. The silhouette is zero.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Poor fit</h5><div class="study-bars"><span>Within</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>8</strong><span>Other</span><span class="track" aria-hidden="true"><i style="width:25.00%"></i></span><strong>2</strong></div><small>Mean distance in minutes · Scale 0–8</small><p>The score is −0.75. Inspect the assignment and the scale of the features.</p></div>
+</div></div>
+```
+
+@ex learn-35-m | medium | Score a silhouette
+Given a and b as defined above, return the silhouette. Use zero for a singleton or when both distances vanish.
+@code
+def silhouette(a,b,singleton=False):
+    # Score a silhouette
+    pass
+@test
+assert silhouette(2,8)==.75
+assert silhouette(8,2)==-.75
+assert silhouette(0,5,True)==0
+assert silhouette(0,0)==0
+@hint
+Preserve the order of subtraction.
+@sol
+def silhouette(a,b,singleton=False):
+    if singleton or max(a,b)==0:
+        return 0
+    return (b-a)/max(a,b)
+@why
+The sign tells us whether same-group points are closer on average, with a special convention for isolated singletons.
+@end
+
 Hierarchical clustering starts with individual observations and merges groups. Single linkage uses the nearest pair between groups. Complete linkage uses the farthest pair. A chain of intermediate observations can join very different endpoints under single linkage. A dendrogram draws the merging history as a tree. Inspect several cut heights and repeat on different farms.
 
 @ex q35-2 | medium | Two linkages
@@ -110,6 +176,19 @@ The closest pair alone creates a bridge under single linkage.
 
 ## Allow uncertainty
 
+Suppose short and long routines have shares 0.7 and 0.3. At a particular duration their density heights are 0.02 and 0.08 per minute. Multiply by shares to get 0.014 and 0.024. Divide by their sum. The long-routine responsibility is 0.024/0.038, about 0.632. The higher density has overcome the smaller starting share.
+
+@run
+durations_demo = [10,20,30]
+responsibility = [0.1,0.6,0.9]
+mass = sum(responsibility)
+centre_demo = sum(x*r for x,r in zip(durations_demo,responsibility))/mass
+var_demo = sum(r*(x-centre_demo)**2 for x,r in zip(durations_demo,responsibility))/mass
+print(mass,centre_demo,var_demo,mass/len(durations_demo))
+@end
+
+This is one component update in expectation-maximisation. It receives 1.6 effective observations and a new centre of 25 minutes. The next assignment step uses the updated means, variances and shares. In density clustering such as DBSCAN, choose a neighbourhood radius and a minimum count. Dense core points connect groups, nearby border points can join them and isolated observations may remain noise. Always state whether the count includes the point itself.
+
 A Gaussian mixture treats a record as coming from one of several bell curves. Density describes concentration per unit on the horizontal axis. Probability is area under a curve. Multiply each component density at x by its prior share and normalise. The result is a **responsibility**, a fractional assignment. Expectation-maximisation (EM) alternates this calculation with re-estimating parameters from the fractions. Constrain tiny variances to avoid a component collapsing onto one point.
 
 @ex q35-3 | hard | Responsibility
@@ -122,12 +201,40 @@ def share(a,b):
 assert share(3,1)==.75
 assert share(0,0) is None
 @hint
-Divide by total density.
+Consider a uniform distribution over an interval only half a unit wide.
 @sol
 def share(a,b):
     return a/(a+b) if a+b else None
 @why
 Raw density depends on measurement units. The share is dimensionless.
+@end
+
+## Update a soft cluster
+
+@ex learn-35-h | hard | Fractional membership
+For equal-length lists of durations and responsibilities between zero and one, return the weighted centre and weighted population variance. Return None if all weights vanish. Reject unequal lengths or invalid weights.
+@code
+def component_update(values,weights):
+    # Fractional membership
+    pass
+@test
+assert component_update([1,3],[.5,.5])==(2,1)
+assert component_update([2,10],[1,0])==(2,0)
+assert component_update([5],[0]) is None
+assert raises(ValueError,component_update,[1],[2])
+@hint
+Normalise by the component’s total membership twice, once for each moment.
+@sol
+def component_update(values,weights):
+    if len(values)!=len(weights) or any(w<0 or w>1 for w in weights):
+        raise ValueError("weights")
+    m = sum(weights)
+    if not m:
+        return None
+    u = sum(x*w for x,w in zip(values,weights))/m
+    return u,sum(w*(x-u)**2 for x,w in zip(values,weights))/m
+@why
+Using the full sample size would bias the update towards zero for a small component.
 @end
 
 ## Independent practice
@@ -148,7 +255,7 @@ Minimise distance over positions.
 @sol
 choice = 1
 @why
-Group names Keeping the index instead of the full record is vector quantisation.
+Only the names change. Pairwise distances and distances to each assigned centre stay fixed when the labels are permuted consistently.
 @end
 
 @ex q35-5 | hard | Diagnose · Two linkages
@@ -167,7 +274,7 @@ Compare all cross-group pairs.
 @sol
 choice = 2
 @why
-Single The closest pair alone creates a bridge under single linkage.
+Single linkage needs just one close pair to join two groups. A chain of intermediate observations can therefore connect distant ends.
 @end
 
 @ex q35-6 | extreme | Challenge · Responsibility
@@ -186,7 +293,7 @@ Divide by total density.
 @sol
 choice = 1
 @why
-One Raw density depends on measurement units. The share is dimensionless.
+A uniform density of two over the interval from zero to one half encloses an area of one. Density height can exceed one. The total probability stays one.
 @end
 
 ## Projects

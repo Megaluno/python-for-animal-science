@@ -6,10 +6,48 @@ A camera above a feeder records a bright strip against a dark background. Before
 
 A camera frame becomes a grid of numbers before any learning happens. A small patch of bright pixels might show a feeder rim, an animal or sunlight. We first need to see what a filter actually measures. Then we can ask which other images might give the same response.
 
+## Read a picture as an array
+
+A grayscale photograph with two rows and three columns contains six intensity measurements. In an eight-bit image, zero commonly represents black and 255 white. A colour photograph may have a red, green and blue measurement at each position. All three numbers describe the same pixel.
+
+Array indexing starts at zero. In a row-first image `image[1][2]` chooses the second row and third column. Moving down increases the row. Moving right increases the column. A patch is a small rectangle cut from the grid. A kernel is a matching rectangle of weights.
+
+
+:::: {#learn-40-e .exercise level="easy" title="Count input numbers"}
+
+A batch contains b images of height h, width w and c channels. Return the number of scalar channel values.
+
+```{.python .starter}
+def image_values(b,h,w,c):
+    # Count input numbers
+    pass
+```
+
+```{.python .tests}
+assert image_values(1,2,3,1)==6
+assert image_values(4,8,8,3)==768
+```
+
+::: {.hint}
+Count pixels per image before channels and batch size.
+:::
+
+::: {.solution}
+```python
+def image_values(b,h,w,c):
+    return b*h*w*c
+```
+
+Changing the order of the axes changes indexing but preserves the number of stored values.
+:::
+
+::::
+
+
 ## Slide one detector across a toy image
 
 ```{=html}
-<figure style="margin:1.6em 0"><svg viewBox="0 0 540 198" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Columns two and three are highlighted. Their sums are three and eleven. The response is eight." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="196" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><rect x="20" y="32" width="50" height="50" rx="5" fill="#63747e"/><text x="45" y="62" font-size="16" fill="white">1</text><rect x="76" y="32" width="50" height="50" rx="5" fill="#93431e"/><text x="101" y="62" font-size="16" fill="white">1</text><rect x="132" y="32" width="50" height="50" rx="5" fill="#186d64"/><text x="157" y="62" font-size="16" fill="white">5</text><rect x="188" y="32" width="50" height="50" rx="5" fill="#63747e"/><text x="213" y="62" font-size="16" fill="white">5</text><rect x="20" y="88" width="50" height="50" rx="5" fill="#63747e"/><text x="45" y="118" font-size="16" fill="white">1</text><rect x="76" y="88" width="50" height="50" rx="5" fill="#93431e"/><text x="101" y="118" font-size="16" fill="white">2</text><rect x="132" y="88" width="50" height="50" rx="5" fill="#186d64"/><text x="157" y="118" font-size="16" fill="white">6</text><rect x="188" y="88" width="50" height="50" rx="5" fill="#63747e"/><text x="213" y="118" font-size="16" fill="white">5</text><text x="101" y="167" font-size="16" fill="#93431e">−3</text><text x="157" y="167" font-size="16" fill="#186d64">+11</text><text x="379" y="67" font-size="16" fill="#153f40">Second window</text><text x="379" y="103" font-size="23" fill="#166960">11 − 3 = 8</text><text x="379" y="142" font-size="16" fill="#153f40">Strongest rising edge</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Subtract the left column sum from the right one. Repeat after sliding the window one column.</figcaption></figure>
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 198" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Columns two and three are highlighted. Their sums are three and eleven. The response is eight." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="196" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><rect x="20" y="32" width="50" height="50" rx="5" fill="#63747e"/><text x="45" y="62" font-size="16" fill="white">1</text><rect x="76" y="32" width="50" height="50" rx="5" fill="#885807"/><text x="101" y="62" font-size="16" fill="white">1</text><rect x="132" y="32" width="50" height="50" rx="5" fill="#154985"/><text x="157" y="62" font-size="16" fill="white">5</text><rect x="188" y="32" width="50" height="50" rx="5" fill="#63747e"/><text x="213" y="62" font-size="16" fill="white">5</text><rect x="20" y="88" width="50" height="50" rx="5" fill="#63747e"/><text x="45" y="118" font-size="16" fill="white">1</text><rect x="76" y="88" width="50" height="50" rx="5" fill="#885807"/><text x="101" y="118" font-size="16" fill="white">2</text><rect x="132" y="88" width="50" height="50" rx="5" fill="#154985"/><text x="157" y="118" font-size="16" fill="white">6</text><rect x="188" y="88" width="50" height="50" rx="5" fill="#63747e"/><text x="213" y="118" font-size="16" fill="white">5</text><text x="101" y="167" font-size="16" fill="#885807">−3</text><text x="157" y="167" font-size="16" fill="#154985">+11</text><text x="379" y="67" font-size="16" fill="#0b2448">Second window</text><text x="379" y="103" font-size="23" fill="#154985">11 − 3 = 8</text><text x="379" y="142" font-size="16" fill="#0b2448">Strongest rising edge</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Subtract the left column sum from the right one. Repeat after sliding the window one column.</figcaption></figure>
 ```
 
 | Pixel row | Column 1 | Column 2 | Column 3 | Column 4 |
@@ -73,6 +111,10 @@ Each response corresponds to one horizontal filter position.
 
 ## Read the grid
 
+Divide an eight-bit value by 255 to map it to the interval from zero to one. A red pixel [255, 0, 0] becomes [1, 0, 0]. A filter with channel weights [0.5, 0.25, 0.25] returns 0.5 there. At a white pixel it returns one. A 1 × 1 filter can therefore combine colour channels without using neighbouring pixels.
+
+For a 3 × 3 patch with three channels a filter has 27 weights. Add a single bias for 28 parameters per filter. Four different filters give four output channels and 112 learned values. Reusing the weights at every position reduces the parameter count compared with a separate set at every pixel.
+
 Each pixel stores one grey intensity or several colour channels. A batch in Keras often has shape (images, height, width, channels). A tiny filter slides across the grid. Multiply the overlapping entries and sum them. Deep learning libraries typically call this convolution, although without flipping the filter the precise operation is cross-correlation.
 
 
@@ -118,6 +160,65 @@ Constant light disappears under subtraction.
 
 ## Count positions
 
+```{=html}
+<div class="study-demo" role="group" aria-label="How much resolution remains?">
+<h4 class="unlisted unnumbered">How much resolution remains?</h4><p class="study-question">Start with a row of eight pixels. Apply a width-three filter. Compare positions for a step of one or two and a one-pixel border.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">No border</h5><div class="study-bars"><span>Input</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>8</strong><span>Output</span><span class="track" aria-hidden="true"><i style="width:75.00%"></i></span><strong>6</strong></div><small>Positions along one row · Scale 0–8</small><p>The six valid starts are 0 through 5. Each window fits completely.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Step two</h5><div class="study-bars"><span>Input</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>8</strong><span>Output</span><span class="track" aria-hidden="true"><i style="width:37.50%"></i></span><strong>3</strong></div><small>Positions along one row · Scale 0–8</small><p>The three starts are 0, 2 and 4. A window starting at 6 would extend beyond the image.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">One border each side</h5><div class="study-bars"><span>Input</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>8</strong><span>Output</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>8</strong></div><small>Positions along one row · Scale 0–8</small><p>With stride one the padded row has ten entries. Ten minus three plus one restores eight outputs.</p></div>
+</div></div>
+```
+
+For a width W, add padding P on each side. Subtract the filter width K to find how far the first valid window can travel. Divide by the stride S and discard any fractional last move. Add one because the first placement also gives an output. Apply the same reasoning separately to height.
+
+
+```{.python .run}
+def start_positions(width,kernel,stride,pad):
+    return list(range(-pad,width+pad-kernel+1,stride))
+for args_demo in [(8,3,1,0),(8,3,2,0),(8,3,1,1)]:
+    print(args_demo,start_positions(*args_demo))
+```
+
+
+Two successive width-three filters with stride one can see a width-five region of the original signal. The second layer combines three first-layer responses that overlap. The original region that can affect one output is called its receptive field.
+
+
+:::: {#learn-40-m .exercise level="medium" title="Trace the original input region"}
+
+For a list of (kernel width,stride) layers with no dilation, return the receptive field width of one interior output. Start with one original pixel.
+
+```{.python .starter}
+def receptive_width(layers):
+    # Trace the original input region
+    pass
+```
+
+```{.python .tests}
+assert receptive_width([(3,1),(3,1)])==5
+assert receptive_width([(3,2),(3,1)])==7
+assert receptive_width([])==1
+```
+
+::: {.hint}
+Track how far two adjacent responses are separated in original pixels before each layer.
+:::
+
+::: {.solution}
+```python
+def receptive_width(layers):
+    width,jump = 1,1
+    for kernel,stride in layers:
+        width += (kernel-1)*jump
+        jump *= stride
+    return width
+```
+
+A stride changes the spacing for subsequent layers. It does not enlarge the current kernel.
+:::
+
+::::
+
+
 Stride is how far the filter moves between applications. Valid convolution avoids the border when a filter would extend outside. Padding adds a border. A width k fits at positions 0 through n−k inclusive if stride is one. Max pooling retains a local maximum but sacrifices exact location.
 
 
@@ -154,6 +255,10 @@ Integer division counts complete additional moves.
 
 
 ## What the camera actually learned
+
+A classifier returns a class for the frame. A detector returns locations and classes. A segmentation model assigns labels to individual pixels. Evaluate the output that matters. If an animal occupies 5% of the image, labelling every pixel background gives 95% accuracy and no animal mask.
+
+Suppose a reference mask covers 20 pixels, a prediction covers 18 and 15 overlap. The union contains 20 + 18 − 15 = 23 pixels. Intersection over union is 15/23. Dice overlap counts shared pixels twice and divides by the sum of the two mask sizes, giving 30/38. State how empty masks are scored. A held-out camera tests transfer more directly than a second crop of the same frame.
 
 A convolutional neural network (CNN) trains the same filter at every location. Stacking layers lets small edges combine into larger shapes. Classification gives an image label, detection gives boxes and segmentation labels pixels. Split recordings by camera and day before cropping. Nearly identical adjacent frames across splits can give a false sense of accuracy.
 
@@ -196,6 +301,44 @@ Image width changes computation but leaves the parameter count alone.
 [Open in Colab](https://colab.research.google.com/github/Megaluno/python-for-animal-science/blob/main/downloads/40-vision.ipynb) · [Download notebook](downloads/40-vision.ipynb)
 
 Run each cell in order. The notebook includes assertions and a follow-up investigation.
+
+## Diagnose an apparently accurate image model
+
+
+:::: {#learn-40-h .exercise level="hard" title="Audit a foreground mask"}
+
+Given equal-length flat lists of zeroes and ones, return (foreground precision, foreground recall). Use None for each undefined ratio. Reject unequal lengths.
+
+```{.python .starter}
+def mask_rates(truth,pred):
+    # Audit a foreground mask
+    pass
+```
+
+```{.python .tests}
+assert mask_rates([1,1,0],[1,0,0])==(1,.5)
+assert mask_rates([1,0],[0,0])==(None,0)
+assert mask_rates([0,0],[0,0])==(None,None)
+assert raises(ValueError,mask_rates,[1],[])
+```
+
+::: {.hint}
+Count pixels positive in both lists. Compare this with each foreground total separately.
+:::
+
+::: {.solution}
+```python
+def mask_rates(truth,pred):
+    tp = sum(a*b for a,b in zip(truth,pred,strict=True))
+    actual,marked = sum(truth),sum(pred)
+    return (tp/marked if marked else None,tp/actual if actual else None)
+```
+
+A blank prediction misses every actual foreground pixel. Its precision is undefined because it made no positive claim.
+:::
+
+::::
+
 
 ## Independent practice
 

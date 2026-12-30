@@ -6,6 +6,30 @@ Which training resources might a livestock adviser find useful? We will rank fie
 
 An adviser has time for only two training guides between visits. A useful recommender should place relevant guides early. A missing rating could mean the guide was never shown. Treating every blank as dislike would favour material already promoted by the system and make new topics hard to discover.
 
+## Decide what a blank rating means
+
+Make a table with one row per adviser and one column per field guide. A recorded five is a rating. A blank may mean the person never saw the guide, had no time to rate it or chose not to answer. Replacing blanks with zero turns absence of evidence into an invented negative opinion.
+
+An explicit signal is a rating entered deliberately. An implicit signal is a click, download or completed reading. These can reflect availability and position as well as preference. A ranking system first produces eligible candidates, scores each and then decides which ones to show. Filtering out inaccessible guides before ranking prevents unusable recommendations.
+
+@ex learn-43-e | easy | Keep eligible guides
+Given an ordered list of guide IDs and a set of IDs already read, return unread guides in their original order with no duplicates.
+@code
+def unread(ordered,read):
+    # Keep eligible guides
+    pass
+@test
+assert unread(["A","B","B","C"],{"A"})==["B","C"]
+assert unread(["A"],{"A"})==[]
+@hint
+Preserve first occurrences with an insertion-ordered dictionary.
+@sol
+def unread(ordered,read):
+    return [x for x in dict.fromkeys(ordered) if x not in read]
+@why
+A repeated candidate should not consume two places in the shortlist.
+@end
+
 ## Evaluate a ranked list one position at a time
 
 | Rank | Suggested guide | Later judged useful? | Useful so far |
@@ -57,6 +81,19 @@ Only the first relevant result affects this particular metric.
 
 ## Start with a baseline
 
+A guide rated 5 once may rank ahead of a guide averaging 4.6 over 50 ratings. To limit the effect of tiny samples, imagine a starting mean of 4 with the weight of four observations. Adding one five gives $(16+5)/5=4.2$. Adding fifty ratings totalling 230 gives $246/54$, about 4.56. The starting weight should be assessed against later feedback.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="Does one high rating justify first place?">
+<h4 class="unlisted unnumbered">Does one high rating justify first place?</h4><p class="study-question">Keep the observed guide means at 5 and 4.6. Compare the influence of a shared starting mean of four with different weights.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">Weight 0</h5><div class="study-bars"><span>One rating</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>5</strong><span>Fifty ratings</span><span class="track" aria-hidden="true"><i style="width:92.00%"></i></span><strong>4.6</strong></div><small>Adjusted score out of five · Scale 0–5</small><p>The one perfect rating leads on raw averages.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Weight 4</h5><div class="study-bars"><span>One rating</span><span class="track" aria-hidden="true"><i style="width:84.00%"></i></span><strong>4.2</strong><span>Fifty ratings</span><span class="track" aria-hidden="true"><i style="width:91.20%"></i></span><strong>4.56</strong></div><small>Adjusted score out of five · Scale 0–5</small><p>The frequently rated guide keeps more of its measured advantage.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Weight 20</h5><div class="study-bars"><span>One rating</span><span class="track" aria-hidden="true"><i style="width:81.00%"></i></span><strong>4.05</strong><span>Fifty ratings</span><span class="track" aria-hidden="true"><i style="width:88.60%"></i></span><strong>4.43</strong></div><small>Adjusted score out of five · Scale 0–5</small><p>Both estimates move towards four. The single rating now contributes just one part in twenty-one.</p></div>
+</div></div>
+```
+
+For a new adviser, start from an appropriate popularity list or ask for interests. For a new guide, subject labels provide evidence even before it receives a rating. Separate results for new and established advisers in the evaluation.
+
 A ratings matrix has one row per reader and one column per guide. Most entries are missing. An unread guide has no rating. Estimate a guide’s appeal by averaging observed ratings and count them so readers can judge the evidence.
 
 @run
@@ -86,6 +123,36 @@ A true zero still contributes to the denominator.
 
 ## Learn hidden interests
 
+**Learn one hidden coordinate.** Suppose two guides have scalar coordinates 1 and 2. A reader rates them 2 and 5. Ignoring biases for the example, coordinate u predicts ratings u and 2u. Minimise $(2-u)^2+(5-2u)^2+u^2$. Expanding gives $29-24u+6u^2$. Its derivative is $-24+12u$, which vanishes at u = 2.
+
+@run
+ratings_demo = [(1,2),(2,5)]
+for penalty in [0,1,7]:
+    u_demo = sum(v*r for v,r in ratings_demo)/(sum(v*v for v,r in ratings_demo)+penalty)
+    print(penalty,u_demo,[u_demo*v for v,r in ratings_demo])
+@end
+
+Each half of alternating least squares is a problem of this kind with the other side fixed. In several dimensions, solve a small system of equations for each reader. Only recorded pairs supply residuals. Changing the sign of a coordinate for every reader and every guide leaves their products unchanged. Avoid assigning personal traits to an axis without independent evidence.
+
+@ex learn-43-m | medium | Update a reader
+Given observed (guide coordinate,rating) pairs and positive penalty lam, return the optimal scalar reader coordinate with no biases.
+@code
+def reader_coordinate(pairs,lam):
+    # Update a reader
+    pass
+@test
+assert reader_coordinate([(1,2),(2,5)],1)==2
+assert reader_coordinate([],3)==0
+assert reader_coordinate([(-2,3)],2)==-1
+@hint
+Use the sum of products divided by the sum of squared coordinates plus the penalty.
+@sol
+def reader_coordinate(pairs,lam):
+    return sum(v*r for v,r in pairs)/(sum(v*v for v,r in pairs)+lam)
+@why
+A reader with no observations has zero personalised contribution in this model and needs a baseline.
+@end
+
 Matrix factorisation gives each reader and guide a short vector. Their dot product estimates compatibility. Fit only observed entries and penalise large weights. Alternating least squares fixes guide vectors while fitting readers, then switches. Each half is a regression. The whole problem is generally nonconvex.
 
 @ex q43-2 | medium | Affinity
@@ -108,6 +175,10 @@ The score grows when strong interests match.
 
 ## Evaluate the shortlist
 
+Suppose the returned list is [A, B, C] and later assessments identify A and C as useful. Precision at the first useful position is 1/1. Precision at the next useful position is 2/3. Average precision is their sum divided by the total number of useful items, about 0.833. A useful item outside the list contributes zero to this example’s numerator.
+
+For a population report, compute a metric per adviser and average over advisers. This gives quieter users a voice. Also inspect catalogue coverage, the fraction of different eligible items ever shown. A system that serves only the two most popular titles can have high precision and leave entire subjects undiscovered.
+
 Hide later interactions and produce the list using only earlier ones. Precision at k is the share of k suggestions judged relevant. Recall at k is the share of all relevant guides retrieved. Exposure influences ratings, so missing feedback does not guarantee irrelevance. Offer a popularity baseline to new users with no ratings, the cold-start problem.
 
 @ex q43-3 | hard | Precision
@@ -126,6 +197,36 @@ def precision(order,relevant,k):
     return len(set(order[:k])&set(relevant))/k
 @why
 Late results cannot improve early precision.
+@end
+
+## Reward the position of each useful result
+
+@ex learn-43-h | hard | Calculate average precision
+Given a ranked list of unique items and a set of all relevant IDs, sum the precisions at relevant ranks and divide by the number of relevant IDs. Return None if the relevant set is empty.
+@code
+def average_precision(order,relevant):
+    # Calculate average precision
+    pass
+@test
+assert abs(average_precision(["A","B","C"],{"A","C"})-5/6)<1e-8
+assert average_precision(["X","A"],{"A","B"})==.25
+assert average_precision([],{"A"})==0
+assert average_precision(["A"],set()) is None
+@hint
+Increment hits before calculating precision at the current rank.
+@sol
+def average_precision(order,relevant):
+    if not relevant:
+        return None
+    hits = 0
+    total = 0
+    for rank,item in enumerate(order,1):
+        if item in relevant:
+            hits += 1
+            total += hits/rank
+    return total/len(relevant)
+@why
+The denominator includes relevant items that were never returned. Otherwise a single correct suggestion could hide missed material.
 @end
 
 ## Independent practice

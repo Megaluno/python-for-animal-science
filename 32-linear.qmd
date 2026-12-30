@@ -6,7 +6,50 @@ A collar produces two readings, movement and time at the feeder. An observer lab
 
 Two animals can have the same activity label for different reasons. One moved often and another spent longer at the feeder. A linear classifier gives each measurement a weight and adds a starting value. We can inspect precisely which change would reverse its decision and whether that decision deserves confidence.
 
+## Turn an observation into a decision
+
+A collar reports movement and feeder time. Assigning weights is a way to exchange units. A weight of two points per movement unit turns three movement units into six score points. A bias is a fixed starting score, even when both features are zero. Add contributions and compare the total to a threshold.
+
+Keep three objects separate on paper. The score is a number. The predicted label is the result of a decision rule. The observed label comes from an independent record. Only after placing the two labels side by side can we count mistakes.
+
+
+:::: {#learn-32-e .exercise level="easy" title="Include the starting score"}
+
+Given two equal-length lists of inputs and weights and a bias, return their weighted sum including the bias. Require matching lengths.
+
+```{.python .starter}
+def raw_score(xs,weights,bias):
+    # Include the starting score
+    pass
+```
+
+```{.python .tests}
+assert raw_score([2,1],[2,1],-5)==0
+assert raw_score([],[],3)==3
+assert raises(ValueError,raw_score,[1],[],0)
+```
+
+::: {.hint}
+The bias is added once per observation.
+:::
+
+::: {.solution}
+```python
+def raw_score(xs,weights,bias):
+    return bias+sum(x*w for x,w in zip(xs,weights,strict=True))
+```
+
+Every input needs a matching coefficient. Omitting the last feature would move the boundary silently.
+:::
+
+::::
+
+
 ## Find the boundary before fitting a classifier
+
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 250" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Three collar intervals and the zero-score boundary. The second lies exactly on it." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="248" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><path d="M85 22V207H489" stroke="#577493" stroke-width="1.8" fill="none" stroke-dasharray=""/><path d="M85 27L425 207" stroke="#2466b6" stroke-width="3" fill="none" stroke-dasharray=""/><circle cx="221" cy="171" r="6" fill="#b57a00"/><text x="239" y="175" font-size="16" fill="#153357">A</text><circle cx="357" cy="171" r="6" fill="#b57a00"/><text x="375" y="175" font-size="16" fill="#153357">B</text><circle cx="357" cy="135" r="6" fill="#b57a00"/><text x="375" y="139" font-size="16" fill="#153357">C</text><text x="85" y="225" font-size="16" fill="#153357">0</text><text x="221" y="225" font-size="16" fill="#153357">1</text><text x="357" y="225" font-size="16" fill="#153357">2</text><text x="65" y="176" font-size="16" fill="#153357">1</text><text x="65" y="140" font-size="16" fill="#153357">2</text><text x="65" y="104" font-size="16" fill="#153357">3</text><text x="65" y="68" font-size="16" fill="#153357">4</text><text x="65" y="32" font-size="16" fill="#153357">5</text><text x="172" y="18" font-size="16" fill="#153357">Feeder time</text><text x="293" y="243" font-size="16" fill="#153357">Movement</text><text x="188" y="140" font-size="16" fill="#103c76">Quiet</text><text x="393" y="72" font-size="16" fill="#103c76">Active</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">On the line, twice movement plus feeder time equals five. B belongs to the active class by the stated tie rule.</figcaption></figure>
+```
 
 | Interval | Movement x | Feeder time z | Score 2x + z − 5 | Predicted class |
 |---|---|---|---|---|
@@ -68,6 +111,8 @@ An increase of one in feeder time reduces the required movement by half a unit.
 
 ## A weighted vote
 
+For a one-feature classifier with score $2x-4$, the zero boundary is at two. At x = 3 the score is two, yet the point is only one unit from the boundary. Divide by the absolute slope to recover the geometric distance. In several dimensions the length of the weight vector plays the same role. The bias moves the boundary but does not contribute to the vector length.
+
 A **weight** says how far a score moves when one feature increases by one and the others stay fixed. Multiply matching entries, add them and include an intercept b. The boundary w·x+b=0 is a straight line in two dimensions. The vector w points across that line towards increasing scores. Switching minutes to seconds without rescaling weights changes the decision.
 
 
@@ -117,6 +162,60 @@ The empty vector exposes the intercept alone.
 
 ## From mistakes to updates
 
+**Correct one mistake.** Start with weights (0, 0), bias 0 and a training record (2, 1) labelled −1. A tie predicts positive in this example. The perceptron adds learning rate times the true sign times the inputs when the signed margin is nonpositive. With rate 0.5 the weights become (−1, −0.5) and the bias −0.5. The same record now scores −3.
+
+
+```{.python .run}
+def teach_once(weights,bias,x,y,rate):
+    raw = sum(a*b for a,b in zip(weights,x))+bias
+    if y*raw<=0:
+        weights = [a+rate*y*b for a,b in zip(weights,x)]
+        bias += rate*y
+    return weights,bias
+w_demo,b_demo = [0,0],0
+for x_demo,y_demo in [([2,1],-1),([0,1],1),([2,1],-1)]:
+    w_demo,b_demo = teach_once(w_demo,b_demo,x_demo,y_demo,0.5)
+    print(w_demo,b_demo)
+```
+
+
+After the second example the bias and second weight return to zero. The first example is still classified correctly. Change the data so identical inputs carry opposite labels. No deterministic line can classify both correctly. A perceptron can keep cycling in such data. A fixed pass budget and validation become important.
+
+
+:::: {#learn-32-m .exercise level="medium" title="Update a bias and one weight"}
+
+For a scalar input x and label y in {−1,1}, apply the perceptron rule with rate eta if the signed margin is zero or negative. Return (weight,bias).
+
+```{.python .starter}
+def perceptron_step(w,b,x,y,eta):
+    # Update a bias and one weight
+    pass
+```
+
+```{.python .tests}
+assert perceptron_step(0,0,2,-1,.5)==(-1,-.5)
+assert perceptron_step(2,1,1,1,.5)==(2,1)
+assert perceptron_step(-2,1,2,1,1)==(0,2)
+```
+
+::: {.hint}
+Check the signed margin before changing either parameter.
+:::
+
+::: {.solution}
+```python
+def perceptron_step(w,b,x,y,eta):
+    if y*(w*x+b)<=0:
+        return w+eta*y*x,b+eta*y
+    return w,b
+```
+
+The bias behaves like a weight attached to an extra input always equal to one.
+:::
+
+::::
+
+
 Multiply score by true label y to get the signed **functional margin**. Positive means the correct side. Multiplying weights and intercept by ten makes margins ten times larger without moving the boundary. Divide by the length of w for geometric distance. A perceptron corrects a mistake by adding yx to w and y to b. Its score on this example moves in the needed direction by the squared length of x plus one.
 
 
@@ -153,6 +252,19 @@ The target is a buffer of one unit, beyond simply being correct.
 
 
 ## Confidence and restraint
+
+For a binary event, logistic regression uses labels zero and one. For a known positive example the loss is the negative natural logarithm of its predicted probability. If the model assigns 0.9 the loss is about 0.105. At 0.1 it rises to 2.303. For a negative example use the probability of the negative class, one minus the reported positive probability.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="What does confidence cost?">
+<h4 class="unlisted unnumbered">What does confidence cost?</h4><p class="study-question">The observer labelled this interval active. Compare an absolute probability error with the natural-log loss for that same event. Each row has its own loss definition.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">Predict 90%</h5><div class="study-bars"><span>Absolute</span><span class="track" aria-hidden="true"><i style="width:4.34%"></i></span><strong>0.1</strong><span>Log loss</span><span class="track" aria-hidden="true"><i style="width:4.56%"></i></span><strong>0.105</strong></div><small>Loss per interval · Scale 0–2.303</small><p>The prediction assigns most probability to the observed class.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Predict 50%</h5><div class="study-bars"><span>Absolute</span><span class="track" aria-hidden="true"><i style="width:21.71%"></i></span><strong>0.5</strong><span>Log loss</span><span class="track" aria-hidden="true"><i style="width:30.09%"></i></span><strong>0.693</strong></div><small>Loss per interval · Scale 0–2.303</small><p>A fair guess carries log loss ln(2).</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Predict 10%</h5><div class="study-bars"><span>Absolute</span><span class="track" aria-hidden="true"><i style="width:39.08%"></i></span><strong>0.9</strong><span>Log loss</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>2.303</strong></div><small>Loss per interval · Scale 0–2.303</small><p>Confidently assigning little probability to the observed event incurs a steep penalty.</p></div>
+</div></div>
+```
+
+For prediction p and binary outcome y, the derivative of logistic loss with respect to the score simplifies to p minus y. Multiply by each input for the weight gradient. A squared penalty of λ times the sum of squared weights divided by two adds λ times each weight. The intercept is commonly left unpenalised. Fit on training data and use validation data to choose the decision threshold for the cost of missed events and false alarms.
 
 Logistic regression maps a score s to 1/(1+exp(−s)). It models a linear relationship with log odds, the logarithm of p/(1−p). Predicted probabilities need checking against observed frequencies. L2 adds squared weights to the objective. L1 adds absolute weights and can set some to zero. Scale inputs first so the penalty treats comparable changes alike.
 
@@ -193,6 +305,43 @@ def costs(w):
 ```
 
 Squaring charges a particularly high price for one large coefficient.
+:::
+
+::::
+
+
+## Choose a threshold for an explicit cost
+
+
+:::: {#learn-32-h .exercise level="hard" title="Minimise review cost"}
+
+Rows are (probability,actual zero-or-one outcome). Predict one at or above the threshold. A missed positive costs 4 and a false alarm costs 1. Return the least costly threshold from a nonempty candidate list, preferring the larger threshold in a tie.
+
+```{.python .starter}
+def pick_threshold(rows,candidates):
+    # Minimise review cost
+    pass
+```
+
+```{.python .tests}
+assert pick_threshold([(.4,1),(.6,0)],[.4,.5,.7])==.4
+assert pick_threshold([(.9,1),(.1,0)],[.2,.7])==.7
+assert pick_threshold([(.5,0)],[.5,.6])==.6
+```
+
+::: {.hint}
+Build a cost function for one candidate and use a two-part sorting key.
+:::
+
+::: {.solution}
+```python
+def pick_threshold(rows,candidates):
+    def cost(t):
+        return sum(4 if y and p<t else 1 if not y and p>=t else 0 for p,y in rows)
+    return min(candidates,key=lambda t:(cost(t),-t))
+```
+
+Threshold selection turns a probability estimate into a decision. A change in costs can justify a new threshold without refitting the score.
 :::
 
 ::::

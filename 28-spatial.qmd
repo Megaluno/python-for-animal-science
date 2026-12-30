@@ -8,6 +8,45 @@ A pasture sensor goes offline. Three neighbouring probes still report soil moist
 
 **In this module you will** calculate distances on the globe, draw maps, test whether cases cluster, estimate values between measured points, and correct for location in an analysis.
 
+## Choose a location and a denominator
+
+On graph paper mark a water point at (2, 3) and a gate at (5, 7). Move three squares east and four north. The straight-line gap is five squares. If one square means 100 metres, that is 500 metres. A measurement is only interpretable once the coordinate order, scale and unit are known.
+
+A point locates one object. A line represents a route. A polygon encloses an area. A raster is a regular grid of cells, each holding a value over a footprint. Replacing a whole paddock by its centre can obscure conditions near the boundary.
+
+
+:::: {#learn-28-e .exercise level="easy" title="Use a scale"}
+
+Return the straight-line distance in metres between two (x,y) points on a square grid given metres per square.
+
+```{.python .starter}
+def grid_distance(a,b,scale):
+    # Use a scale
+    pass
+```
+
+```{.python .tests}
+assert grid_distance((2,3),(5,7),100)==500
+assert grid_distance((0,0),(0,0),3)==0
+```
+
+::: {.hint}
+Use the two coordinate differences as the sides of a triangle.
+:::
+
+::: {.solution}
+```python
+def grid_distance(a,b,scale):
+    from math import hypot
+    return scale*hypot(a[0]-b[0],a[1]-b[1])
+```
+
+Multiply by the map scale once, after finding distance in squares.
+:::
+
+::::
+
+
 ## Estimate a missing reading from distances
 
 | Sensor | Distance (m) | Reading (%) | Raw inverse-distance weight |
@@ -73,6 +112,8 @@ The explicit tie rule makes the result independent of input order.
 
 ## Where on Earth?
 
+Two coordinate systems may use the same pair of numbers to mean entirely different places. Assigning a coordinate reference system describes existing numbers. Reprojecting converts those numbers. For small-area distances, use a suitable local projection with known linear units. For long distances, account for the curvature of Earth.
+
 A place is given by **latitude** (−90 south pole to +90 north pole) and **longitude** (−180 to +180, from Greenwich). They are angles, not kilometres. One degree of latitude is always about 111 km. One degree of longitude is 111 km at the equator and shrinks to 0 at the poles: 111 × cos(latitude).
 
 ::: {.callout-warning title="Two classic mistakes"}
@@ -127,6 +168,15 @@ Because it is written with NumPy functions, broadcasting gives a whole distance 
 
 ## A first map
 
+```{=html}
+<div class="study-demo" role="group" aria-label="Which paddock looks busiest?">
+<h4 class="unlisted unnumbered">Which paddock looks busiest?</h4><p class="study-question">Both paddocks were monitored for one day. West recorded 12 visits over 2 hectares and East recorded 20 over 10. Change the question and compare the ordering.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">Total visits</h5><div class="study-bars"><span>West</span><span class="track" aria-hidden="true"><i style="width:60.00%"></i></span><strong>12</strong><span>East</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>20</strong></div><small>Units shown on each option · Scale 0–20</small><p>East has more observed visits in total. This matters when planning gate capacity.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Area in hectares</h5><div class="study-bars"><span>West</span><span class="track" aria-hidden="true"><i style="width:10.00%"></i></span><strong>2</strong><span>East</span><span class="track" aria-hidden="true"><i style="width:50.00%"></i></span><strong>10</strong></div><small>Units shown on each option · Scale 0–20</small><p>East offers five times as much area. Raw counts leave this difference hidden.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Visits per hectare</h5><div class="study-bars"><span>West</span><span class="track" aria-hidden="true"><i style="width:30.00%"></i></span><strong>6</strong><span>East</span><span class="track" aria-hidden="true"><i style="width:10.00%"></i></span><strong>2</strong></div><small>Units shown on each option · Scale 0–20</small><p>Divide visits by area within each paddock. West has triple the observed density. Check differences in detection before inferring preference.</p></div>
+</div></div>
+```
+
 `farms.csv` holds 60 invented farms with the number of animals tested and the number of cases of a disease.
 
 
@@ -162,6 +212,54 @@ print("mean distance to the nearest farm:", nearest.mean().round(1), "km")
 
 
 ## Do neighbours resemble each other? Moran's I
+
+Place four adjoining strips in a line with readings 1, 1, 3, 3. Their mean is 2. Adjacent centred products are +1, −1 and +1. Same-side neighbours dominate. Rearrange the strips to 1, 3, 1, 3. Every adjacent product becomes −1. The histogram stays identical. Spatial autocorrelation measures arrangement as well as values.
+
+
+```{.python .run}
+def line_moran(values):
+    centre = sum(values)/len(values)
+    z = [v-centre for v in values]
+    pairs = sum(a*b for a,b in zip(z,z[1:]))
+    return len(z)/(len(z)-1)*pairs/sum(v*v for v in z)
+print(line_moran([1,1,3,3]),line_moran([1,3,1,3]))
+```
+
+
+This uses equal weights for immediately adjacent pairs in a line. Counting both directions doubles the numerator and total weight together. A constant map has no deviations, so the ratio cannot be calculated.
+
+
+:::: {#learn-28-m .exercise level="medium" title="Measure local disagreement"}
+
+For a line of at least two numbers, return half the average squared difference of adjacent pairs.
+
+```{.python .starter}
+def adjacent_gamma(values):
+    # Measure local disagreement
+    pass
+```
+
+```{.python .tests}
+assert abs(adjacent_gamma([1,1,3,3])-2/3)<1e-8
+assert adjacent_gamma([1,3,1,3])==2
+assert adjacent_gamma([2,2])==0
+```
+
+::: {.hint}
+Count gaps, one fewer than positions.
+:::
+
+::: {.solution}
+```python
+def adjacent_gamma(values):
+    return sum((a-b)**2 for a,b in zip(values,values[1:]))/(2*(len(values)-1))
+```
+
+The semivariance increases when neighbouring readings differ sharply.
+:::
+
+::::
+
 
 "Everything is related to everything else, but near things are more related than distant things" is Tobler's first law of geography. **Moran's I** measures it: a correlation between each place and its neighbours.
 
@@ -229,6 +327,8 @@ print("neighbours per farm:", W.sum(1).mean().round(1), " Moran's I =", (60 / W.
 
 
 ## Finding the hot spot
+
+When a map is searched at many candidate centres, a large local contrast may arise by chance. Repeat the entire search on each randomised map and retain its maximum. Compare the observed maximum with those maxima. The randomisation must respect the sampling area and exposure pattern.
 
 Where exactly is the cluster? The **scan statistic** (Kulldorff) lays circles of all sizes around every farm and asks which circle holds more cases than its share of animals explains. For a circle with c cases, where E are expected out of C in total, the score is
 
@@ -300,6 +400,8 @@ You tried hundreds of circles, so the best one *always* looks impressive. For a 
 
 ## Values between the points: interpolation
 
+Build a variogram by sorting pairs into distance bands and computing half the mean squared difference in each. A near-zero jump called the nugget can reflect measurement noise. The plateau is the sill. The distance at which dependence becomes negligible is a practical range. Kriging uses a fitted dependence model to balance nearby evidence, including redundancy between adjacent sensors.
+
 Rain was measured at 20 stations; what fell on your farm? **Inverse distance weighting (IDW)** takes a mean in which close stations count more: $w_i = 1/d_i^{\,p}$, often with p = 2.
 
 
@@ -345,7 +447,7 @@ def idw(xy, values, points, p=2):
     return estimate
 ```
 
-Dividing by the nearest distance keeps the weights between 0 and 1 and avoids overflow for large p. IDW can never predict above the highest station, gives no error bar, and treats five stations on one hill as five independent witnesses. Kriging repairs all three.
+Dividing by the nearest distance keeps the weights between 0 and 1 and avoids overflow for large p. IDW can never predict above the highest station, gives no error bar, and treats five stations on one hill as five independent witnesses. A covariance model can account for that redundancy and supply an estimate of prediction variance.
 :::
 
 ::::
@@ -353,9 +455,13 @@ Dividing by the nearest distance keeps the weights between 0 and 1 and avoids ov
 
 ### The variogram and kriging
 
-The **variogram** shows how unlike two places become with distance: half the mean squared difference of pairs, by distance class. It rises from the **nugget** (noise even at distance 0) to the **sill** (no more relation), which it reaches at the **range**. **Kriging** uses it to give the best weights and an honest error. It is BLUP with "relationship = closeness on the map": the same mathematics as module 26, with farms in place of relatives. The advanced project proves it.
+In an exponential covariance model with scale r, the correlated component falls to about 37% of its starting value at distance r and about 5% at 3r. Its variogram approaches the sill gradually. Some models reach a sill at a finite distance. Always check which definition of range your software uses.
+
+**Kriging** chooses weights from the assumed covariance, making the resulting prediction a spatial version of BLUP. Ordinary kriging requires the weights to sum to one to preserve an unknown constant mean. With two equally informative sites and a symmetric target, each gets half the weight. With clustered sites some weights can be negative. Prediction variance is conditional on the fitted model, so compare claimed uncertainty with errors at held-out locations.
 
 ## With GeoPandas
+
+Check a spatial join using a point inside, a point outside and a point exactly on a fence. A boundary point can intersect two neighbouring polygons and be counted twice. Define a boundary convention before aggregation and check whether the number of unique observation IDs survives.
 
 On your computer, **GeoPandas** handles real map files (shapefiles, GeoJSON), and joins points to regions:
 
@@ -462,6 +568,43 @@ If values have variance σ² and the covariance at distance d is C(d), then half
 $$\gamma(d) = \tfrac12 E\big[(z(s) - z(s+d))^2\big] = \sigma^2 - C(d)$$
 
 "Unlikeness" and "likeness" are two views of one thing. A common model is the exponential one: $C(d) = \sigma^2 e^{-d/r}$. At d = 3r only 5% of the relation is left.
+
+## Build a small empirical variogram
+
+
+:::: {#learn-28-h .exercise level="hard" title="Group pairs by distance"}
+
+Input is a list of (position,value) on a straight transect and a half-open distance band [low,high). Return the semivariance over unordered distinct pairs in the band, or None when none qualify.
+
+```{.python .starter}
+def band_gamma(rows,low,high):
+    # Group pairs by distance
+    pass
+```
+
+```{.python .tests}
+assert band_gamma([(0,2),(1,4),(2,8)],1,2)==5
+assert band_gamma([(0,2),(1,4),(2,8)],2,3)==18
+assert band_gamma([(1,3)],0,5) is None
+```
+
+::: {.hint}
+Visit each pair once, select by separation and square the difference of readings.
+:::
+
+::: {.solution}
+```python
+def band_gamma(rows,low,high):
+    from itertools import combinations
+    sq = [(a-b)**2 for (x,a),(y,b) in combinations(rows,2) if low<=abs(x-y)<high]
+    return sum(sq)/(2*len(sq)) if sq else None
+```
+
+Zero means observed agreement. A distance band without evidence has no estimate.
+:::
+
+::::
+
 
 ## Practice
 

@@ -174,7 +174,30 @@
     const row = el("div", "pc-bar"); row.append(keep, lab, file); host.append(row);
   }
 
+  function makeStudyDemo(panel) {
+    const states = [...panel.querySelectorAll(".study-state")];
+    const options = el("div", "study-options");
+    const display = panel.querySelector(".study-display");
+    const controls = states.map((state, index) => {
+      const title = state.querySelector("h5");
+      const control = button(title.textContent, "study-choice", () => select(index));
+      title.hidden = true;
+      options.append(control);
+      return control;
+    });
+    function select(index) {
+      states.forEach((state, i) => {
+        state.hidden = i !== index;
+        controls[i].setAttribute("aria-pressed", String(i === index));
+      });
+    }
+    display.before(options);
+    select(0);
+    display.setAttribute("aria-live", "polite");
+  }
+
   function init() {
+    document.querySelectorAll(".study-demo").forEach(makeStudyDemo);
     document.querySelectorAll(".exercise").forEach(makeExercise);
     document.querySelectorAll("div.sourceCode:has(> pre.run)").forEach(makeCell);
     const host = document.getElementById("my-progress"); if (host) progressPage(host);

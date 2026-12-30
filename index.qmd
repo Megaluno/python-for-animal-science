@@ -12,14 +12,14 @@ title-block-banner: false
 <p>Learn to code with feed records, field observations and livestock genetics. Build your way from a first calculation to testing a model on a new farm.</p>
 <div class="paths"><a href="01-start.html">Start learning →</a><a href="roadmap.html">Browse modules</a></div>
 <svg viewBox="0 0 760 145" width="100%" aria-hidden="true">
-<circle cx="595" cy="72" r="52" fill="#ffc676"/>
-<path d="M0 68Q145 5 355 86T760 33V145H0" fill="#83b49a"/>
-<path d="M0 122Q204 15 460 87T760 90V145H0" fill="#47866d"/>
-<g fill="#fbe8c6"><path d="M477 87V56L508 35L539 56V98Z"/><path d="M539 56H601V104L539 98Z" fill="#d48352"/><path d="M468 59L508 29H578L610 59H538L508 40L479 59Z" fill="#213f39"/><path d="M494 92V65H520V95Z" fill="#244b40"/><path d="M558 70H571V83H558Z"/></g>
-<path d="M0 90Q210 161 435 103T760 92V145H0" fill="#295d4e"/>
-<g fill="#142f2b" id="heifer"><path d="M105 67Q112 60 128 63L162 65Q171 63 179 56L188 56L200 69L195 75L185 73L173 90L170 113H165L163 91Q144 99 124 90L118 112H113L114 89L109 86L104 110H99L103 84Q101 75 105 67ZM183 58L172 53Q172 60 180 62M187 58L196 53L191 62"/><path d="M108 67Q99 65 98 77L94 97" fill="none" stroke="#142f2b" stroke-width="3"/><path d="M120 63L146 64Q149 73 140 76T131 92L118 88Q114 76 120 63" fill="#fff1d2"/></g>
+<circle cx="595" cy="72" r="52" fill="#ffc845"/>
+<path d="M0 68Q145 5 355 86T760 33V145H0" fill="#8db8eb"/>
+<path d="M0 122Q204 15 460 87T760 90V145H0" fill="#2868b0"/>
+<g fill="#ffe293"><path d="M477 87V56L508 35L539 56V98Z"/><path d="M539 56H601V104L539 98Z" fill="#daa01b"/><path d="M468 59L508 29H578L610 59H538L508 40L479 59Z" fill="#0b2448"/><path d="M494 92V65H520V95Z" fill="#0b2448"/><path d="M558 70H571V83H558Z"/></g>
+<path d="M0 90Q210 161 435 103T760 92V145H0" fill="#154985"/>
+<g fill="#061c3b" id="heifer"><path d="M105 67Q112 60 128 63L162 65Q171 63 179 56L188 56L200 69L195 75L185 73L173 90L170 113H165L163 91Q144 99 124 90L118 112H113L114 89L109 86L104 110H99L103 84Q101 75 105 67ZM183 58L172 53Q172 60 180 62M187 58L196 53L191 62"/><path d="M108 67Q99 65 98 77L94 97" fill="none" stroke="#061c3b" stroke-width="3"/><path d="M120 63L146 64Q149 73 140 76T131 92L118 88Q114 76 120 63" fill="#fff1d2"/></g>
 <use href="#heifer" transform="translate(165 34) scale(.75)"/>
-<path d="M0 108Q195 96 365 123T760 103V146H0" fill="#163e35"/>
+<path d="M0 108Q195 96 365 123T760 103V146H0" fill="#0b2448"/>
 </svg>
 </section>
 ```

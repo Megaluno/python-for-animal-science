@@ -13,6 +13,10 @@ class Page(HTMLParser):
     def handle_starttag(self, tag, attrs):
         d = dict(attrs)
         cls = (d.get('class') or '').split()
+        if 'study-demo' in cls:
+            self.illustrations += 1
+        if 'study-state' in cls:
+            self.scenarios += 1
         if 'exercise' in cls:
             self.tasks.add(d.get('id'))
             if 'quarto-float' in cls:
@@ -29,7 +33,13 @@ class Page(HTMLParser):
 for filename in root.glob('*.html'):
     parser = Page()
     parser.tasks, parser.tests = set(), 0
+    parser.illustrations = parser.scenarios = 0
     parser.feed(filename.read_text(encoding='utf-8'))
+    number = filename.name[:2]
+    if number.isdigit() and 18 <= int(number) <= 45 and 'practice' not in filename.name:
+        required = {f'learn-{number}-{level}' for level in 'emh'}
+        if not required.issubset(parser.tasks) or parser.illustrations < 1 or parser.scenarios < 3:
+            errors.append((filename.name, 'incomplete worked comparison or assessment sequence'))
     if parser.tasks != expected.pop(filename.name,set()) or len(parser.tasks) != parser.tests:
         errors.append((filename.name,'missing exercise or checker'))
 assert not expected, list(expected)

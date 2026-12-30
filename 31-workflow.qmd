@@ -6,10 +6,48 @@ A dairy cooperative wants to predict tomorrow’s milk from records available to
 
 Imagine replaying last Tuesday at 6 pm. A spreadsheet exported on Friday contains both Tuesday’s measurements and Wednesday’s final milk total. A model can exploit any column you give it. The difficult part is reconstructing what a real user could have known at 6 pm, including records that arrived late.
 
+## What does a machine learn from a row?
+
+Suppose Monday’s milk was 16 litres and Tuesday’s was 20. Stand at Monday evening. The input is 16. The answer to be learned is 20. On Tuesday evening a new training pair starts with 20. A two-column training table can therefore be built from one sequence by shifting it a day. Keep the date and cow tag alongside it so you can audit the pairing.
+
+Learning means choosing a rule from examples whose answers are known. Applying the frozen rule to a new case is prediction. A numerical target such as litres gives a regression problem. A category such as “meter offline” gives a classification problem. If the task is to discover groups without supplied answers, the learning problem changes again.
+
+
+:::: {#learn-31-e .exercise level="easy" title="Build a labelled sequence"}
+
+Given consecutive daily volumes from one animal, return pairs of a day’s volume and the following day’s volume. Skip a pair if either value is None. A missing day must never be bridged.
+
+```{.python .starter}
+def tomorrow_pairs(values):
+    # Build a labelled sequence
+    pass
+```
+
+```{.python .tests}
+assert tomorrow_pairs([16,20,None,23,0])==[(16,20),(23,0)]
+assert tomorrow_pairs([1])==[]
+```
+
+::: {.hint}
+Pair neighbouring positions before removing missing values.
+:::
+
+::: {.solution}
+```python
+def tomorrow_pairs(values):
+    return [(a,b) for a,b in zip(values,values[1:]) if a is not None and b is not None]
+```
+
+Dropping missing days first would accidentally teach a two-day transition as a one-day forecast.
+:::
+
+::::
+
+
 ## Build one honest training row
 
 ```{=html}
-<figure style="margin:1.6em 0"><svg viewBox="0 0 540 120" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Timeline showing which information exists by the decision deadline." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="118" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><rect x="10" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="69.5" y="44" font-size="16" fill="white">Tue 12 pm</text><text x="69" y="92" font-size="16" fill="#153f40">Feed known</text><path d="M129 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="142" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="201.5" y="44" font-size="16" fill="white">Tue 6 pm</text><text x="201" y="92" font-size="16" fill="#153f40">Forecast</text><path d="M261 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="274" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="333.5" y="44" font-size="16" fill="white">Wed noon</text><text x="333" y="92" font-size="16" fill="#153f40">Lab arrives</text><path d="M393 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="406" y="18" width="119" height="42" rx="5" fill="#93431e"/><text x="465.5" y="44" font-size="16" fill="white">Wed 6 pm</text><text x="465" y="92" font-size="16" fill="#153f40">Milk known</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Freeze inputs at the forecast time. The laboratory result arrives too late for this prediction.</figcaption></figure>
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 120" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Timeline showing which information exists by the decision deadline." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="118" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><rect x="10" y="18" width="119" height="42" rx="5" fill="#0c3262"/><text x="69.5" y="44" font-size="16" fill="white">Tue 12 pm</text><text x="69" y="92" font-size="16" fill="#0b2448">Feed known</text><path d="M129 39h12" stroke="#154985" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="142" y="18" width="119" height="42" rx="5" fill="#0c3262"/><text x="201.5" y="44" font-size="16" fill="white">Tue 6 pm</text><text x="201" y="92" font-size="16" fill="#0b2448">Forecast</text><path d="M261 39h12" stroke="#154985" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="274" y="18" width="119" height="42" rx="5" fill="#0c3262"/><text x="333.5" y="44" font-size="16" fill="white">Wed noon</text><text x="333" y="92" font-size="16" fill="#0b2448">Lab arrives</text><path d="M393 39h12" stroke="#154985" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="406" y="18" width="119" height="42" rx="5" fill="#885807"/><text x="465.5" y="44" font-size="16" fill="white">Wed 6 pm</text><text x="465" y="92" font-size="16" fill="#0b2448">Milk known</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Freeze inputs at the forecast time. The laboratory result arrives too late for this prediction.</figcaption></figure>
 ```
 
 | Item for Tuesday’s forecast | Available at | Role |
@@ -76,6 +114,10 @@ A valid zero survives. A useful-looking laboratory result arriving tomorrow does
 
 ## Start with the decision
 
+**Define one row before encoding it.** A cow identifier can be a grouping key during validation even if it is excluded from the predictive features. A breed code of 3 does not place that breed three times as far from zero as breed 1. Use a separate indicator for each supported category when no numerical order exists. Write a policy for unseen categories. Missing values may warrant both a training-derived replacement and a separate missingness indicator.
+
+Consider [20, None, 24]. The mean of observed values is 22. Replace the missing value by 22 and attach a flag [0, 1, 0]. A future missing reading uses the same 22 until the next deliberate refit. A future reading of zero is a measurement and gets flag zero.
+
 For an existing herd, hold out the last dates. To serve a new farm, hold out whole farms. To predict an unrelated family, separate relatives. A **sample** is one case, such as a cow on Monday. A **feature** is a fact available at decision time. A **target** is the answer we learn later. Decide on all three before opening a file.
 
 A feature template fixes the order of numbers. For [intake, first lactation, later lactation], a first-lactation cow eating 18 kg becomes [18,1,0]. This is one-hot encoding. A sparse representation saves only nonzero positions. Never use a tag as an ordinary number. Tag 100 is no more similar to 101 than to 300.
@@ -121,6 +163,53 @@ A negative measurement still contains information. Testing for positivity would 
 
 
 ## Who gets to see the answers?
+
+**Trace the pipeline below.** The input mean of 16, 18 and 20 is 18. Subtracting gives −2, 0, 2. StandardScaler uses the square root of the mean squared deviation, $s=\sqrt{8/3}$. Divide each centred input by s to get z. The three z squares total three. The target mean is 24. Subtracting 24 gives −4, 0, 4.
+
+For one scaled feature ridge minimises the sum of squared misses plus α times the squared slope. Differentiate and solve to get $b=\sum z_i(y_i-24)/(\sum z_i^2+\alpha)$. At input 19 the new z is 1/s. The predicted change is $(16/s)(1/s)/(3+1)=1.5$. Add the target mean and recover 25.5.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="How much shrinkage should we apply?">
+<h4 class="unlisted unnumbered">How much shrinkage should we apply?</h4><p class="study-question">Keep the same three training records. Predict the output for input 19 as the ridge penalty grows. The training mean is 24 throughout.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">No penalty</h5><div class="study-bars"><span>Mean rule</span><span class="track" aria-hidden="true"><i style="width:92.31%"></i></span><strong>24</strong><span>Ridge</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>26</strong></div><small>Predicted output in model units · Scale 0–26</small><p>Without a penalty, the line rises by two units between inputs 18 and 19.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Penalty 1</h5><div class="study-bars"><span>Mean rule</span><span class="track" aria-hidden="true"><i style="width:92.31%"></i></span><strong>24</strong><span>Ridge</span><span class="track" aria-hidden="true"><i style="width:98.08%"></i></span><strong>25.5</strong></div><small>Predicted output in model units · Scale 0–26</small><p>The fitted change is multiplied by 3/4. The intercept preserves the training mean at the average input.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Penalty 9</h5><div class="study-bars"><span>Mean rule</span><span class="track" aria-hidden="true"><i style="width:92.31%"></i></span><strong>24</strong><span>Ridge</span><span class="track" aria-hidden="true"><i style="width:94.23%"></i></span><strong>24.5</strong></div><small>Predicted output in model units · Scale 0–26</small><p>Only one quarter of the original change remains. Validation on other records must decide whether this helps.</p></div>
+</div></div>
+```
+
+
+:::: {#learn-31-m .exercise level="medium" title="Calculate a scaled slope"}
+
+Inputs z and y are already centred lists of equal length. For nonnegative penalty return the one-feature ridge slope. If the denominator vanishes return 0.
+
+```{.python .starter}
+def ridge_slope(z,y,penalty):
+    # Calculate a scaled slope
+    pass
+```
+
+```{.python .tests}
+assert ridge_slope([-1,0,1],[-2,0,2],2)==1
+assert ridge_slope([-1,1],[-2,2],0)==2
+assert ridge_slope([0,0],[1,-1],0)==0
+```
+
+::: {.hint}
+The penalty joins the sum of squared inputs in the denominator.
+:::
+
+::: {.solution}
+```python
+def ridge_slope(z,y,penalty):
+    den = sum(a*a for a in z)+penalty
+    return sum(a*b for a,b in zip(z,y))/den if den else 0
+```
+
+A constant centred input gives no information about a slope. This convention chooses zero.
+:::
+
+::::
+
 
 Training estimates parameters. Validation chooses among candidates. A final test estimates performance after choices are frozen. Letting test outcomes influence any choice is **leakage**. Even the mean used to centre a predictor belongs to training. A pipeline bundles preparation and fitting so both are learned anew in each fold.
 
@@ -173,6 +262,20 @@ A new extreme should remain extreme. Fitting on it would pull the centre towards
 
 ## Set a baseline and measure misses
 
+**Compare errors on the same cases.** On three validation days, method A misses by 0, 0 and 6 litres. Method B misses by 2, 2 and 2. Both have mean absolute error 2. Root mean squared error for A is the square root of 12, about 3.46. B has RMSE 2. Choose the criterion before ranking models. Large errors might matter particularly when sizing a tanker.
+
+
+```{.python .run}
+from math import sqrt
+for policy,miss in {"A":[0,0,6],"B":[2,2,2]}.items():
+    mae = sum(abs(e) for e in miss)/len(miss)
+    rmse = sqrt(sum(e*e for e in miss)/len(miss))
+    print(policy,mae,round(rmse,2))
+```
+
+
+To tune a model, repeat the complete fitting process for each candidate on each training fold. Record one validation loss per fold. Average comparable losses, choose one candidate, fit again on development data and evaluate once on the final untouched test set. In a timeline repeat the process using only earlier dates. An unexplained unusually good result is a reason to audit feature availability.
+
 A baseline is a cheap rule to beat. Mean absolute error (MAE) averages the magnitude of the misses and keeps the units of the target. For actual outputs 20 and 26, a constant 23 misses both by 3. The median of training outcomes minimises the sum of absolute deviations. Moving a proposed prediction to the right helps points on its right but hurts points on its left.
 
 
@@ -204,6 +307,44 @@ def baseline(train,test):
 ```
 
 A rare extreme changes the mean much more than the median.
+:::
+
+::::
+
+
+## Audit a model selection decision
+
+
+:::: {#learn-31-h .exercise level="hard" title="Select a stable candidate"}
+
+Given a nonempty dictionary from candidate name to a nonempty list of signed validation errors on the same cases, select the lowest mean absolute error, breaking ties by lowest mean squared error and then alphabetically. Return its name.
+
+```{.python .starter}
+def choose_candidate(scores):
+    # Select a stable candidate
+    pass
+```
+
+```{.python .tests}
+assert choose_candidate({"A":[0,0,6],"B":[2,-2,2]})=="B"
+assert choose_candidate({"B":[1,-2],"A":[-1,2]})=="A"
+assert choose_candidate({"Z":[0,3],"A":[2,2]})=="Z"
+```
+
+::: {.hint}
+Return a tuple in order of importance from a key function.
+:::
+
+::: {.solution}
+```python
+def choose_candidate(scores):
+    def key(name):
+        e = scores[name]
+        return sum(map(abs,e))/len(e),sum(x*x for x in e)/len(e),name
+    return min(scores,key=key)
+```
+
+The square root is increasing, so mean squared error and RMSE rank candidates identically. Never send test errors into this selection function.
 :::
 
 ::::

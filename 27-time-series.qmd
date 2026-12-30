@@ -8,7 +8,49 @@ A dairy manager needs tomorrow’s collection estimate before the tanker leaves.
 
 **In this module you will** handle dates in pandas, split a series into trend, season and rest, measure memory with autocorrelation, forecast with smoothing and ARIMA, and test a forecast fairly.
 
+## What changes when order matters?
+
+Compare two four-day series, [10, 12, 14, 16] and [16, 10, 14, 12]. Both average 13 litres and have the same spread. Only the first rises steadily. In a time series, the position of each observation carries information. Shuffling changes the question.
+
+A lag of one means one measurement interval earlier. With daily data the first lag for Tuesday is Monday. If the instrument skipped Monday, Sunday is the previous recorded row but is two calendar days earlier. Check the calendar before calculating a lag.
+
+
+:::: {#learn-27-e .exercise level="easy" title="Build lagged pairs"}
+
+For a list of equally spaced readings, return (previous,current) pairs from the second reading onwards.
+
+```{.python .starter}
+def lag_pairs(xs):
+    # Build lagged pairs
+    pass
+```
+
+```{.python .tests}
+assert lag_pairs([10,12,16])==[(10,12),(12,16)]
+assert lag_pairs([4])==[]
+```
+
+::: {.hint}
+Shift one copy of the sequence forward by one position.
+:::
+
+::: {.solution}
+```python
+def lag_pairs(xs):
+    return list(zip(xs,xs[1:]))
+```
+
+The first record has no observed predecessor.
+:::
+
+::::
+
+
 ## Replay the decision clock
+
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 198" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Forecast origins move one day at a time. Each prediction uses only two prior days." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="196" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><text x="148" y="32" font-size="15" fill="#103c76">Day 1</text><text x="226" y="32" font-size="15" fill="#103c76">Day 2</text><text x="304" y="32" font-size="15" fill="#103c76">Day 3</text><text x="382" y="32" font-size="15" fill="#103c76">Day 4</text><text x="460" y="32" font-size="15" fill="#103c76">Day 5</text><text x="59" y="73" font-size="16" fill="#153357">Run 1</text><rect x="114" y="49" width="68" height="35" rx="5" fill="#2466b6"/><text x="148" y="71.5" font-size="16" fill="white">10</text><rect x="192" y="49" width="68" height="35" rx="5" fill="#2466b6"/><text x="226" y="71.5" font-size="16" fill="white">12</text><rect x="270" y="49" width="68" height="35" rx="5" fill="#8a5a00"/><text x="304" y="71.5" font-size="16" fill="white">?</text><text x="382" y="73" font-size="16" fill="#153357">·</text><text x="460" y="73" font-size="16" fill="#153357">·</text><text x="59" y="118" font-size="16" fill="#153357">Run 2</text><text x="148" y="118" font-size="16" fill="#153357">·</text><rect x="192" y="94" width="68" height="35" rx="5" fill="#2466b6"/><text x="226" y="116.5" font-size="16" fill="white">12</text><rect x="270" y="94" width="68" height="35" rx="5" fill="#2466b6"/><text x="304" y="116.5" font-size="16" fill="white">14</text><rect x="348" y="94" width="68" height="35" rx="5" fill="#8a5a00"/><text x="382" y="116.5" font-size="16" fill="white">?</text><text x="460" y="118" font-size="16" fill="#153357">·</text><text x="59" y="163" font-size="16" fill="#153357">Run 3</text><text x="148" y="163" font-size="16" fill="#153357">·</text><text x="226" y="163" font-size="16" fill="#153357">·</text><rect x="270" y="139" width="68" height="35" rx="5" fill="#2466b6"/><text x="304" y="161.5" font-size="16" fill="white">14</text><rect x="348" y="139" width="68" height="35" rx="5" fill="#2466b6"/><text x="382" y="161.5" font-size="16" fill="white">12</text><rect x="426" y="139" width="68" height="35" rx="5" fill="#8a5a00"/><text x="460" y="161.5" font-size="16" fill="white">?</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Blue cells hold known volumes in litres. The gold cell is the forecast target. Only reveal its actual value after recording the prediction.</figcaption></figure>
+```
 
 | Target day | Last two available volumes (L) | Forecast (L) | Observed (L) |
 |---|---|---|---|
@@ -73,6 +115,8 @@ Changing the last observation cannot change the prediction already made for it.
 
 ## Dates as an index
 
+Mark each day as observed, truly zero or absent. Summing a day’s volume and averaging a day’s temperature are different resampling operations. A mean of readings taken at uneven intervals can overrepresent a frequently sampled hour. Weight by duration when the target is time spent at each level.
+
 
 ```{.python .run}
 import numpy as np, pandas as pd
@@ -83,7 +127,7 @@ print(milk.loc["2024-02", "milk_kg"].mean().round(1), "kg per day in February 20
 milk = milk.interpolate(limit=3)                 # fill short gaps from the neighbours
 monthly = milk.resample("MS").mean()             # MS = month start
 fig, ax = plt.subplots(figsize=(9, 3))
-ax.plot(milk["milk_kg"], lw=.5, color="#8fb3c7"); ax.plot(monthly["milk_kg"], color="#0b5d8c", marker="o", ms=3)
+ax.plot(milk["milk_kg"], lw=.5, color="#8db8eb"); ax.plot(monthly["milk_kg"], color="#2868b0", marker="o", ms=3)
 ax.set_ylabel("Herd milk (kg per day)"); plt.show()
 ```
 
@@ -135,6 +179,8 @@ def gaps(s):
 
 ## Three ingredients
 
+Imagine a baseline of 20 litres increasing by one per week. On delivery days a regular two-litre dip occurs. In week three the baseline is 22, so a delivery-day observation of 19 has an unexplained remainder of −1. An additive decomposition writes observation = trend + seasonal contribution + remainder. If the swing grows proportionally with the level, consider a multiplicative description for positive data.
+
 $$y_t = \text{trend}_t + \text{season}_t + \text{rest}_t$$
 
 If the seasonal swing grows with the level, multiply instead of adding; that is the same as adding logs.
@@ -148,7 +194,7 @@ parts = seasonal_decompose(monthly["milk_kg"], period=12)
 print(pd.DataFrame({"trend": parts.trend, "season": parts.seasonal, "rest": parts.resid}).iloc[6:10].round(1))
 fig, axes = plt.subplots(3, 1, figsize=(9, 4.5), sharex=True)
 for ax, s, name in zip(axes, (parts.trend, parts.seasonal, parts.resid), ("trend", "season", "rest")):
-    ax.plot(s, color="#0b5d8c"); ax.set_ylabel(name)
+    ax.plot(s, color="#2868b0"); ax.set_ylabel(name)
 fig.tight_layout(); plt.show()
 ```
 
@@ -205,6 +251,8 @@ Over any 7 days in a row the weekly pattern adds up to zero, so it vanishes from
 
 
 ## Memory: autocorrelation
+
+Subtract the overall mean from each reading and compare adjacent deviations. Consecutive positive deviations give a positive product. Alternating signs give negative products. A rising trend can create apparent persistence. First differences [2, 2, 2] remove the linear rise in the opening series, but they also have zero spread, so their correlation is undefined.
 
 The **autocorrelation** at lag k is the correlation of the series with itself k steps earlier. White noise has none. If deviations last for days, the autocorrelation falls slowly.
 
@@ -275,6 +323,57 @@ A peak in the autocorrelation at lag 7 or 12 reveals a season you did not know a
 
 ## Forecasting 1: exponential smoothing
 
+```{=html}
+<div class="study-demo" role="group" aria-label="React to a sudden jump">
+<h4 class="unlisted unnumbered">React to a sudden jump</h4><p class="study-question">The previous level is 10 litres and the next observation is 18. Predict the smoothed level as the weight on the new reading changes.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">Weight 0.1</h5><div class="study-bars"><span>Previous</span><span class="track" aria-hidden="true"><i style="width:55.56%"></i></span><strong>10</strong><span>Observed</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>18</strong><span>Updated</span><span class="track" aria-hidden="true"><i style="width:60.00%"></i></span><strong>10.8</strong></div><small>Volume in litres · Scale 0–18</small><p>Add one tenth of the eight-litre error. Most of the old level remains.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Weight 0.5</h5><div class="study-bars"><span>Previous</span><span class="track" aria-hidden="true"><i style="width:55.56%"></i></span><strong>10</strong><span>Observed</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>18</strong><span>Updated</span><span class="track" aria-hidden="true"><i style="width:77.78%"></i></span><strong>14</strong></div><small>Volume in litres · Scale 0–18</small><p>The new level lies halfway between forecast and observation.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Weight 0.9</h5><div class="study-bars"><span>Previous</span><span class="track" aria-hidden="true"><i style="width:55.56%"></i></span><strong>10</strong><span>Observed</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>18</strong><span>Updated</span><span class="track" aria-hidden="true"><i style="width:95.56%"></i></span><strong>17.2</strong></div><small>Volume in litres · Scale 0–18</small><p>This follows a real jump quickly but also follows an isolated meter error.</p></div>
+</div></div>
+```
+
+Simple smoothing keeps one changing level. Holt adds a changing slope. Holt–Winters adds a seasonal pattern with one state per position in the cycle. Begin with the simplest baseline and test whether the extra states improve forecasts made at the required horizon.
+
+
+:::: {#learn-27-m .exercise level="medium" title="Update a level"}
+
+Return the sequence of updated levels from a starting level. Use weight alpha on each new value and retain the current level for None. Reject weights outside [0,1].
+
+```{.python .starter}
+def smooth_history(level,values,alpha):
+    # Update a level
+    pass
+```
+
+```{.python .tests}
+assert smooth_history(10,[18,None,10],.5)==[14,14,12]
+assert smooth_history(3,[0],1)==[0]
+assert raises(ValueError,smooth_history,1,[],2)
+```
+
+::: {.hint}
+Use the updated value on the next step.
+:::
+
+::: {.solution}
+```python
+def smooth_history(level,values,alpha):
+    if not 0<=alpha<=1:
+        raise ValueError("weight")
+    out = []
+    for value in values:
+        if value is not None:
+            level += alpha*(value-level)
+        out.append(level)
+    return out
+```
+
+A missing observation supplies no new evidence. Zero is a genuine observation.
+:::
+
+::::
+
+
 The simplest sensible forecast: a weighted mean of the past, with weights that fade: $\ell_t = \alpha y_t + (1-\alpha)\ell_{t-1}$. Large α: nervous. Small α: calm. **Holt** adds a trend, **Holt-Winters** a season.
 
 
@@ -331,6 +430,23 @@ A perfect line is continued perfectly, whatever α and β are. Choose α and β 
 
 
 ## Forecasting 2: ARIMA
+
+Read ARIMA(1,1,1) from the middle outwards. Take one difference to describe changes. Use one past change and one previous unexpected error to predict the next change. Add the forecast change back to the last level. A moving-average error term uses past shocks. It serves a different purpose from a rolling average of observations.
+
+
+```{.python .run}
+last_level = 25
+last_change = 2
+last_error = -1
+for horizon in range(1,5):
+    next_change = 0.6*last_change + 0.2*last_error
+    last_level += next_change
+    print(horizon,round(next_change,3),round(last_level,3))
+    last_change,last_error = next_change,0
+```
+
+
+The first predicted change is 1.0 and the second is 0.6. The example uses zero expected future shocks. Realised shocks remain uncertain, which is why a forecast should carry an interval.
 
 - **AR(p)**, autoregressive: today depends on the last p days: $y_t = c + \varphi_1 y_{t-1} + \dots + e_t$
 - **I(d)**, integrated: difference d times first
@@ -409,13 +525,15 @@ def forecast(y, h):
     return np.array(mean), 1.96 * sigma * np.sqrt(np.cumsum(phi ** (2 * np.arange(h))))
 ```
 
-A stationary series forgets: after a while the best forecast is simply the mean, with the normal spread of the series. With φ = 1 (a random walk) the band would grow for ever, like √h.
+For this stationary AR(1) model with an absolute coefficient below one, the effect of the current deviation fades. Long-range forecasts approach the process mean and their uncertainty approaches the process spread. With φ = 1 (a random walk) the band would grow for ever, like √h.
 :::
 
 ::::
 
 
 ## Test a forecast fairly
+
+For a two-day horizon, stand at day three and forecast day five without using day four. Move the origin forward and repeat. Keep the same target dates for all competing methods. Compare errors by season because opposite seasonal errors can cancel in a single mean.
 
 Random cross-validation is **cheating** here: it uses tomorrow to predict yesterday. Use a **rolling origin**: fit on the past, predict the next piece, move forward, repeat. Useful measures: MAE (mean absolute error, in kg) and MASE (MAE divided by the MAE of the naive forecast; below 1 is good).
 
@@ -458,6 +576,43 @@ Changing 100 cannot affect its own forecast. This simple test catches an acciden
 ## The maths behind it: why shocks fade
 
 In an AR(1) a shock of size 1 becomes φ, φ², φ³ … With φ = 0.8 half of it is gone after $\ln 0.5/\ln 0.8 \approx 3.1$ days. This **half-life** is a useful measure of resilience: cows that return quickly to their curve after a hot day or an illness have small φ. Breeders now select for it, using exactly these deviations from the expected lactation curve.
+
+## Backtest at the required horizon
+
+
+:::: {#learn-27-h .exercise level="hard" title="Replay a seasonal baseline"}
+
+For equally spaced values, positive period s and horizon h between 1 and s, predict each eligible target using the observation s steps before it. Begin once the origin has at least s observed values. Return (target index,forecast,actual) triples.
+
+```{.python .starter}
+def seasonal_replay(values,s,h):
+    # Replay a seasonal baseline
+    pass
+```
+
+```{.python .tests}
+assert seasonal_replay([5,6,7,8,9],2,2)==[(3,6,8),(4,7,9)]
+assert seasonal_replay([1,2,4],2,1)==[(2,1,4)]
+assert raises(ValueError,seasonal_replay,[],2,3)
+```
+
+::: {.hint}
+The first origin has zero-based position s minus one. Add h to find the first target.
+:::
+
+::: {.solution}
+```python
+def seasonal_replay(values,s,h):
+    if not 1<=h<=s:
+        raise ValueError("horizon")
+    return [(i,values[i-s],values[i]) for i in range(s+h-1,len(values))]
+```
+
+The forecast refers to the same position in a previous cycle. The horizon restriction keeps that value available at the origin.
+:::
+
+::::
+
 
 ## Practice
 

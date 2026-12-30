@@ -8,10 +8,33 @@ A dispenser repeatedly delivers too much feed. You can change one setting, but t
 
 **In this module you will** compare loss functions, program gradient descent and its faster relatives, see what the step size does, add penalties and limits, and fit a lactation curve.
 
+## Decide what counts as an improvement
+
+A candidate is one possible decision. A constraint says whether we can use it. An objective assigns it a number. For a minimisation problem smaller numbers win. Imagine comparing three feasible settings with errors of −2, 0 and +1 kg. Ordering the signed errors would reward the largest shortage. Decide how to turn a discrepancy into a cost before looking for a minimum.
+
+@ex learn-20-e | easy | Charge for shortages
+A missing kilogram costs three units and an extra kilogram costs one. Return the loss for a delivery against a target.
+@code
+def delivery_loss(delivered,target):
+    # Charge for shortages
+    pass
+@test
+assert delivery_loss(8,10)==6
+assert delivery_loss(12,10)==2
+assert delivery_loss(10,10)==0
+@hint
+Test which side of the target the delivery lies on.
+@sol
+def delivery_loss(delivered,target):
+    return 3*(target-delivered) if delivered<target else delivered-target
+@why
+Changing the relative costs changes which errors matter most.
+@end
+
 ## Find the best feasible setting
 
 ```{=html}
-<figure style="margin:1.6em 0"><svg viewBox="0 0 540 235" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="The lowest permitted loss is one at setting five. The unconstrained minimum at six is beyond the limit." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="233" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><rect x="322" y="21" width="194" height="164" fill="#fde9d2"/><path d="M54 26V185H515" stroke="#506b70" stroke-width="2" fill="none" stroke-dasharray=""/><path d="M82 32 Q282 202 482 168" stroke="#186d64" stroke-width="3" fill="none" stroke-dasharray=""/><path d="M322 20V185" stroke="#a54720" stroke-width="2" fill="none" stroke-dasharray="5 4"/><circle cx="82" cy="32" r="5" fill="#c45324"/><text x="82" y="210" font-size="16" fill="#153f40">3</text><circle cx="162" cy="117" r="5" fill="#c45324"/><text x="162" y="210" font-size="16" fill="#153f40">4</text><circle cx="242" cy="168" r="5" fill="#c45324"/><text x="242" y="210" font-size="16" fill="#153f40">5</text><circle cx="322" cy="185" r="5" fill="#c45324"/><text x="322" y="210" font-size="16" fill="#153f40">6</text><circle cx="402" cy="168" r="5" fill="#c45324"/><text x="402" y="210" font-size="16" fill="#153f40">7</text><circle cx="482" cy="117" r="5" fill="#c45324"/><text x="482" y="210" font-size="16" fill="#153f40">8</text><text x="31" y="35" font-size="16" fill="#153f40">9</text><text x="31" y="173" font-size="16" fill="#153f40">1</text><text x="31" y="191" font-size="16" fill="#153f40">0</text><text x="191" y="31" font-size="16" fill="#153f40">Allowed settings</text><text x="417" y="50" font-size="16" fill="#93431e">Beyond limit</text><text x="400" y="96" font-size="16" fill="#93431e">Minimum at 6</text><text x="191" y="137" font-size="16" fill="#153f40">Best allowed at 5</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Loss is plotted against setting. Only the pale green side and its boundary are feasible.</figcaption></figure>
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 235" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="The lowest permitted loss is one at setting five. The unconstrained minimum at six is beyond the limit." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="233" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><rect x="322" y="21" width="194" height="164" fill="#fff6dd"/><path d="M54 26V185H515" stroke="#506b70" stroke-width="2" fill="none" stroke-dasharray=""/><path d="M82 32 Q282 202 482 168" stroke="#154985" stroke-width="3" fill="none" stroke-dasharray=""/><path d="M322 20V185" stroke="#885807" stroke-width="2" fill="none" stroke-dasharray="5 4"/><circle cx="82" cy="32" r="5" fill="#daa01b"/><text x="82" y="210" font-size="16" fill="#0b2448">3</text><circle cx="162" cy="117" r="5" fill="#daa01b"/><text x="162" y="210" font-size="16" fill="#0b2448">4</text><circle cx="242" cy="168" r="5" fill="#daa01b"/><text x="242" y="210" font-size="16" fill="#0b2448">5</text><circle cx="322" cy="185" r="5" fill="#daa01b"/><text x="322" y="210" font-size="16" fill="#0b2448">6</text><circle cx="402" cy="168" r="5" fill="#daa01b"/><text x="402" y="210" font-size="16" fill="#0b2448">7</text><circle cx="482" cy="117" r="5" fill="#daa01b"/><text x="482" y="210" font-size="16" fill="#0b2448">8</text><text x="31" y="35" font-size="16" fill="#0b2448">9</text><text x="31" y="173" font-size="16" fill="#0b2448">1</text><text x="31" y="191" font-size="16" fill="#0b2448">0</text><text x="191" y="31" font-size="16" fill="#0b2448">Allowed settings</text><text x="417" y="50" font-size="16" fill="#885807">Beyond limit</text><text x="400" y="96" font-size="16" fill="#885807">Minimum at 6</text><text x="191" y="137" font-size="16" fill="#0b2448">Best allowed at 5</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Loss is plotted against setting. Only the pale blue side and its boundary are feasible.</figcaption></figure>
 ```
 
 | Setting x | Error x − 6 | Squared loss | Permitted? |
@@ -60,6 +83,15 @@ Projection keeps the update feasible even when the unconstrained optimum lies ou
 
 ## Loss functions: what counts as bad?
 
+```{=html}
+<div class="study-demo" role="group" aria-label="Which setting should the dispenser use?">
+<h4 class="unlisted unnumbered">Which setting should the dispenser use?</h4><p class="study-question">Observed demands are 4, 4 and 10 kg. Compare the total errors across the three days. Lower is better within each measure.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">Supply 4</h5><div class="study-bars"><span>Absolute</span><span class="track" aria-hidden="true"><i style="width:16.67%"></i></span><strong>6</strong><span>Squared</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>36</strong></div><small>Total loss in the stated measure · Scale 0–36</small><p>Two exact days and one six-kilogram shortage. The median minimises absolute loss.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Supply 6</h5><div class="study-bars"><span>Absolute</span><span class="track" aria-hidden="true"><i style="width:22.22%"></i></span><strong>8</strong><span>Squared</span><span class="track" aria-hidden="true"><i style="width:66.67%"></i></span><strong>24</strong></div><small>Total loss in the stated measure · Scale 0–36</small><p>Two overages of two and one shortage of four. The arithmetic mean minimises squared loss.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Supply 8</h5><div class="study-bars"><span>Absolute</span><span class="track" aria-hidden="true"><i style="width:27.78%"></i></span><strong>10</strong><span>Squared</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>36</strong></div><small>Total loss in the stated measure · Scale 0–36</small><p>The two overages outweigh the benefit on the high-demand day. Compare each measure across settings, since their units differ.</p></div>
+</div></div>
+```
+
 A **loss** turns "how wrong am I?" into one number. The choice decides what the model cares about. Which single number describes the weights 200, 210, 220 and 600 best?
 
 @run
@@ -103,6 +135,8 @@ The strange $-\frac12 d$ makes both pieces meet with the same height **and** the
 
 ## Gradient descent
 
+At x = 4 on the curve $(x-1)^2$, the slope is 6. Subtract 0.1 times 6 to reach 3.4. The new loss is 5.76 instead of 9. Subtracting the slope is a local instruction. Check the actual objective after each update, especially when a curve is steep in one direction and flat in another.
+
 The gradient points uphill, so walk the other way:
 
 $$\boldsymbol\theta \leftarrow \boldsymbol\theta - \eta\,\nabla L(\boldsymbol\theta)$$
@@ -135,7 +169,7 @@ X, Y = np.meshgrid(np.linspace(-1, 10, 80), np.linspace(-1.3, 1.3, 80))
 fig, ax = plt.subplots(figsize=(8, 2.8))
 ax.contour(X, Y, f(X, Y), levels=np.geomspace(.1, 60, 12), cmap="Greys")
 p = descend(lambda v: A @ v, np.array([9.0, 1.0]), 0.095, 40)
-ax.plot(p[:, 0], p[:, 1], "o-", ms=3, color="#c1440e")
+ax.plot(p[:, 0], p[:, 1], "o-", ms=3, color="#885807")
 ax.set_title("Zigzag in a narrow valley"); plt.show()
 @end
 
@@ -169,6 +203,8 @@ Always look at the list of losses. Falling and flattening is good, rising means 
 @end
 
 ## Stochastic gradient descent: learn from a handful
+
+For a constant forecast x and half squared loss, each day contributes slope x minus demand. At x = 6 the three slopes above are 2, 2 and −4. The full gradient is zero, yet one randomly selected day can still move the forecast. A batch averages several slopes. Momentum retains part of a previous direction. Adam also tracks recent squared slopes to scale each coordinate.
 
 With a million animals each step is expensive. **SGD** uses a small random **batch** for each step. The direction is noisy but right on average, and you can take thousands of steps in the time of one full pass. One pass over all the data is called an **epoch**.
 
@@ -222,6 +258,27 @@ Across the valley the gradients change sign and cancel out; along the valley the
 
 ## Newton and BFGS: use the curvature
 
+Newton estimates where a sloping line fitted to the derivative reaches zero. Divide the slope by curvature. For the quadratic above the curvature is 2, so the step from 4 is 6/2 = 3 and we land at 1. Near zero curvature this division can produce a huge step. BFGS learns a curvature approximation from successive positions and slopes. A line search can shrink a proposed move until the loss improves.
+
+@ex learn-20-m | medium | Compare one update
+For loss (x−target) squared return the pair of next positions from gradient descent with step eta and from Newton’s rule.
+@code
+def compare_step(x,target,eta):
+    # Compare one update
+    pass
+@test
+assert compare_step(4,1,0.1)==(3.4,1)
+assert compare_step(0,2,0.25)==(1,2)
+@hint
+The second derivative here is two.
+@sol
+def compare_step(x,target,eta):
+    slope = 2*(x-target)
+    return x-eta*slope,x-slope/2
+@why
+Newton reaches the minimum in one move for this particular quadratic.
+@end
+
 Newton's method divides the gradient by the curvature: $\boldsymbol\theta \leftarrow \boldsymbol\theta - \mathbf H^{-1}\nabla L$. In a bowl it lands on the bottom in **one** step. But the Hessian of a million parameters has 10¹² entries. **BFGS** builds a cheap estimate of the curvature from the gradients it has already seen, and **L-BFGS** remembers only the last few. For small and medium problems use SciPy:
 
 @run
@@ -234,6 +291,8 @@ for method in ("Nelder-Mead", "BFGS", "L-BFGS-B"):
 
 ## Convex or not?
 
+Draw a straight chord between any two points on a convex loss curve. The intervening curve stays below or on that chord. A bowl has this property. Two separated wells cannot have it. Starting near different wells can give different local solutions, so compare several starting points and verify the constraints.
+
 A function is **convex** if a straight line between any two of its points never runs below the curve, like a bowl. Then every local minimum is *the* minimum, and the start does not matter. Linear and logistic regression are convex. Neural networks and mixture models are not: try several starts and keep the best.
 
 @run
@@ -243,6 +302,8 @@ for start in (-4, -1, 0, 2, 5):
 @end
 
 ## Penalties: pay for large numbers
+
+Fit one coefficient w to a noisy estimate of 4. Penalised loss $(w-4)^2+3w^2$ has slope $2(w-4)+6w$. Set that slope to zero to get w = 1. This is ridge shrinkage. An absolute penalty instead has a corner at zero. Weak signals can land exactly at that corner, which is why lasso can remove a feature.
 
 Adding a penalty keeps the parameters small and the model calm. This is called **regularization**.
 
@@ -294,6 +355,17 @@ Updating the residual instead of recalculating it makes each step cheap. This is
 
 ## Limits: optimization with constraints
 
+Imagine two stores sharing ten kilograms. If one receives x the other receives 10 − x. Substitution removes the equality constraint. For target amounts 7 and 5, the two squared misses become $(x-7)^2+(5-x)^2$. Their total is smallest at six. Each store falls one kilogram short. A multiplier describes how the optimal cost changes as we loosen the total budget, with sign determined by the constraint convention.
+
+@run
+for stock in (9,10,11,12):
+    choices = [(x,stock-x) for x in range(stock+1)]
+    def cost_demo(pair):
+        return (pair[0]-7)**2+(pair[1]-5)**2
+    winner = min(choices,key=cost_demo)
+    print(stock,winner,cost_demo(winner))
+@end
+
 You want the highest total breeding value, but not too much inbreeding. A **Lagrange multiplier** turns the limit into a price: maximise *value − price × inbreeding* and raise the price until the limit is respected. SciPy handles limits directly:
 
 @run
@@ -336,6 +408,29 @@ At 0.75 the sign reverses but distance halves. At 1 it reverses without shrinkin
 ## The maths behind it: how fast does gradient descent converge?
 
 For a bowl with curvatures between $\mu$ (flattest) and $L$ (steepest), and step $1/L$, the error shrinks at least by the factor $1 - \mu/L$ in each round. With condition number $\kappa = L/\mu = 1000$ that is 0.999, and you need about 7,000 rounds to shrink the error by a factor of 1,000. Momentum changes κ to about √κ, so around 220 rounds are enough. **Good scaling is worth more than a faster computer.**
+
+## Choose a defensible allocation
+
+@ex learn-20-h | hard | Allocate whole kilograms
+Split a nonnegative integer stock between two stores with targets a and b. Return the pair minimising total squared misses. Break a tie with less stock in the first store.
+@code
+def allocate(stock,a,b):
+    # Allocate whole kilograms
+    pass
+@test
+assert allocate(10,7,5)==(6,4)
+assert allocate(9,7,5)==(5,4)
+assert allocate(0,5,4)==(0,0)
+assert allocate(3,8,0)==(3,0)
+@hint
+Enumerate only feasible pairs. Compare loss first and the first store’s amount second.
+@sol
+def allocate(stock,a,b):
+    pairs = [(i,stock-i) for i in range(stock+1)]
+    return min(pairs,key=lambda p:((p[0]-a)**2+(p[1]-b)**2,p[0]))
+@why
+Exhaustive enumeration gives an exact small-case benchmark against which to check an optimiser.
+@end
 
 ## Practice
 

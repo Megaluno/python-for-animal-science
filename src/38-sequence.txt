@@ -6,6 +6,32 @@ A collar reports movement. What is the animal doing? First infer a hidden behavi
 
 A movement sensor is imperfect. A quiet reading may come from a resting animal or an active animal standing still for a moment. We need to combine two clues, the chance of a behaviour continuing and the chance that each behaviour produces the observed signal. Keep the hidden state and the recorded event on separate lines.
 
+## Distinguish a state, a signal and an action
+
+At a particular minute an animal may be resting. The sensor may report movement because the collar shifted. A reviewer may decide to inspect the next observation. The true behaviour is the state, the reported reading is a signal and inspection is an action. A table containing only signals does not supply ground-truth behaviour.
+
+A probability vector is an ordered list of possible-state probabilities. Agree on the order first. In [rest, active], the vector [0.6, 0.4] assigns a 40% chance to active. Its entries must be nonnegative and total one.
+
+@ex learn-38-e | easy | Check a state distribution
+For a finite nonempty list of numbers, return True if every entry is nonnegative and the total is within 1e-9 of one.
+@code
+def valid_state(p):
+    # Check a state distribution
+    pass
+@test
+assert valid_state([.6,.4])
+assert not valid_state([1.2,-.2])
+assert not valid_state([.5,.4])
+assert not valid_state([])
+@hint
+Check both sign and total.
+@sol
+def valid_state(p):
+    return bool(p) and min(p)>=0 and abs(sum(p)-1)<=1e-9
+@why
+A negative entry can hide inside a vector with the right sum.
+@end
+
 ## Predict first, then listen to the sensor
 
 | Previous behaviour | Previous probability | Chance active next | Contribution to next active |
@@ -52,6 +78,17 @@ The two routes exhaust all ways to enter the active state.
 
 ## Transitions
 
+From a labelled sequence R, R, A, R, A, count adjacent transitions. From rest, one leads to rest and two to active. From active, the only observed departure leads to rest. Divide each row by its own outgoing count. The last A has no next state and adds no transition. A state never observed to depart has no estimated row without an additional assumption.
+
+@run
+from collections import Counter
+sequence_demo = "RRARA"
+counts_demo = Counter(zip(sequence_demo,sequence_demo[1:]))
+for origin in "RA":
+    row = [counts_demo[origin,dest] for dest in "RA"]
+    print(origin,row,[round(x/sum(row),3) for x in row] if sum(row) else None)
+@end
+
 A Markov model assumes the next state depends on history only through the present state. Each row of its transition matrix contains probabilities of destinations from one state and sums to one. Starting half at rest and half grazing, a 0.2 chance of leaving rest and a 0.6 chance of continuing grazing give grazing probability 0.5×0.2 + 0.5×0.6 = 0.4.
 
 @run
@@ -80,6 +117,36 @@ Both states can lead to grazing.
 
 ## Evidence from a sensor
 
+```{=html}
+<div class="study-demo" role="group" aria-label="How much should we believe a motion signal?">
+<h4 class="unlisted unnumbered">How much should we believe a motion signal?</h4><p class="study-question">Begin with the same predicted activity probability of 44%. Compare three observation models. The reading indicates motion in every case.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">Uninformative</h5><div class="study-bars"><span>Before signal</span><span class="track" aria-hidden="true"><i style="width:51.47%"></i></span><strong>44</strong><span>After signal</span><span class="track" aria-hidden="true"><i style="width:51.47%"></i></span><strong>44</strong></div><small>Chance of activity in percent · Scale 0–85.49</small><p>Equally likely signals under both behaviours cancel in the update.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Useful</h5><div class="study-bars"><span>Before signal</span><span class="track" aria-hidden="true"><i style="width:51.47%"></i></span><strong>44</strong><span>After signal</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>85.49</strong></div><small>Chance of activity in percent · Scale 0–85.49</small><p>Motion probabilities of 0.75 when active and 0.10 at rest give 0.33 divided by 0.386.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Reversed</h5><div class="study-bars"><span>Before signal</span><span class="track" aria-hidden="true"><i style="width:51.47%"></i></span><strong>44</strong><span>After signal</span><span class="track" aria-hidden="true"><i style="width:11.09%"></i></span><strong>9.48</strong></div><small>Chance of activity in percent · Scale 0–85.49</small><p>Motion probabilities of 0.10 when active and 0.75 at rest give 0.044 divided by 0.464. A misleading label can still carry information.</p></div>
+</div></div>
+```
+
+Filtering uses observations up to the present. Smoothing revisits an earlier state using later signals too. Decoding asks for a single most probable path. At a candidate state, a forward calculation adds the contributions of all incoming paths. Viterbi decoding instead keeps the largest path product and remembers which predecessor produced it. Following those stored choices backwards recovers a jointly plausible sequence.
+
+@ex learn-38-m | medium | Compare sum and maximum
+Given equally long nonempty lists of previous path weights and transition chances into one state, and an emission likelihood, return (sum of contributions, maximum contribution) after applying the emission.
+@code
+def paths_to(weights,probs,emission):
+    # Compare sum and maximum
+    pass
+@test
+assert paths_to([.5,.5],[.5,.25],.5)==(.1875,.125)
+assert paths_to([1],[.5],0)==(0,0)
+@hint
+Multiply along a path. Combine competing paths by summing or maximising.
+@sol
+def paths_to(weights,probs,emission):
+    terms = [w*p*emission for w,p in zip(weights,probs)]
+    return sum(terms),max(terms)
+@why
+The first result preserves total incoming evidence. The second keeps just the strongest route into that state.
+@end
+
 In a hidden Markov model each state emits an observation with a known likelihood. Predict, multiply by observation likelihoods and divide by their sum. Filtering uses the past and present. Smoothing also uses future readings, so it cannot produce a live estimate. Observations are assumed conditionally independent given the states.
 
 @ex q38-2 | medium | Update a belief
@@ -103,6 +170,10 @@ Impossible evidence means both weighted routes vanish.
 
 ## Choose actions
 
+Consider a fully observed battery state. Keeping the sensor on gives two reward units immediately. With probability 0.75 it reaches a state worth four next period, otherwise one worth zero. At discount 0.8 the total is $2+0.8(0.75×4)=4.4$. Charging earns zero now and guarantees future value six, worth 4.8 today. The better choice sacrifices immediate reward.
+
+For every state, calculate such a total for each action and keep the largest. Repeating this operation is value iteration. With a discount below one, the effect of distant uncertain rewards diminishes geometrically. When transition probabilities are unknown, a sample-based update can move an action value part of the way towards observed reward plus discounted best next value. Exploration in this lesson belongs in the simulator.
+
 A Markov decision process adds actions and rewards. A policy maps states to actions. Value is expected discounted future reward. Bellman’s equation takes the best immediate reward plus discounted expected next value. With bounded rewards, finite states and actions and discount γ between zero and one exclusive, the largest error contracts by at least the fraction 1−γ each iteration. Reinforcement learning can estimate values from experience when transitions are unknown. Use simulation for exploration.
 
 @ex q38-3 | hard | Value a recharge
@@ -121,6 +192,32 @@ def backup(reward,gamma,p,v):
     return reward+gamma*sum(a*b for a,b in zip(p,v))
 @why
 A zero discount leaves immediate reward alone.
+@end
+
+## Plan with uncertain outcomes
+
+@ex learn-38-h | hard | Make a Bellman backup
+Actions map names to (immediate reward, list of next-state probabilities). Given a list of state values and a discount, return a dictionary of action totals. Reject negative probabilities, mismatched lengths and sums different from one by more than 1e-9.
+@code
+def action_values(actions,values,discount):
+    # Make a Bellman backup
+    pass
+@test
+assert abs(action_values({"on":(2,[.75,.25])},[4,0],.8)["on"]-4.4)<1e-9
+assert action_values({"a":(2,[1])},[8],0)=={"a":2}
+assert raises(ValueError,action_values,{"a":(1,[.1])},[5],.9)
+@hint
+First average future values using each action’s transition probabilities.
+@sol
+def action_values(actions,values,discount):
+    result = {}
+    for name,(reward,p) in actions.items():
+        if len(p)!=len(values) or any(x<0 for x in p) or abs(sum(p)-1)>1e-9:
+            raise ValueError("transition")
+        result[name] = reward+discount*sum(x*v for x,v in zip(p,values))
+    return result
+@why
+Discount the expected future once. The present reward is already expressed in today’s units.
 @end
 
 ## Independent practice

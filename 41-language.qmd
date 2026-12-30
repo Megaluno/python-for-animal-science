@@ -6,6 +6,46 @@ The phrases “limp observed” and “no limp observed” share a keyword but d
 
 In a welfare notebook the word “limp” can appear inside a negative observation. Counting keywords alone can send the wrong notes to a reviewer. We will compare summaries of text, identify which facts disappear in each representation and keep the original note available for human interpretation.
 
+## Decide what the words represent
+
+A document might be one sentence, one visit note or an entire farm’s annual record. The unit changes the counts. In this chapter a document is one note. A token is one piece of that note. A vocabulary is the ordered list of pieces the model recognises. A corpus is the collection of documents used for analysis.
+
+Compare “gate open” with “gate open open”. In the vocabulary [gate, open, shut], their count vectors are [1, 1, 0] and [1, 2, 0]. The second note has a larger count. If repeated words come from a stuck key, that increase tells us about data quality.
+
+
+:::: {#learn-41-e .exercise level="easy" title="Use a fixed vocabulary"}
+
+Given a list of tokens and ordered vocabulary, return the count vector. Ignore unfamiliar tokens and preserve vocabulary order.
+
+```{.python .starter}
+def encode_counts(tokens,vocabulary):
+    # Use a fixed vocabulary
+    pass
+```
+
+```{.python .tests}
+assert encode_counts(["gate","open","open"],["shut","open","gate"])==[0,2,1]
+assert encode_counts([],["a"])==[0]
+```
+
+::: {.hint}
+Look up the count for each vocabulary entry, including missing words.
+:::
+
+::: {.solution}
+```python
+def encode_counts(tokens,vocabulary):
+    from collections import Counter
+    c = Counter(tokens)
+    return [c[w] for w in vocabulary]
+```
+
+Reordering coordinates at prediction time would apply a learned word weight to a different word.
+:::
+
+::::
+
+
 ## Find the meaning a word count loses
 
 | Note | no | limp | observed | Adjacent pair starting with no |
@@ -71,6 +111,10 @@ The relevant sampling unit is the note. Combining all notes into one set would l
 
 ## Turn notes into numbers
 
+Removing punctuation joins variants such as “gate” and “gate.”. It may also remove the unit separator from an equipment code. Test tokenisation on real examples of the formats you intend to support. Keep the original text linked to its cleaned copy. If the word “no” is discarded as a frequent word, an important denial can vanish.
+
+A bag of words forms a matrix of note rows and token columns. Most entries may be zero. A sparse representation stores nonzero column positions and values. A learned embedding instead assigns each vocabulary item a short dense vector. Similar word vectors reflect patterns in the training corpus and may reproduce its recording biases.
+
 Tokens are pieces of a note. Lowercase words and count them to create a bag of words. Its order is lost. Adjacent pairs, called bigrams, preserve some local context. In animal genetics a window of k letters is called a k-mer. Both methods slide one place at a time.
 
 
@@ -116,6 +160,44 @@ Duplicates contribute to frequency.
 
 ## Give rare terms more influence
 
+Take four notes. “gate” appears in all four, “loose” in two and “hinge” in one. Using unsmoothed inverse document frequency, their weights are log(1) = 0, log(2) ≈ 0.693 and log(4) ≈ 1.386. A note with two appearances of loose gives a raw-count TF–IDF contribution of 1.386. Inspect the convention before comparing software results.
+
+Cosine similarity divides the dot product by both vector lengths. [1, 2] and [2, 4] have a dot product of ten and length product ten, so their similarity is one. A note with no recognised tokens has length zero. Flag it instead of treating its direction as known.
+
+
+:::: {#learn-41-m .exercise level="medium" title="Compare two notes"}
+
+Return cosine similarity for equal-length vectors, using None if either has zero length.
+
+```{.python .starter}
+def text_cosine(a,b):
+    # Compare two notes
+    pass
+```
+
+```{.python .tests}
+assert text_cosine([1,2],[2,4])==1
+assert text_cosine([1,0],[0,2])==0
+assert text_cosine([0,0],[1,0]) is None
+```
+
+::: {.hint}
+Compute the squared lengths and take the square root of their product.
+:::
+
+::: {.solution}
+```python
+def text_cosine(a,b):
+    den = (sum(x*x for x in a)*sum(y*y for y in b))**0.5
+    return sum(x*y for x,y in zip(a,b))/den if den else None
+```
+
+Normalisation removes the effect of scaling every count by the same positive factor.
+:::
+
+::::
+
+
 Document frequency counts notes containing a term. Inverse document frequency can be written log((1+N)/(1+df))+1. The ones keep scores finite. TF-IDF multiplies a term count by this weight. Fit the vocabulary on training notes alone. Names and locations can identify a herd, so remove identifiers before sharing notes.
 
 
@@ -152,6 +234,34 @@ Repeating one word does not create another document.
 
 ## Let context travel
 
+**Remember a sequence.** Use a toy recurrent state that starts at zero. At each token keep half the previous state and add the token’s numeric code. Codes 1 then 2 give 2.5. Codes 2 then 1 give 2. The same counts lead to different final states. Repeated multiplication by one half also explains why early information fades in this simple recurrence.
+
+**Compute one attention step.** A query describes what the current position seeks. A key is used for matching. A value is the information to carry forward. For two positions with scores 0 and log(3), exponentiation gives weights proportional to 1 and 3. Divide by four to obtain 0.25 and 0.75. If the values are 2 and 10, the weighted result is eight.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="How does attention change the result?">
+<h4 class="unlisted unnumbered">How does attention change the result?</h4><p class="study-question">Two available values are 2 and 10. Change the scores assigned to the two positions and compare their normalised influence.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">Equal scores</h5><div class="study-bars"><span>First position</span><span class="track" aria-hidden="true"><i style="width:50.00%"></i></span><strong>50</strong><span>Second position</span><span class="track" aria-hidden="true"><i style="width:50.00%"></i></span><strong>50</strong></div><small>Attention weight in percent · Scale 0–100</small><p>The weighted value is six, the ordinary mean.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Prefer second</h5><div class="study-bars"><span>First position</span><span class="track" aria-hidden="true"><i style="width:25.00%"></i></span><strong>25</strong><span>Second position</span><span class="track" aria-hidden="true"><i style="width:75.00%"></i></span><strong>75</strong></div><small>Attention weight in percent · Scale 0–100</small><p>The second position receives three times the influence. The output moves to eight.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Mask second</h5><div class="study-bars"><span>First position</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>100</strong><span>Second position</span><span class="track" aria-hidden="true"><i style="width:0.00%"></i></span><strong>0</strong></div><small>Attention weight in percent · Scale 0–100</small><p>Only the first position is visible. The resulting value is two regardless of the hidden score.</p></div>
+</div></div>
+```
+
+
+```{.python .run}
+from math import exp,log
+def attention_demo(scores,values):
+    m = max(scores)
+    raw = [exp(s-m) for s in scores]
+    weights = [x/sum(raw) for x in raw]
+    return weights,sum(w*v for w,v in zip(weights,values))
+print(attention_demo([0,log(3)],[2,10]))
+print(attention_demo([1000,1000+log(3)],[2,10]))
+```
+
+
+Subtracting the largest score cancels the same exponential factor from numerator and denominator, preventing overflow. In a transformer the scores often come from query-key dot products divided by the square root of their dimension. Different heads learn different projections. Position information supplies order. A causal mask prevents looking at tokens beyond the current position.
+
 A recurrent network updates a hidden vector after each token. A transformer instead compares a query vector with key vectors to score relevant positions. Softmax turns scores into positive weights summing to one. The weighted average of value vectors passes information forward. Causal language models mask future positions when predicting the next token. Fluent output still needs checking against the original observations.
 
 
@@ -183,6 +293,47 @@ def attend(scores,values):
 ```
 
 The shared exponential factor cancels.
+:::
+
+::::
+
+
+## Audit an attention mask
+
+
+:::: {#learn-41-h .exercise level="hard" title="Exclude future tokens"}
+
+Given equal-length nonempty scores and scalar values, return the softmax-weighted value over positions zero through i inclusive. Reject invalid i and avoid overflow.
+
+```{.python .starter}
+def causal_value(scores,values,i):
+    # Exclude future tokens
+    pass
+```
+
+```{.python .tests}
+assert causal_value([0,900],[2,80],0)==2
+assert causal_value([1000,1000,5000],[2,10,9],1)==6
+assert raises(ValueError,causal_value,[1],[3],1)
+```
+
+::: {.hint}
+Slice the allowed prefix before finding the maximum.
+:::
+
+::: {.solution}
+```python
+def causal_value(scores,values,i):
+    from math import exp
+    if not 0<=i<len(scores):
+        raise ValueError("position")
+    s = scores[:i+1]
+    top = max(s)
+    w = [exp(x-top) for x in s]
+    return sum(a*b for a,b in zip(w,values))/sum(w)
+```
+
+A future score must influence neither the normalising denominator nor the numerical shift.
 :::
 
 ::::

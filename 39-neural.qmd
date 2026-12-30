@@ -6,10 +6,51 @@ A sensor may respond to activity only above a threshold. A neural network can le
 
 Learning a network can sound mysterious until we keep a ledger of intermediate results. One input, one hidden unit and one output are enough to see how an error at the end tells us which earlier weights to adjust. Use the same values for the entire forward and backward calculation.
 
+## What are the parts of a neural network?
+
+Start with a device that doubles a reading and subtracts three. The weight is two and the bias is −3. These are adjustable numbers called parameters. An activation is a rule applied to the result. A rectified linear unit, or ReLU, passes positive values and replaces negative ones with zero. Its output can become the input of another unit.
+
+A layer is a collection of units receiving the same set of inputs. A hidden layer produces intermediate features. The output layer produces the prediction. A forward pass evaluates the calculations in that order. A loss turns a prediction and a known target into one number to minimise. Training repeatedly adjusts parameters using examples.
+
+
+:::: {#learn-39-e .exercise level="easy" title="Find the first active reading"}
+
+Given positive slope w and bias b, return the value of x where w times x plus b reaches zero. Reject a nonpositive slope.
+
+```{.python .starter}
+def bend_at(w,b):
+    # Find the first active reading
+    pass
+```
+
+```{.python .tests}
+assert bend_at(2,-3)==1.5
+assert bend_at(4,8)==-2
+assert raises(ValueError,bend_at,0,1)
+```
+
+::: {.hint}
+Solve the linear equation before applying the activation.
+:::
+
+::: {.solution}
+```python
+def bend_at(w,b):
+    if w<=0:
+        raise ValueError("positive slope needed")
+    return -b/w
+```
+
+The unit becomes positive just above the returned value. At the bend the output itself is zero.
+:::
+
+::::
+
+
 ## Follow one error through a network
 
 ```{=html}
-<figure style="margin:1.6em 0"><svg viewBox="0 0 540 120" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Forward pass from input to loss." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="118" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><rect x="10" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="69.5" y="44" font-size="16" fill="white">Input</text><text x="69" y="92" font-size="16" fill="#153f40">2</text><path d="M129 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="142" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="201.5" y="44" font-size="16" fill="white">Hidden</text><text x="201" y="92" font-size="16" fill="#153f40">0.5</text><path d="M261 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="274" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="333.5" y="44" font-size="16" fill="white">Prediction</text><text x="333" y="92" font-size="16" fill="#153f40">1.5</text><path d="M393 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="406" y="18" width="119" height="42" rx="5" fill="#93431e"/><text x="465.5" y="44" font-size="16" fill="white">Loss</text><text x="465" y="92" font-size="16" fill="#153f40">0.125</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Follow the values from left to right. To compute gradients, work backwards and multiply local slopes.</figcaption></figure>
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 120" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Forward pass from input to loss." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="118" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><rect x="10" y="18" width="119" height="42" rx="5" fill="#0c3262"/><text x="69.5" y="44" font-size="16" fill="white">Input</text><text x="69" y="92" font-size="16" fill="#0b2448">2</text><path d="M129 39h12" stroke="#154985" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="142" y="18" width="119" height="42" rx="5" fill="#0c3262"/><text x="201.5" y="44" font-size="16" fill="white">Hidden</text><text x="201" y="92" font-size="16" fill="#0b2448">0.5</text><path d="M261 39h12" stroke="#154985" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="274" y="18" width="119" height="42" rx="5" fill="#0c3262"/><text x="333.5" y="44" font-size="16" fill="white">Prediction</text><text x="333" y="92" font-size="16" fill="#0b2448">1.5</text><path d="M393 39h12" stroke="#154985" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="406" y="18" width="119" height="42" rx="5" fill="#885807"/><text x="465.5" y="44" font-size="16" fill="white">Loss</text><text x="465" y="92" font-size="16" fill="#0b2448">0.125</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Follow the values from left to right. To compute gradients, work backwards and multiply local slopes.</figcaption></figure>
 ```
 
 | Stage | Operation | Value |
@@ -80,6 +121,33 @@ The incoming input determines how much the hidden value changes when w moves.
 
 ## From a straight line to a bend
 
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 220" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Response stays at zero through input two, rises to three at input five, then levels off." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="218" fill="#eef5ff" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#0b2448" text-anchor="middle"><path d="M68 23V178H505" stroke="#577493" stroke-width="1.8" fill="none" stroke-dasharray=""/><path d="M68 178H174L333 46H492" stroke="#2466b6" stroke-width="4" fill="none" stroke-dasharray=""/><circle cx="174" cy="178" r="6" fill="#b57a00"/><circle cx="333" cy="46" r="6" fill="#b57a00"/><text x="68" y="200" font-size="16" fill="#153357">0</text><text x="174" y="200" font-size="16" fill="#153357">2</text><text x="333" y="200" font-size="16" fill="#153357">5</text><text x="492" y="200" font-size="16" fill="#153357">8</text><text x="46" y="183" font-size="16" fill="#153357">0</text><text x="46" y="139" font-size="16" fill="#153357">1</text><text x="46" y="95" font-size="16" fill="#153357">2</text><text x="46" y="51" font-size="16" fill="#153357">3</text><text x="133" y="23" font-size="16" fill="#153357">Response</text><text x="407" y="204" font-size="16" fill="#153357">Input</text><text x="411" y="33" font-size="16" fill="#103c76">Plateau</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">The first bend starts growth. The second unit subtracts the same slope, holding the combined response at three.</figcaption></figure>
+```
+
+**Build a plateau from two bends.** Let the first unit return the positive part of x minus two and the second the positive part of x minus five. Subtract the second from the first. Up to x = 2 both are zero. From 2 to 5 only the first grows. Above five they grow equally fast and the difference stays at three. Two simple units have created a response that flattens out.
+
+```{=html}
+<div class="study-demo" role="group" aria-label="Which hidden unit is active?">
+<h4 class="unlisted unnumbered">Which hidden unit is active?</h4><p class="study-question">The output is the first activation minus the second. Predict why increasing the input beyond five stops increasing the output.</p><div class="study-display">
+<div class="study-state"><h5 class="unlisted unnumbered">Input 1</h5><div class="study-bars"><span>First unit</span><span class="track" aria-hidden="true"><i style="width:0.00%"></i></span><strong>0</strong><span>Second unit</span><span class="track" aria-hidden="true"><i style="width:0.00%"></i></span><strong>0</strong><span>Output</span><span class="track" aria-hidden="true"><i style="width:0.00%"></i></span><strong>0</strong></div><small>Response units · Scale 0–5</small><p>Both hidden inputs lie below their bends.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Input 4</h5><div class="study-bars"><span>First unit</span><span class="track" aria-hidden="true"><i style="width:40.00%"></i></span><strong>2</strong><span>Second unit</span><span class="track" aria-hidden="true"><i style="width:0.00%"></i></span><strong>0</strong><span>Output</span><span class="track" aria-hidden="true"><i style="width:40.00%"></i></span><strong>2</strong></div><small>Response units · Scale 0–5</small><p>The first unit is active and the second remains silent.</p></div>
+<div class="study-state"><h5 class="unlisted unnumbered">Input 7</h5><div class="study-bars"><span>First unit</span><span class="track" aria-hidden="true"><i style="width:100.00%"></i></span><strong>5</strong><span>Second unit</span><span class="track" aria-hidden="true"><i style="width:40.00%"></i></span><strong>2</strong><span>Output</span><span class="track" aria-hidden="true"><i style="width:60.00%"></i></span><strong>3</strong></div><small>Response units · Scale 0–5</small><p>The difference is three. Each extra input unit adds one to both hidden values.</p></div>
+</div></div>
+```
+
+
+```{.python .run}
+def capped_response(x):
+    hidden = [max(0,x-bend) for bend in (2,5)]
+    return hidden,hidden[0]-hidden[1]
+for value_demo in [1,2,3,4,5,6,9]:
+    print(value_demo,capped_response(value_demo))
+```
+
+
+Remove both maximum operations. The two linear expressions differ by three everywhere. More layers of purely affine operations still combine into one affine expression. The activations supply the bends.
+
 A neuron combines features as z=w·x+b and applies an activation. ReLU returns the positive part of z. A multilayer perceptron (MLP) feeds several neurons into another layer. Without nonlinear activations, multiplying the weight matrices would collapse the network into a single affine transformation.
 
 
@@ -126,6 +194,43 @@ A negative preactivation contributes zero.
 
 ## Trace the error backwards
 
+When a hidden value contributes to two outputs, it has two routes to the loss. Suppose the first route contributes slope 3 and the second contributes −1. A small increase in that hidden value affects both, so add the contributions to get 2. Multiply by the local slope on the incoming path. Backpropagation stores the forward values needed for these local derivatives and reuses them.
+
+Try a numerical check at several step sizes. A large step measures too broad a change. A tiny step can subtract almost identical floating-point numbers. At a ReLU bend, the left and right derivatives differ, so a symmetric difference need not agree with the software’s chosen derivative.
+
+
+:::: {#learn-39-m .exercise level="medium" title="Check a computed gradient"}
+
+Return the absolute discrepancy between a supplied derivative g and the centred numerical slope of loss f at w using a positive step h.
+
+```{.python .starter}
+def gradient_error(f,w,g,h):
+    # Check a computed gradient
+    pass
+```
+
+```{.python .tests}
+assert gradient_error(lambda x:x*x,3,6,.01)<1e-8
+assert abs(gradient_error(lambda x:2*x,1,1,.1)-1)<1e-8
+```
+
+::: {.hint}
+Evaluate the loss one step to either side.
+:::
+
+::: {.solution}
+```python
+def gradient_error(f,w,g,h):
+    approx = (f(w+h)-f(w-h))/(2*h)
+    return abs(g-approx)
+```
+
+An independent numerical approximation can reveal a missing factor in a hand-coded derivative.
+:::
+
+::::
+
+
 For prediction p=vh and loss (p−y)²/2, a tiny change in p changes the loss at rate p−y. A change in h is multiplied by v before reaching p. A change in w first picks up x and the slope of ReLU. Multiply these factors by the chain rule. We choose slope zero at the bend. Backpropagation reuses these partial results across the network.
 
 
@@ -162,6 +267,10 @@ A unit with zero output gives this weight no learning signal.
 
 
 ## Train without fooling yourself
+
+For a batch with gradients 2, −1 and 5, the mean gradient is two. Starting at weight 0.8 with step 0.1, the new value is 0.6. A second batch begins at the new weight. Accumulate gradients before updating when your objective is a batch mean. In libraries where gradients accumulate, clear them between independent updates.
+
+Distinguish two reasons for a falling loss. Training loss falls when the network fits training data better. Validation loss falls when this helps another set. If training loss keeps falling while validation loss rises, retain the earlier checkpoint. Regularisation, smaller networks and more independent examples are responses to investigate.
 
 One epoch is one pass over training records. A batch groups records for one gradient estimate. A large learning rate may jump past the minimum. Record validation loss after each epoch on separate animals, keep the best checkpoint and use untouched test animals once. Theano appears in older texts. Here the companion lab compares automatic derivatives in PyTorch and TensorFlow.
 
@@ -204,6 +313,53 @@ A negative derivative increases the weight.
 [Open in Colab](https://colab.research.google.com/github/Megaluno/python-for-animal-science/blob/main/downloads/39-neural.ipynb) · [Download notebook](downloads/39-neural.ipynb)
 
 Run each cell in order. The notebook includes assertions and a follow-up investigation.
+
+## Recover a checkpoint from a training history
+
+
+:::: {#learn-39-h .exercise level="hard" title="Stop after repeated misses"}
+
+Given a nonempty list of validation losses and positive patience, stop scanning after patience consecutive epochs without strict improvement. Return the best epoch and last inspected epoch, both numbered from one. Reject patience below one.
+
+```{.python .starter}
+def early_stop(losses,patience):
+    # Stop after repeated misses
+    pass
+```
+
+```{.python .tests}
+assert early_stop([5,3,4,4,1],2)==(2,4)
+assert early_stop([2,2,1],1)==(1,2)
+assert early_stop([4,3,2],2)==(3,3)
+assert raises(ValueError,early_stop,[1],0)
+```
+
+::: {.hint}
+Reset the stale counter after each new minimum. Stop before inspecting later results.
+:::
+
+::: {.solution}
+```python
+def early_stop(losses,patience):
+    if patience<1:
+        raise ValueError("patience")
+    best = float("inf")
+    stale = 0
+    for epoch,value in enumerate(losses,1):
+        if value<best:
+            best,best_epoch,stale = value,epoch,0
+        else:
+            stale += 1
+            if stale>=patience:
+                break
+    return best_epoch,epoch
+```
+
+The best checkpoint may precede the stopping epoch. A real training loop must also save the corresponding parameter values.
+:::
+
+::::
+
 
 ## Independent practice
 
