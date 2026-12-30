@@ -15,6 +15,8 @@ class Page(HTMLParser):
         cls = (d.get('class') or '').split()
         if 'exercise' in cls:
             self.tasks.add(d.get('id'))
+            if 'quarto-float' in cls:
+                errors.append((filename.name, d.get('id'), 'exercise rendered as a float, hiding its hint and solution controls'))
         if tag == 'pre' and 'tests' in cls:
             self.tests += 1
         link = d.get('href' if tag == 'a' else 'src')

@@ -120,7 +120,7 @@ plt.show()
 The small horizontal offsets separate overlapping pens. They carry no scientific meaning. `yerr` takes half-widths here. An asymmetric interval needs separate distances down and up. `fmt="D"` chooses a diamond and `capsize` sets the short end marks. The legend uses one label per meaning. Recalculate the critical value if the sample size changes. Comparing two intervals by eye cannot replace estimating an interval for the group difference.
 
 
-:::: {#fig-error .exercise level="medium" title="Prepare uncertainty for plotting"}
+:::: {#plot-error .exercise level="medium" title="Prepare uncertainty for plotting"}
 
 Given a mean, lower endpoint and upper endpoint, return the two nonnegative distances as a tuple. Raise ValueError if the interval excludes the mean.
 
