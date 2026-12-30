@@ -4,6 +4,69 @@
 A student tries 200 rules for identifying active lambs and reports only the best. How much could that score reflect luck? Learning theory studies what a sample can tell us about future errors.
 :::
 
+An apparently excellent rule can be the luckiest among many weak candidates. Before reading a probability bound, build an artificial contest where we know the truth. Every candidate makes independent fair guesses. This deliberately simple experiment separates the effect of searching from genuine predictive skill.
+
+## How often does a lucky rule look perfect?
+
+| Number of guesses tested per rule | Chance one rule is perfect | Number of independent rules | Chance at least one is perfect |
+|---|---|---|---|
+| 4 | 1/16 | 1 | 0.0625 |
+| 4 | 1/16 | 10 | about 0.476 |
+| 4 | 1/16 | 100 | about 0.998 |
+
+1. For one labelled observation a fair independent guess has a half chance of success. Getting four right requires four consecutive successes. Multiply one half four times to get 1/16.
+2. A rule fails to be perfect with probability 15/16. If ten rules guess independently, all ten fail to be perfect with probability $(15/16)^{10}$.
+3. Subtract that result from one. The chance of at least one perfect rule approaches a half. Selecting that rule changes what we know about its four past guesses. Its next independent fair guess still succeeds only half the time.
+4. Real model candidates may be strongly related. Even without independence between rules, adding their individual failure-event probabilities gives an upper bound on the chance that any of those events occurs. Overlap may make this bound loose.
+
+
+```{.python .run}
+for n in (4,8,16):
+    for rules in (1,10,100):
+        lucky = 0.5**n
+        exact = 1-(1-lucky)**rules
+        bound = min(1,rules*lucky)
+        print(n,rules,round(exact,5),round(bound,5))
+```
+
+
+**Read the letters slowly.** The error observed on a sample is empirical risk. The average future error under the stated distribution is population risk. A tolerance ε answers how far apart these can be. A failure budget δ answers how often the sampling procedure may exceed that tolerance. Smaller values require more evidence.
+
+In probably approximately correct learning, “approximately” sets the accuracy tolerance and “probably” specifies how frequently the learning procedure should meet it over repeated samples. In a noisy setting the benchmark may be the best attainable rule in the chosen family. Neither guarantee repairs a change of farm population or dependence between repeated rows.
+
+
+:::: {#bridge-37 .exercise level="medium" title="Compute the search effect"}
+
+For n independent binary guesses per rule and h independent fair rules return the probability that at least one is perfect.
+
+```{.python .starter}
+def lucky_rule(n,h):
+    # Compute the search effect
+    pass
+```
+
+```{.python .tests}
+assert lucky_rule(4,1)==0.0625
+assert lucky_rule(1,2)==0.75
+assert lucky_rule(3,0)==0
+```
+
+::: {.hint}
+Compute the chance that none is perfect first.
+:::
+
+::: {.solution}
+```python
+def lucky_rule(n,h):
+    return 1-(1-0.5**n)**h
+```
+
+Independence justifies the power here. The union bound below uses a weaker assumption.
+:::
+
+::::
+
+
 ## One rule or many
 
 Risk is average loss under the population distribution. Empirical risk averages a sample. For a fixed rule with independent identically distributed losses between zero and one, Hoeffding’s inequality bounds the chance of a deviation at least ε by 2 exp(−2nε²). A union bound adds the failure probabilities for H candidate rules fixed in advance. The rules need not be independent of each other.

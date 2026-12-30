@@ -4,7 +4,71 @@
 A good analysis cannot rescue a bad experiment. "To consult the statistician after an experiment is finished", said R. A. Fisher in 1938, is often merely to ask for a post-mortem.
 :::
 
+A research station compares two floor materials. All animals sharing a pen receive the same floor. Counting animals is easy. Counting independent assignments takes more thought. The design determines which differences can be distinguished from location or daily variation.
+
 **In this module you will** learn the three principles of design, assign animals fairly, analyse experiments with ANOVA, use blocks and factorials, and run an A/B test.
+
+## Identify the experimental unit before testing
+
+| Barn | Pen | Floor | Mean rest (hours) |
+|---|---|---|---|
+| North | N1 | A | 8 |
+| North | N2 | B | 9 |
+| South | S1 | B | 12 |
+| South | S2 | A | 10 |
+
+1. The treatment is applied to an entire pen. Each pen is an experimental unit. Multiple animals in that pen are observations within the unit. There are four pens even if the notebook contains forty rows.
+2. Before measurement, randomise A and B separately within each barn. A barn forms a block of comparable pens. Random assignment helps prevent predictable differences from deciding the treatment.
+3. Within North subtract A from B to get one hour. South gives two hours. Average the two equal-weight differences for an estimated 1.5 hours per day.
+4. Imagine putting only A in North and only B in South. Now a barn difference and a floor difference predict the same pattern. No clever calculation on these four records can isolate the two effects.
+
+
+```{.python .run}
+from itertools import product
+differences = [9-8, 12-10]
+observed = sum(differences)/2
+possible = [sum(s*d for s,d in zip(signs,differences))/2
+            for signs in product([-1,1],repeat=2)]
+print(observed, possible)
+print(sum(abs(x)>=abs(observed) for x in possible)/len(possible))
+```
+
+
+Under the sharp null that switching floors changes no outcome and with independent fair assignments within each block, swapping the labels flips each difference’s sign. Four assignments are possible. Two give an absolute difference at least as large as observed. The exact two-sided probability is 0.5. The design has little resolution.
+
+Replication at more independently assigned pens would add information about the effect. More repeated measurements in one pen improve its estimated mean but leave the number of assignments unchanged.
+
+
+:::: {#bridge-23 .exercise level="medium" title="Keep contrasts aligned"}
+
+Each pair is (A,B) in one barn. Return the equally weighted average of B minus A for a nonempty list.
+
+```{.python .starter}
+def blocked_change(pairs):
+    # Keep contrasts aligned
+    pass
+```
+
+```{.python .tests}
+assert blocked_change([(8,9),(10,12)])==1.5
+assert blocked_change([(8,7),(9,9)])==-0.5
+```
+
+::: {.hint}
+Compute differences within barns first.
+:::
+
+::: {.solution}
+```python
+def blocked_change(pairs):
+    return sum(b-a for a,b in pairs)/len(pairs)
+```
+
+Consistent directions prevent label order from cancelling a real change.
+:::
+
+::::
+
 
 ## Why not just compare?
 
@@ -665,4 +729,4 @@ Each arm is chosen as often as it is *believed* to be the best: unsure arms are 
 ::::
 
 
-**Read more:** [statsmodels: ANOVA](https://www.statsmodels.org/stable/anova.html); Festing and Altman (2002), guidelines for the design and analysis of experiments using laboratory animals, [doi.org/10.1093/ilar.43.4.244](https://doi.org/10.1093/ilar.43.4.244).
+**Read more:** [statsmodels: ANOVA](https://www.statsmodels.org/stable/anova.html); Festing and Altman (2002), guidelines for the design and analysis of experiments using laboratory animals, [PubMed record](https://pubmed.ncbi.nlm.nih.gov/12391400/) · DOI 10.1093/ilar.43.4.244.

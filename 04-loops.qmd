@@ -4,6 +4,8 @@
 A loop repeats work. It is the reason why 10 animals and 10 million animals take the same number of lines of code.
 :::
 
+At milking time the recorder produces one line per visit. A loop turns the instruction “add the next valid measurement” into a repeatable procedure. A cow can return twice, so counting rows and counting animals answer different questions. Trace the total and the number of accepted rows after every visit before trying a full month.
+
 **In this module you will** visit every item with `for`, repeat until something happens with `while`, use the accumulator pattern, scan DNA, and work out how long a loop will take.
 
 ## `for`: once for each item

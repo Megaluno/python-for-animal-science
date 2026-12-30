@@ -4,7 +4,9 @@
 Real projects do not live in one script. The data sit in a database, the tools run in a terminal, and new information comes from the web. This module connects Python to all three.
 :::
 
-**In this module you will** ask questions in SQL, build a small database, write command-line programs with `argparse`, run other programs from Python, and read HTML, XML and web services.
+The milk recorder stores regular columns. The maintenance team records different fields for different devices. Choosing between tables and documents starts with the questions you need to answer, which facts change together and what should happen when a record is incomplete.
+
+**In this module you will** query nested MongoDB documents, ask questions in SQL, build a small database, write command-line programs with `argparse`, run other programs from Python, and read HTML, XML and web services.
 
 ## Databases: tables that know each other
 
@@ -148,6 +150,164 @@ def heavier_than_dam(db):
     return [r[0] for r in rows]
 @why
 A **self-join** uses one table in two roles, calf and dam. The short names `c` and `d` keep them apart. X has a dam without a record, so the join drops it.
+@end
+
+## MongoDB and document databases
+
+The maintenance crew logs visits to farm equipment. Some visits have a battery measurement, others have a calibration note, and one visit can cover several parts. A **document** groups related information about one visit. A **collection** holds many such documents in a database. MongoDB stores BSON, a binary document format that can represent dates and other types beyond plain JSON. A Python driver translates between these records and familiar dictionaries, lists and values.
+
+| In a table | In this collection | Design consequence |
+|---|---|---|
+| One row per visit | One document per visit | Use a stable unique `_id`. MongoDB normally supplies one when omitted. |
+| A column | A named field | Fields may be absent. Validate required names and types. |
+| Child rows for parts | A short embedded array of parts | Read the parts with the visit. |
+| Foreign key for farm | A reference such as `farm_id` | Keep a frequently edited farm address in one place. |
+| GROUP BY | A `$group` pipeline stage | State whether you count visits, devices or farms. |
+
+Embed a small set of facts that belong together and are usually read together. Reference a shared entity or an unbounded history separately. Forcing years of second-by-second readings into one growing device document makes updates and retrieval awkward. For a ledger with many relationships and strict cross-table constraints, the SQL design earlier in the chapter remains useful.
+
+### Run a document query by hand
+
+The browser examples use ordinary Python objects with simulated data. They work without credentials or a database server. First inspect the nested structure and predict which visits meet both conditions.
+
+@run
+visits = [
+    {"_id": 1, "farm": "A", "meter": {"battery": 18}, "parts": ["lead"]},
+    {"_id": 2, "farm": "A", "meter": {"battery": 20}, "parts": []},
+    {"_id": 3, "farm": "B", "meter": {"battery": 9}, "parts": ["lead", "case"]},
+    {"_id": 4, "farm": "A", "parts": []}
+]
+def low_battery(doc):
+    value = doc.get("meter", {}).get("battery")
+    return doc["farm"] == "A" and value is not None and value < 20
+
+print([{"_id": row["_id"]} for row in visits if low_battery(row)])
+print(sum("battery" not in row.get("meter", {}) for row in visits))
+@end
+
+Only visit 1 qualifies. Visit 2 lies exactly on the boundary. Visit 3 belongs to a different farm. Visit 4 has an unknown battery reading. Replacing missing batteries with zero would send the crew on an unnecessary call.
+
+### Translate the question into MongoDB syntax
+
+@run
+selector = {"farm": "A", "meter.battery": {"$lt": 20}}
+projection = {"_id": 1, "meter.battery": 1}
+print(selector, projection)
+@end
+
+The **filter** chooses documents. A dot reaches a field in a nested document. Conditions on different keys here must both hold. The **projection** chooses which fields to send back. Included fields have value 1. The identifier is ordinarily returned unless explicitly excluded with `"_id": 0`. Avoid mixing inclusion and exclusion for the other fields.
+
+| Operator | Example | Read it as |
+|---|---|---|
+| `$lt`, `$lte` | `{"day": {"$lte": 7}}` | Before or on day seven |
+| `$gt`, `$gte` | `{"kg": {"$gt": 0}}` | Strictly positive |
+| `$in` | `{"farm": {"$in": ["A","B"]}}` | Either farm |
+| `$exists` | `{"meter": {"$exists": False}}` | Field absent, distinct from a present null |
+| `$or` | `{"$or": [{"farm":"A"},{"urgent":True}]}` | At least one condition |
+| `$set` | `{"$set": {"checked": True}}` | Change one field while preserving others |
+
+### Use the Python driver on your computer
+
+For this optional local exercise, install `pymongo` in your environment and supply `MONGODB_URI` privately for a running practice database that you control. Copy the `visits` list above into the same local notebook. Use an empty disposable collection. Keep connection strings out of shared notebooks and browser exercises.
+
+```python
+import os
+from pymongo import MongoClient
+
+with MongoClient(os.environ["MONGODB_URI"], serverSelectionTimeoutMS=5000) as client:
+    records = client["course_sandbox"]["practice_visits"]
+    if records.count_documents({}) == 0:
+        records.insert_many(visits)
+    query = {"farm": "A", "meter.battery": {"$lt": 20}}
+    fields = {"_id": 1, "meter.battery": 1}
+    for row in records.find(query, fields).sort("meter.battery", 1).limit(5):
+        print(row)
+    result = records.update_one({"_id": 1}, {"$set": {"checked": True}})
+    print(result.matched_count, result.modified_count)
+    print(records.find_one({"_id": 1}))
+```
+
+`find` returns a cursor that supplies results as you iterate. Sorting by 1 means ascending order. `limit` caps the number returned. `find_one` returns a single dictionary or None. On a second update, one record can match and zero change because the value is already True. To learn deletion, use a throwaway test record with a known unique ID, inspect the match first and restrict `delete_one` to that ID.
+
+### Aggregate in stages
+
+@run
+pipeline = [
+    {"$match": {"meter.battery": {"$lt": 20}}},
+    {"$group": {"_id": "$farm", "n": {"$sum": 1}}},
+    {"$sort": {"_id": 1}}
+]
+from collections import Counter
+counts = Counter()
+for row in visits:
+    battery = row.get("meter", {}).get("battery")
+    if battery is not None and battery < 20:
+        counts[row["farm"]] += 1
+print([{"_id": farm, "n": counts[farm]} for farm in sorted(counts)])
+@end
+
+Inside the local client block use `list(records.aggregate(pipeline))` to compare the database result with the Python tally. The first stage keeps visits 1 and 3. The second uses `"$farm"` to read each document’s farm value. It adds one per visit. The final stage orders the two results. One device with repeated low readings could contribute more than once. To count distinct devices, you need an identifier and a deduplication step.
+
+If you repeatedly restrict by farm and then search a battery range, evaluate a compound index on `[("farm", 1), ("meter.battery", 1)]`. Indexes cost storage and update time. Compare query plans on representative data. See the [PyMongo query guide](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/crud/query/find/) and [aggregation pipeline manual](https://www.mongodb.com/docs/manual/core/aggregation-pipeline/).
+
+### MongoDB assessments
+
+@ex mongo-low | easy | Write a document filter
+Return the MongoDB filter for one farm and meter.battery strictly below the supplied limit.
+@code
+def low_filter(farm, limit):
+    # Write a document filter
+    pass
+@test
+assert low_filter("A",20)=={"farm":"A","meter.battery":{"$lt":20}}
+assert low_filter("Z",0)=={"farm":"Z","meter.battery":{"$lt":0}}
+@hint
+Use dotted field notation with a nested comparison operator.
+@sol
+def low_filter(farm, limit):
+    return {"farm":farm,"meter.battery":{"$lt":limit}}
+@why
+A single filter combines the equality and the strict inequality.
+@end
+
+@ex mongo-fields | medium | Project missing battery records
+Return a pair of dictionaries. Select missing meter.battery fields with $exists and show only farm, explicitly excluding _id.
+@code
+def missing_battery():
+    # Project missing battery records
+    pass
+@test
+assert missing_battery()[0]=={"meter.battery":{"$exists":False}}
+assert missing_battery()[1]=={"farm":1,"_id":0}
+@hint
+Treat filtering and choosing columns as separate operations.
+@sol
+def missing_battery():
+    return {"meter.battery":{"$exists":False}}, {"farm":1,"_id":0}
+@why
+An absent field differs from a field explicitly set to a null value.
+@end
+
+@ex mongo-group | hard | Count visits by farm
+Build a three-stage list. Match meter.battery strictly below limit, group by farm with a count named n using $sum, and sort by ascending _id.
+@code
+def visit_pipeline(limit):
+    # Count visits by farm
+    pass
+@test
+assert len(visit_pipeline(10))==3
+assert visit_pipeline(12)[0]=={"$match":{"meter.battery":{"$lt":12}}}
+assert visit_pipeline(20)[1]=={"$group":{"_id":"$farm","n":{"$sum":1}}}
+assert visit_pipeline(10)[2]=={"$sort":{"_id":1}}
+@hint
+Each stage is a separate dictionary. Refer to a field value with a leading dollar sign.
+@sol
+def visit_pipeline(limit):
+    return [{"$match":{"meter.battery":{"$lt":limit}}},
+            {"$group":{"_id":"$farm","n":{"$sum":1}}},
+            {"$sort":{"_id":1}}]
+@why
+Filtering before grouping keeps ineligible visits out of the totals. Sorting makes the output reproducible.
 @end
 
 ## The command line

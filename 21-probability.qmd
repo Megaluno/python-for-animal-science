@@ -4,7 +4,73 @@
 Which allele does the bull pass on? Will the cow become pregnant? Biology rolls dice all day long. Probability is the mathematics of what we cannot know in advance but can still describe exactly.
 :::
 
+A gate reader sometimes sounds an alarm when a tag has actually been read correctly. The engineer reports how many failed scans trigger an alarm. The stockperson asks how many alarms correspond to failed scans. The same records answer both questions once we choose the correct denominator.
+
 **In this module you will** calculate with probabilities, turn them around with Bayes' rule, meet the distributions that rule genetics, see why averages become bell-shaped, and solve hard problems by simulation.
+
+## Turn a probability around with counts
+
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 238" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="A grid of one hundred scans with eighteen failed alarms, eight successful alarms, two missed failures and seventy-two correct quiet readings." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="236" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><circle cx="27" cy="26" r="7" fill="#a34623"/><circle cx="47" cy="26" r="7" fill="#a34623"/><circle cx="67" cy="26" r="7" fill="#a34623"/><circle cx="87" cy="26" r="7" fill="#a34623"/><circle cx="107" cy="26" r="7" fill="#a34623"/><circle cx="127" cy="26" r="7" fill="#a34623"/><circle cx="147" cy="26" r="7" fill="#a34623"/><circle cx="167" cy="26" r="7" fill="#a34623"/><circle cx="187" cy="26" r="7" fill="#a34623"/><circle cx="207" cy="26" r="7" fill="#a34623"/><circle cx="27" cy="46" r="7" fill="#a34623"/><circle cx="47" cy="46" r="7" fill="#a34623"/><circle cx="67" cy="46" r="7" fill="#a34623"/><circle cx="87" cy="46" r="7" fill="#a34623"/><circle cx="107" cy="46" r="7" fill="#a34623"/><circle cx="127" cy="46" r="7" fill="#a34623"/><circle cx="147" cy="46" r="7" fill="#a34623"/><circle cx="167" cy="46" r="7" fill="#a34623"/><circle cx="187" cy="46" r="7" fill="#186d64"/><circle cx="207" cy="46" r="7" fill="#186d64"/><circle cx="27" cy="66" r="7" fill="#186d64"/><circle cx="47" cy="66" r="7" fill="#186d64"/><circle cx="67" cy="66" r="7" fill="#186d64"/><circle cx="87" cy="66" r="7" fill="#186d64"/><circle cx="107" cy="66" r="7" fill="#186d64"/><circle cx="127" cy="66" r="7" fill="#186d64"/><circle cx="147" cy="66" r="7" fill="#e1a332"/><circle cx="167" cy="66" r="7" fill="#e1a332"/><circle cx="187" cy="66" r="7" fill="#bdcfcd"/><circle cx="207" cy="66" r="7" fill="#bdcfcd"/><circle cx="27" cy="86" r="7" fill="#bdcfcd"/><circle cx="47" cy="86" r="7" fill="#bdcfcd"/><circle cx="67" cy="86" r="7" fill="#bdcfcd"/><circle cx="87" cy="86" r="7" fill="#bdcfcd"/><circle cx="107" cy="86" r="7" fill="#bdcfcd"/><circle cx="127" cy="86" r="7" fill="#bdcfcd"/><circle cx="147" cy="86" r="7" fill="#bdcfcd"/><circle cx="167" cy="86" r="7" fill="#bdcfcd"/><circle cx="187" cy="86" r="7" fill="#bdcfcd"/><circle cx="207" cy="86" r="7" fill="#bdcfcd"/><circle cx="27" cy="106" r="7" fill="#bdcfcd"/><circle cx="47" cy="106" r="7" fill="#bdcfcd"/><circle cx="67" cy="106" r="7" fill="#bdcfcd"/><circle cx="87" cy="106" r="7" fill="#bdcfcd"/><circle cx="107" cy="106" r="7" fill="#bdcfcd"/><circle cx="127" cy="106" r="7" fill="#bdcfcd"/><circle cx="147" cy="106" r="7" fill="#bdcfcd"/><circle cx="167" cy="106" r="7" fill="#bdcfcd"/><circle cx="187" cy="106" r="7" fill="#bdcfcd"/><circle cx="207" cy="106" r="7" fill="#bdcfcd"/><circle cx="27" cy="126" r="7" fill="#bdcfcd"/><circle cx="47" cy="126" r="7" fill="#bdcfcd"/><circle cx="67" cy="126" r="7" fill="#bdcfcd"/><circle cx="87" cy="126" r="7" fill="#bdcfcd"/><circle cx="107" cy="126" r="7" fill="#bdcfcd"/><circle cx="127" cy="126" r="7" fill="#bdcfcd"/><circle cx="147" cy="126" r="7" fill="#bdcfcd"/><circle cx="167" cy="126" r="7" fill="#bdcfcd"/><circle cx="187" cy="126" r="7" fill="#bdcfcd"/><circle cx="207" cy="126" r="7" fill="#bdcfcd"/><circle cx="27" cy="146" r="7" fill="#bdcfcd"/><circle cx="47" cy="146" r="7" fill="#bdcfcd"/><circle cx="67" cy="146" r="7" fill="#bdcfcd"/><circle cx="87" cy="146" r="7" fill="#bdcfcd"/><circle cx="107" cy="146" r="7" fill="#bdcfcd"/><circle cx="127" cy="146" r="7" fill="#bdcfcd"/><circle cx="147" cy="146" r="7" fill="#bdcfcd"/><circle cx="167" cy="146" r="7" fill="#bdcfcd"/><circle cx="187" cy="146" r="7" fill="#bdcfcd"/><circle cx="207" cy="146" r="7" fill="#bdcfcd"/><circle cx="27" cy="166" r="7" fill="#bdcfcd"/><circle cx="47" cy="166" r="7" fill="#bdcfcd"/><circle cx="67" cy="166" r="7" fill="#bdcfcd"/><circle cx="87" cy="166" r="7" fill="#bdcfcd"/><circle cx="107" cy="166" r="7" fill="#bdcfcd"/><circle cx="127" cy="166" r="7" fill="#bdcfcd"/><circle cx="147" cy="166" r="7" fill="#bdcfcd"/><circle cx="167" cy="166" r="7" fill="#bdcfcd"/><circle cx="187" cy="166" r="7" fill="#bdcfcd"/><circle cx="207" cy="166" r="7" fill="#bdcfcd"/><circle cx="27" cy="186" r="7" fill="#bdcfcd"/><circle cx="47" cy="186" r="7" fill="#bdcfcd"/><circle cx="67" cy="186" r="7" fill="#bdcfcd"/><circle cx="87" cy="186" r="7" fill="#bdcfcd"/><circle cx="107" cy="186" r="7" fill="#bdcfcd"/><circle cx="127" cy="186" r="7" fill="#bdcfcd"/><circle cx="147" cy="186" r="7" fill="#bdcfcd"/><circle cx="167" cy="186" r="7" fill="#bdcfcd"/><circle cx="187" cy="186" r="7" fill="#bdcfcd"/><circle cx="207" cy="186" r="7" fill="#bdcfcd"/><circle cx="27" cy="206" r="7" fill="#bdcfcd"/><circle cx="47" cy="206" r="7" fill="#bdcfcd"/><circle cx="67" cy="206" r="7" fill="#bdcfcd"/><circle cx="87" cy="206" r="7" fill="#bdcfcd"/><circle cx="107" cy="206" r="7" fill="#bdcfcd"/><circle cx="127" cy="206" r="7" fill="#bdcfcd"/><circle cx="147" cy="206" r="7" fill="#bdcfcd"/><circle cx="167" cy="206" r="7" fill="#bdcfcd"/><circle cx="187" cy="206" r="7" fill="#bdcfcd"/><circle cx="207" cy="206" r="7" fill="#bdcfcd"/><circle cx="252" cy="52" r="8" fill="#a34623"/><text x="383" y="57" font-size="16" fill="#153f40">18 alarms on failures</text><circle cx="252" cy="92" r="8" fill="#186d64"/><text x="383" y="97" font-size="16" fill="#153f40">8 alarms on successes</text><circle cx="252" cy="132" r="8" fill="#e1a332"/><text x="383" y="137" font-size="16" fill="#153f40">2 failures missed</text><circle cx="252" cy="172" r="8" fill="#bdcfcd"/><text x="383" y="177" font-size="16" fill="#153f40">72 quiet successes</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Each dot is one recorded scan. For the probability of failure given an alarm, use only the first two groups.</figcaption></figure>
+```
+
+| Actual status | Alarm | Quiet | Total |
+|---|---|---|---|
+| Failed scan | 18 | 2 | 20 |
+| Successful scan | 8 | 72 | 80 |
+| Total | 26 | 74 | 100 |
+
+1. Draw a ticket for each scan. Selecting one of the hundred tickets uniformly makes the chance of a failure 20/100. Call this event F and an alarm A.
+2. The intersection contains eighteen tickets with both features. Its probability is 18/100. A joint event keeps the original denominator.
+3. Given a failure, keep only the twenty failure tickets. Eighteen carry an alarm, so $P(A\mid F)=18/20$. Given an alarm, start with the twenty-six alarm tickets instead. $P(F\mid A)=18/26$.
+4. Divide the joint probability by the probability of the condition. The hundreds cancel. This is why a change of denominator gives the conditional probability.
+
+
+```{.python .run}
+for failed in (20, 10, 2):
+    true_alarm = failed * 0.90
+    false_alarm = (100-failed) * 0.10
+    print(failed, round(true_alarm/(true_alarm+false_alarm), 3))
+```
+
+
+The first result is about 0.692. The last is about 0.155. These later calculations use expected counts, so fractional alarms are possible in the arithmetic. Even with the same device performance, a rarer failure changes what an alarm tells you.
+
+**Check independence.** If failure and alarm were independent, learning that an alarm occurred would leave the failure chance at 0.20. The observed proportions differ. Sampling uncertainty still matters when drawing conclusions beyond these scans.
+
+
+:::: {#bridge-21 .exercise level="medium" title="Choose the denominator"}
+
+Return the proportion of alarms attached to failed scans given true and false alarm counts. Return None if there were no alarms.
+
+```{.python .starter}
+def alarm_value(true,false):
+    # Choose the denominator
+    pass
+```
+
+```{.python .tests}
+assert alarm_value(18,8)==18/26
+assert alarm_value(0,3)==0
+assert alarm_value(0,0) is None
+```
+
+::: {.hint}
+Restrict the denominator to alarms.
+:::
+
+::: {.solution}
+```python
+def alarm_value(true,false):
+    total = true + false
+    return true / total if total else None
+```
+
+Zero failures among alarms gives zero. With no alarms the conditional proportion is undefined.
+:::
+
+::::
+
 
 ## The three rules
 

@@ -4,6 +4,70 @@
 An unfamiliar grazing pattern arrives from a collar. Compare it with labelled windows. Similarity sounds obvious until you mix minutes, metres and counts.
 :::
 
+A collar stores activity duration in seconds and a small movement score. If a neighbour search changes its answer when a technician converts seconds to minutes, the algorithm is responding to units. We need a way to say what a meaningful difference is in each measurement.
+
+## Make a distance comparison fair
+
+| Record | Duration (seconds) | Movement | Known label |
+|---|---|---|---|
+| Query | 60 | 2 | unknown |
+| A | 120 | 2 | grazing |
+| B | 60 | 5 | walking |
+
+1. Subtract the query coordinates from each reference point. A differs by (60, 0). B differs by (0, 3). The Euclidean distance squares each difference, sums the squares and takes a square root. The raw distances are 60 and 3. B wins.
+2. Divide duration by 60 to express minutes. The distances become one and three. Nothing about the animals changed. Our choice of scale gave duration a different influence.
+3. Suppose training data establish a representative spread of 60 seconds and one movement unit. Divide differences by those spreads. Both distances now describe changes in units of typical variation. This scaling must be learned from the training records alone.
+4. For a smooth alternative, convert each scaled distance d into similarity $e^{-d^2/2}$. Close points get a weight near one. Distant points get very small weights.
+
+
+```{.python .run}
+from math import hypot,exp
+for name,seconds,movement in [("A",120,2),("B",60,5)]:
+    ds,dm = seconds-60,movement-2
+    d = hypot(ds/60,dm)
+    print(name, hypot(ds,dm), d, round(exp(-d*d/2),4))
+```
+
+
+A has similarity about 0.607 and B about 0.011. The scores need not sum to one. A nearest-neighbour classifier counts labels nearby. A kernel support vector machine learns coefficients for similarities to selected training examples and adds a bias. Only the support vectors with nonzero coefficients contribute to its final score.
+
+**Stress test.** A constant training feature has zero spread. Remove it or explicitly define a safe transformation before dividing. Compare several neighbourhood sizes on validation folds. A lone nearest point is sensitive to recording errors. A very large neighbourhood may lose a rare local pattern.
+
+
+:::: {#bridge-33 .exercise level="medium" title="Compare scales"}
+
+Return squared distance between two pairs after dividing each difference by its positive scale. Reject a zero or negative scale.
+
+```{.python .starter}
+def scaled_square(a,b,scales):
+    # Compare scales
+    pass
+```
+
+```{.python .tests}
+assert scaled_square((60,2),(120,2),(60,1))==1
+assert scaled_square((60,2),(60,5),(60,1))==9
+assert raises(ValueError,scaled_square,(0,0),(1,1),(0,1))
+```
+
+::: {.hint}
+Scale differences before squaring.
+:::
+
+::: {.solution}
+```python
+def scaled_square(a,b,scales):
+    if min(scales)<=0:
+        raise ValueError("invalid scale")
+    return sum(((x-y)/s)**2 for x,y,s in zip(a,b,scales))
+```
+
+The square root is increasing, so squared distances give the same nearest-neighbour ordering.
+:::
+
+::::
+
+
 ## Decide what close means
 
 Euclidean distance is the straight line between two records. Squaring differences prevents cancellation. The square root returns to the original units. Rescaling just one column can change who wins. Fit the scale using training animals only. Nearby records must genuinely have comparable outcomes.

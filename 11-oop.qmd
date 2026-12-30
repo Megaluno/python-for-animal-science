@@ -4,6 +4,8 @@
 A cow has facts (an ID, a weight) and can do things (gain weight, have a calf). Object-oriented programming keeps the facts and the actions together.
 :::
 
+A feed store should remember its current stock and refuse an impossible withdrawal. Keeping the stock and the actions that can change it together makes this rule easier to enforce. Later, the same interface will let several kinds of equipment report a measurement without forcing the caller to know each internal detail.
+
 **In this module you will** design your own classes, use properties and special methods, build on existing classes with inheritance, and decide when a class is worth it.
 
 ## A class is a blueprint, an object is a real thing
@@ -96,6 +98,64 @@ The data are cleaned **once**, at the door. Every method can then trust that the
 
 ::::
 
+
+### What happens when you call a class?
+
+1. Python calls the class to construct an instance. Normally the inherited `__new__` creates the object.
+2. If the returned object is an instance of the class, Python calls `__init__` on it to set the starting state. This initialiser must return `None`. Most classes only need this second method.
+3. The caller receives the initialised object. A method retrieved through an instance is normally bound to that instance.
+
+
+```{.python .run}
+class Scale:
+    def __init__(self, station, offset=0.0):
+        self.station = station
+        self.offset = offset
+        self.history = []
+
+    def read(self, raw):
+        corrected = raw - self.offset
+        self.history.append(corrected)
+        return corrected
+
+gate = Scale("gate", offset=0.5)
+barn = Scale("barn")
+print(gate.read(10), Scale.read(gate, 10))
+print(gate.history, barn.history)
+```
+
+
+`self` is the conventional first parameter of an instance method. Python supplies the instance in `gate.read(10)`. The longer form passes it explicitly. The **default argument** here is `offset=0.0`, used for the barn. Each constructor call creates a separate history. Try predicting what happens if `history = []` is written at class level and both instances append to it.
+
+### Encapsulation protects a rule
+
+A weighing log should never contain negative or missing masses. Put the checks at the point where a record is added so every caller follows the same rule.
+
+
+```{.python .run}
+from math import isfinite
+class WeighLog:
+    def __init__(self):
+        self._values = []
+
+    def record(self, kg):
+        if type(kg) not in (int, float) or not isfinite(kg) or kg < 0:
+            raise ValueError("invalid mass")
+        self._values.append(kg)
+
+    @property
+    def readings(self):
+        return tuple(self._values)
+
+log = WeighLog()
+log.record(21)
+snapshot = log.readings
+log.record(23)
+print(snapshot, log.readings)
+```
+
+
+The underscore asks collaborators to treat the list as internal. It provides no access control. The property returns an immutable snapshot, so a caller cannot accidentally append to the stored values through `readings`. Double leading underscores trigger name mangling, mainly to reduce collisions in subclasses. Keep sensitive records behind genuine access controls.
 
 ## Special methods: fit in with Python
 
@@ -389,6 +449,88 @@ The check is written once and works for both children, because `self.letters` lo
 ::::
 
 
+### Abstraction and polymorphism in a reporting system
+
+We want a report that works for an ordinary scale and a scale that records grams. **Abstraction** states what each device must provide. **Inheritance** supplies shared code to subclasses. **Polymorphism** lets the same request choose a different implementation on each object.
+
+
+```{.python .run}
+from abc import ABC, abstractmethod
+class Instrument(ABC):
+    def __init__(self, name):
+        self.name = name
+
+    @abstractmethod
+    def kilograms(self, raw):
+        pass
+
+    def line(self, raw):
+        return f"{self.name} recorded {self.kilograms(raw):.2f} kg"
+
+class GramScale(Instrument):
+    def kilograms(self, raw):
+        return raw / 1000
+
+class OffsetScale(Instrument):
+    def __init__(self, name, tare=0):
+        super().__init__(name)
+        self.tare = tare
+
+    def kilograms(self, raw):
+        return raw - self.tare
+
+for device, raw in [(GramScale("G"), 2500), (OffsetScale("K", 0.5), 3)]:
+    print(device.line(raw))
+```
+
+
+Follow the second call. `super()` delegates to the next implementation in the method resolution order to set the name. The inherited `line` method calls `self.kilograms`. Python searches from the actual instance’s class, so it subtracts 0.5. Both printed results agree. An abstract method prevents instantiating an incomplete subclass. It cannot verify the units, which still need a test.
+
+A report that merely calls `device.kilograms(raw)` can also accept an unrelated class that supplies that behaviour. This is duck typing. A station **has** a scale, so store a scale as one of its attributes. This design, called composition, lets a station change instruments without changing its class.
+
+### An iterable and its iterator
+
+
+```{.python .run}
+class VisitBook:
+    def __init__(self, tags):
+        self.tags = tuple(tags)
+
+    def __iter__(self):
+        return iter(self.tags)
+
+book = VisitBook(["A", "B"])
+first = iter(book)
+second = iter(book)
+print(next(first), next(first), next(first, "done"))
+print(next(second), list(book))
+```
+
+
+The book is iterable. Calling `iter(book)` gets a cursor called an iterator. `next` asks its `__next__` method for a value. Exhaustion raises StopIteration, which a for loop catches automatically. The optional default in `next(first, "done")` replaces this exception with a chosen value. A second iterator starts at the beginning.
+
+
+```{.python .run}
+class Countdown:
+    def __init__(self, remaining):
+        self.remaining = remaining
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.remaining <= 0:
+            raise StopIteration
+        self.remaining -= 1
+        return self.remaining + 1
+
+timer = Countdown(3)
+print(next(timer), list(timer), list(timer))
+```
+
+
+This time the object is its own iterator. `list(timer)` consumes what is left. For short iterators a generator with `yield` can maintain this state for you.
+
 ## When should I write a class?
 
 Write a class when several functions keep passing the **same bundle of data** to each other, or when the data must obey rules. For one calculation, a function is enough. A class with only `__init__` and one method is usually a function in disguise.
@@ -548,6 +690,8 @@ Tuples are compared item by item: the first decides, and the second only breaks 
 
 ::::
 
+
+For more checked exercises and worked solutions, open [Chapter 11 practice](11-practice.qmd).
 
 ## Projects
 

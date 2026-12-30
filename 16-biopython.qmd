@@ -4,6 +4,8 @@
 You have written your own FASTA reader, translator and aligner. Now meet the library that did all of this before you, tested by thousands of scientists. Because you built the small versions, you will understand what it does.
 :::
 
+A breed register and a sequence file use different identifiers. A comparison is only meaningful after the records are matched, their lengths checked and missing symbols understood. Keep the sequence label attached throughout the analysis so a surprising result can be traced to its source.
+
 **In this module you will** work with `Seq` and `SeqRecord`, read and write sequence files, align sequences with real scoring tables, and design a small gene analysis.
 
 ## `Seq`: a string that knows biology

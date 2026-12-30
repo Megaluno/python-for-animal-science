@@ -4,7 +4,56 @@
 Disease spreads to the neighbour, and grass grows where it rains. *Where* something happens is often the best clue to *why*.
 :::
 
+A pasture sensor goes offline. Three neighbouring probes still report soil moisture. Can proximity help replace the missing observation for a map? Distance depends on the coordinate system, and nearby locations may still differ sharply across a fence or drainage channel.
+
 **In this module you will** calculate distances on the globe, draw maps, test whether cases cluster, estimate values between measured points, and correct for location in an analysis.
+
+## Estimate a missing reading from distances
+
+| Sensor | Distance (m) | Reading (%) | Raw inverse-distance weight |
+|---|---|---|---|
+| A | 1 | 20 | 1 |
+| B | 2 | 26 | 0.5 |
+| C | 2 | 30 | 0.5 |
+
+1. Use a local flat coordinate grid measured in metres. A displacement of three metres east and four north has straight-line length five by Pythagoras. Longitude and latitude are angles and need suitable conversion before using this calculation.
+2. Assume similarity decreases with distance. Give each reading a preliminary weight of one divided by distance. The weights sum to two.
+3. Divide each weight by two so they sum to one. The final shares are a half, a quarter and a quarter. Multiply readings by those shares and add 10, 6.5 and 7.5 for a prediction of 24 percent.
+4. Compare the unweighted average, about 25.33 percent. Sensor A now has more influence because it is closer. A stronger distance penalty moves the estimate closer to A again.
+
+@run
+readings = [20,26,30]
+distances = [1,2,2]
+for power in (0,1,2):
+    w = [1/d**power for d in distances]
+    estimate = sum(a*x for a,x in zip(w,readings))/sum(w)
+    print(power, round(estimate,2))
+@end
+
+A positive weighted average should stay between 20 and 30. A result outside that range suggests a coding or unit error. If a probe sits exactly at the target, deal with coincident readings explicitly before dividing by distance.
+
+**Test the map.** Hide measured locations and compare predictions with their known readings. For a new paddock, hold out a whole spatial block. Nearby random test points can make interpolation look more reliable than it will be across an unsampled boundary.
+
+@ex bridge-28 | medium | Handle a coincident sensor
+Given nonempty pairs of nonnegative distance and reading, average coincident readings when present. Otherwise use inverse distance.
+@code
+def at_location(pairs):
+    # Handle a coincident sensor
+    pass
+@test
+assert at_location([(1,20),(2,26),(2,30)])==24
+assert at_location([(0,2),(0,4),(1,8)])==3
+@hint
+Check for distance zero before computing any reciprocal.
+@sol
+def at_location(pairs):
+    same = [v for d,v in pairs if d==0]
+    if same:
+        return sum(same)/len(same)
+    return sum(v/d for d,v in pairs)/sum(1/d for d,v in pairs)
+@why
+The explicit tie rule makes the result independent of input order.
+@end
 
 ## Where on Earth?
 
@@ -536,4 +585,4 @@ def loo(xy, z, params):
 Compare the formula with GBLUP in module 26: $h^2\mathbf K$ has become $C(d)$, and $1-h^2$ the nugget. A gold mine, a bull and a weather map are predicted by the same equation. D. G. Krige developed it for South African gold mines in 1951, at the very time when Henderson developed BLUP for cows. In machine learning it is called **Gaussian process regression**.
 @end
 
-**Read more:** [GeoPandas introduction](https://geopandas.org/en/stable/getting_started/introduction.html); [*Geographic Data Science with Python*](https://geographicdata.science/book/intro.html) (free).
+**Read more:** [GeoPandas introduction](https://geopandas.org/en/stable/getting_started/introduction.html); [*Geographic Data Science with Python*](https://geographicdata.science/book/) (free).

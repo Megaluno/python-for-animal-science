@@ -4,7 +4,57 @@
 You already know something before the data arrive: bulls do not give 100 kg extra, and most SNPs do nothing. Bayesian statistics lets you say so, and then lets the data correct you.
 :::
 
+Two possible reliability settings could explain an unfamiliar milk meter. We have an initial judgement and a short sequence of calibration checks. Bayesian learning makes both visible. A model that predicted the new evidence well gains weight relative to its competitors.
+
 **In this module you will** combine prior knowledge with data, see why this "shrinks" extreme results, sample from distributions no formula can describe, and estimate SNP effects the Bayesian way.
+
+## Update two explanations one observation at a time
+
+| Candidate | Starting weight | Chance of a pass | Weight after one pass before scaling |
+|---|---|---|---|
+| Basic | 0.60 | 0.50 | 0.30 |
+| Reliable | 0.40 | 0.90 | 0.36 |
+| Total | 1 | — | 0.66 |
+
+1. Assume these two settings exhaust the possibilities. The starting probabilities are the prior. Think of 100 hypothetical meters, sixty basic and forty reliable.
+2. A pass is expected from thirty basic and thirty-six reliable meters. The probability of seeing a pass given the setting is its likelihood for this observation.
+3. Condition on the sixty-six expected passes. The reliable share is 36/66, about 0.545. This new probability is the posterior. Dividing by the total rescales the weights to sum to one.
+4. Now observe a failure on the same meter. Under conditional independence given its setting, multiply the unscaled weights by 0.5 and 0.1 respectively. The reliable share falls to 0.036/(0.15 + 0.036).
+
+@run
+weights = [0.6, 0.4]
+for likelihoods in ([0.5, 0.9], [0.5, 0.1]):
+    products = [w*p for w,p in zip(weights, likelihoods)]
+    weights = [x/sum(products) for x in products]
+    print([round(x,3) for x in weights])
+print("Next pass", sum(w*p for w,p in zip(weights, [0.5,0.9])))
+@end
+
+The final reliable probability is about 0.194. The chance of the next pass is about 0.577. The first number describes the hidden setting. The second mixes its possible future outcomes.
+
+Repeated failures caused by one shared power cut would be dependent even after fixing the setting. Treating them as separate independent checks would concentrate the posterior too quickly. Later, replace two fixed candidates with a continuum of plausible rates.
+
+@ex bridge-25 | medium | Normalise evidence
+Given two nonnegative prior weights and two likelihoods, return the updated probability of the second setting. Raise ValueError if both weighted likelihoods vanish.
+@code
+def update_second(prior,like):
+    # Normalise evidence
+    pass
+@test
+assert abs(update_second([0.6,0.4],[0.5,0.9])-36/66)<1e-9
+assert update_second([1,0],[1,1])==0
+assert raises(ValueError,update_second,[0.5,0.5],[0,0])
+@hint
+Form a product for each setting first.
+@sol
+def update_second(prior,like):
+    a,b = [w*p for w,p in zip(prior,like)]
+    if a+b == 0:
+        raise ValueError("impossible evidence")
+    return b/(a+b)
+@why
+Zero total evidence makes conditioning undefined under the assumed model.
+@end
 
 ## Learning = prior × likelihood
 

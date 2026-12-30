@@ -4,6 +4,8 @@
 Once you can write loops and functions, Python offers shorter and safer ways to say the same thing. This module gives you the tools you will meet in other people's code.
 :::
 
+A sensor stream can arrive faster than an analyst can inspect it. Separate three jobs. Decide which readings are valid, convert them to a common unit, then calculate a summary. When each job is a small function, a new calibration can replace the old one without changing how invalid records are handled.
+
 **In this module you will** build collections in one line, pass functions to functions, process files too big for memory, and add powers to a function with a decorator.
 
 ## Comprehensions: a loop that builds a collection
@@ -113,6 +115,76 @@ def apply_filters(records, filters):
     return [r for r in records if all(f(r) for f in filters)]
 @why
 The rules are now **data**: you can add, remove or reorder them without touching this function. `all` of nothing is `True`, so with no filters everything passes, which is what we want.
+@end
+
+### Trace map, filter and reduce from raw grams to a total
+
+An entry of `None` means the feeder lost connection. Zero grams means it measured no feed. Our target is total **observed** kilograms. We cannot infer what happened during the outage.
+
+| Input | Keep? | Kilograms | Running total |
+|---|---|---:|---:|
+| 500 | yes | 0.50 | 0.50 |
+| None | no | — | 0.50 |
+| 0 | yes | 0.00 | 0.50 |
+| 750 | yes | 0.75 | 1.25 |
+
+@run
+from functools import reduce
+from operator import add
+grams = [500, None, 0, 750]
+def observed(x):
+    return x is not None
+def kg(x):
+    return x / 1000
+
+valid = filter(observed, grams)
+converted = map(kg, valid)
+print(reduce(add, converted, 0.0))
+print(list(converted))
+print([kg(x) for x in grams if observed(x)])
+@end
+
+`filter` calls a yes-or-no function and keeps matching originals. `map` calculates one new value per survivor. Both wait until a consumer asks for items. `reduce` starts with 0.0, combines it with the first item, then feeds the result back with the next item. The stream is exhausted by the time we ask for a list. A fresh comprehension starts over. `sum` is usually the clearest way to express this particular reduction.
+
+### Combine partial summaries from different farms
+
+@run
+from functools import reduce
+def combine(a, b):
+    return a[0] + b[0], a[1] + b[1]
+
+def summarizer(scale):
+    def one_file(values):
+        good = [scale * v for v in values if v is not None]
+        return sum(good), len(good)
+    return one_file
+
+files = [[1000], [0, 0, 1000], []]
+parts = list(map(summarizer(0.001), files))
+total, n = reduce(combine, parts, (0, 0))
+print(parts, total / n if n else None)
+@end
+
+The inner function remembers the scale. Each file contributes a sum and a count. The empty file contributes the identity pair (0, 0), which changes neither total. Combining pairs in a different grouping gives the same mathematical answer apart from possible rounding. This is the principle behind processing partitions in chapter 44. Giving the two nonempty farm means equal weight would answer a different question about a typical farm.
+
+@ex stream-sum | medium | Count valid zeroes
+Return a pair containing the sum and count after dropping only None and applying the supplied transform to each kept number. Accept a one-use iterator.
+@code
+def stream_summary(values, transform):
+    # Count valid zeroes
+    pass
+@test
+assert stream_summary(iter([0,None,2]),lambda x:x+1)==(4,2)
+assert stream_summary([],abs)==(0,0)
+@hint
+Accumulate the sum and count in a single pass.
+@sol
+def stream_summary(values, transform):
+    from functools import reduce
+    items = map(transform, filter(lambda x: x is not None, values))
+    return reduce(lambda pair,x: (pair[0]+x, pair[1]+1), items, (0,0))
+@why
+A second pass over an exhausted iterator loses the count. The identity pair handles empty streams.
 @end
 
 ## Generators: one item at a time

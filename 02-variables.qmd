@@ -1,8 +1,10 @@
-# Variables, numbers and text {#sec-variables}
+# Variables & Data Types {#sec-variables}
 
 ::: {.lead}
 Programs work on data, and data needs names. A variable is a name tag tied to a value, just as an ear tag points to an animal.
 :::
+
+Imagine receiving the three entries `007`, `42` and `False` from a calf register. The first is a tag whose leading zeros matter. The second may be a mass in kilograms. The third may record whether a second weighing took place. Before calculating anything, decide what each value means and which operations would make sense for it.
 
 **In this module you will** store data under good names, tell the basic data types apart, do arithmetic safely, cut and clean text, and build neat output.
 
@@ -21,7 +23,28 @@ print(weight_kg)
 
 `=` does **not** mean "equals" as in maths. It means *tie this name to that value*. In maths `x = x + 5` is impossible; in Python it means "take the old x, add 5, call the result x".
 
-**Naming rules.** Use letters, digits and underscores; do not start with a digit; capitals matter (`Breed` and `breed` are two names). **Good habit:** put the unit in the name. `weight_kg` and `milk_l` prevent the oldest mistake in science, mixing units.
+Think of variables as **named containers for storing or identifying information**. In Python the name points to an object. Two names can identify one object, and an assignment can move just one name to a different object.
+
+**Rules for naming variables**
+
+- Begin with a letter or underscore. `_pen` works. `2pen` fails.
+- Continue with letters, digits or underscores. Use `pen_2`. A space separates words and a hyphen means subtraction.
+- Treat capitals as significant. `Tag` and `tag` can hold different values.
+- Avoid reserved keywords. Write `class_name` in place of `class`.
+- Python permits many Unicode letters. Choose spellings your team can type and distinguish.
+
+**Habits that help a reader** include lowercase words separated by underscores, units such as `mass_kg`, and names like `has_tag` for yes-or-no facts. These conventions are optional.
+
+
+```{.python .run}
+import keyword
+for candidate in ["pen_2", "2pen", "pen-2", "class", "sum"]:
+    valid = candidate.isidentifier() and not keyword.iskeyword(candidate)
+    print(candidate, valid)
+```
+
+
+The two tests answer different questions. `class` has the right shape but is reserved. `sum` passes both tests and still makes a poor name for a total.
 
 ::: {.callout-warning title="Do not reuse Python's own names"}
 If you write `list = 5` or `sum = 10`, you hide Python's own `list` and `sum` tools for the rest of the program. Use `herd_list` or `total`.
@@ -84,11 +107,11 @@ gain = float(weaning) - float(birth)
 ::::
 
 
-## Arithmetic, including two operators you may not know
+## Arithmetic
 
 | Sign | Meaning | Example | Result |
 |---|---|---|---|
-| `+ - *` | as in school | `3 * 4` | `12` |
+| `+ - *` | basic arithmetic | `3 * 4` | `12` |
 | `/` | division, always a float | `7 / 2` | `3.5` |
 | `//` | how many **whole** times | `7 // 2` | `3` |
 | `%` | what is **left over** (the remainder) | `7 % 2` | `1` |
@@ -240,6 +263,68 @@ print(dna.startswith("ATG"), dna.lower())
 ::: {.callout-warning title="Strings never change"}
 `dna.lower()` does not change `dna`; it hands you a **new** string. If you want to keep it, tie a name to it: `dna = dna.lower()`. A value that can never change is called **immutable**.
 :::
+
+#### Follow one tag through the methods
+
+A laboratory exports `"  pen-007 | Friesian  "`. We need a stable tag and the original breed spelling. First separate fields, then apply a different rule to each one. Keep the raw line in case the rules change.
+
+
+```{.python .run}
+raw_line = "  pen-007 | Friesian  "
+left, mark, right = raw_line.partition("|")
+tag = left.strip().upper()
+breed_display = right.strip()
+print(repr(raw_line), repr(left), repr(right))
+print(mark == "|", tag, breed_display)
+print(tag.removeprefix("PEN-").isdecimal())
+```
+
+
+`repr` exposes spaces and escape characters. `partition` always supplies three pieces. Try removing the bar. The middle and last pieces become empty strings. A missing delimiter should send this line for review before you use it.
+
+| Question | Tool | Detail worth testing |
+|---|---|---|
+| Change the case? | `lower`, `upper`, `swapcase`, `capitalize`, `title` | `capitalize` lowercases the rest, so it can damage codes. |
+| Compare spellings? | `casefold` | Designed for caseless comparison. Keep the original label for display. |
+| Clean edges? | `strip`, `lstrip`, `rstrip` | An argument is a set of characters to trim repeatedly. |
+| Remove exact text? | `removeprefix`, `removesuffix` | Leave the string alone when the exact end does not match. |
+| Locate a field? | `find`, `rfind`, `index`, `rindex` | The r versions search from the right. Missing text gives −1 with `find` or a ValueError with `index`. |
+| Recognise a code? | `startswith`, `endswith`, `count` | Test a tuple of allowed endings. Counts do not overlap. |
+| Take fields apart? | `split`, `rsplit`, `splitlines`, `partition`, `rpartition` | `maxsplit=1` preserves the rest as one field. |
+| Assemble or edit? | `join`, `replace`, `maketrans`, `translate` | Join puts the separator between pieces. Translation maps individual characters. |
+| Prepare output? | `zfill`, `ljust`, `rjust`, `center`, `expandtabs`, `format`, `format_map` | Width pads short text. It never truncates a long tag. |
+| Check characters? | `isalpha`, `isalnum`, `isascii`, `isspace`, `isprintable`, `isidentifier` | A valid identifier may still be a keyword. |
+| Check case? | `islower`, `isupper`, `istitle` | At least one cased letter must be present. |
+| Recognise digits? | `isdecimal`, `isdigit`, `isnumeric` | Increasingly broad. None recognises a signed decimal measurement like −2.5. |
+| Write bytes? | `encode` | Choose the same encoding when decoding the file later. |
+
+
+```{.python .run}
+print("PEN-PE7".lstrip("PEN-"), "PEN-PE7".removeprefix("PEN-"))
+print("a  b".split(), "a,,b".split(","))
+print("farm-west-7".rsplit("-", 1))
+print("A7".find("X"))  # never use this as an index without checking
+for part in ["07", "²", "½", "2.5"]:
+    print(part, part.isdecimal(), part.isdigit(), part.isnumeric())
+```
+
+
+A search result of −1 is also the index of the last character. Indexing immediately after a failed search can quietly turn a missing tag into a plausible one. For a presence test, use `"X" in tag`.
+
+
+```{.python .run}
+translation = str.maketrans({"–": "-", "_": "-"})
+for raw in [" pen–9 ", "PEN_009", "pen-x", "pen-"]:
+    clean = raw.strip().upper().translate(translation)
+    prefix, sep, number = clean.partition("-")
+    if prefix == "PEN" and sep and number.isascii() and number.isdecimal():
+        print(raw, "becomes", "-".join([prefix, number.zfill(3)]))
+    else:
+        print("Review", repr(raw))
+```
+
+
+Two inputs now share one key. Before merging their measurements, check that they really describe the same pen. String cleaning can create accidental duplicates. See the [complete string reference](https://docs.python.org/3/library/stdtypes.html#string-methods).
 
 
 :::: {#q02-04 .exercise level="medium" title="Clean a breed name"}

@@ -4,6 +4,8 @@
 A program is a list of small instructions that a computer follows exactly. Writing one is less about typing and more about explaining a job so clearly that a machine with no common sense can do it.
 :::
 
+A field assistant wants to compare egg production on two farms. One recorded a whole day, the other only a morning. A program will add both counts perfectly, even if the comparison is meaningless. Begin by writing down what each number measures. A useful first program makes the observation time visible alongside the count.
+
 **In this module you will** run your first Python code, read an error without fear, learn a six-step recipe for any problem, and see where Python runs outside this book.
 
 ## Why animal scientists write code
@@ -76,6 +78,46 @@ The checker compares your text letter by letter. Computers do not know that "bul
 
 ::::
 
+
+### Which words belong to Python?
+
+When you write ‘if the scale is ready, print the weight’, **if** signals a choice. Python reserves words for jobs like this. A **keyword** has a meaning fixed by the language. You cannot call a measurement `class` or `for`. The interpreter would try to read an instruction there. Case matters. `True` is a Boolean value while `true` is a name you would have to define.
+
+| Job | Keywords | Read them as |
+|---|---|---|
+| Special values | `True False None` | yes, no, no value supplied |
+| Conditions | `if elif else and or not` | choose a path, combine tests |
+| Repetition | `for while break continue` | repeat, leave, skip one pass |
+| Membership and identity | `in is` | belongs to, is the very same object |
+| Building blocks | `def return yield lambda class pass` | define, give back, produce one at a time, make a short function, define a type, do nothing |
+| Names | `import from as global nonlocal del` | bring in, rename, choose scope, delete a binding |
+| Resources and errors | `with try except finally raise assert` | manage, attempt, handle, clean up, signal, check |
+| Concurrent work | `async await` | define an asynchronous operation and wait for an awaitable |
+
+
+```{.python .run}
+import keyword
+print(keyword.kwlist)              # reserved in this Python version
+print(keyword.softkwlist)          # special only in certain positions
+print(keyword.iskeyword("class"), keyword.iskeyword("herd"))
+print(keyword.iskeyword("print"))  # a built-in function
+```
+
+
+Soft keywords such as `match` and `case` behave specially inside pattern matching. You may still see `case = 3` in ordinary code. A **built-in** like `print` is a ready-made tool. Reusing its name is legal but hides the tool.
+
+
+```{.python .run}
+scale_ready = True
+if scale_ready:
+    print("Record the reading")
+else:
+    pass  # a valid empty branch while the display is under construction
+print("End of check")
+```
+
+
+Change `True` to `False`. The first message disappears. The last line has no indentation, so it runs on either path. A comment alone cannot fill the indented block. `pass` fills it without changing the state of the program.
 
 ## Python as a calculator
 
@@ -299,8 +341,14 @@ This is the kind of estimate to make *before* starting a big analysis: will it f
 Inside this book nothing needs installing. For your own projects you have three choices:
 
 - **Google Colab** (<https://colab.research.google.com>): a free notebook in the browser. Best for a first start.
-- **Python on your computer**: install it from <https://www.python.org/downloads/>, write a file called `hello.py` in an editor such as VS Code, and run `python hello.py` in the terminal.
+- **Python on your computer**: install it from <https://www.python.org/downloads/>, write a file called `hello.py` in an editor such as [VS Code](https://code.visualstudio.com/download), and run `python hello.py` in the terminal.
 - **Jupyter**: notebooks that mix text, code and results on your own computer.
+
+**Run your first Jupyter notebook locally**
+
+1. Download [Anaconda Distribution](https://www.anaconda.com/download). Open Navigator and launch JupyterLab. Create a Python notebook, type `print(2 + 3)` and press Shift+Enter. Save the file as `herd.ipynb`.
+2. To use the same notebook in [Visual Studio Code](https://code.visualstudio.com/docs/datascience/jupyter-notebooks), install the Python and Jupyter extensions. Open the saved file. Choose **Select Kernel** and select the Anaconda environment with your packages. A kernel is the running Python process that remembers the variables in your notebook.
+3. Restart the kernel and run all cells from the top. If a name disappears, an earlier run supplied a value missing from your saved steps. Fix the order before sharing the notebook.
 
 When a project needs extra libraries, make a **virtual environment**, a private box of libraries for that project, so that two projects never fight over versions:
 

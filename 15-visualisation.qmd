@@ -4,6 +4,8 @@
 A good plot answers one question at a glance. A bad plot hides the answer, or suggests a wrong one.
 :::
 
+Two pens have the same mean gain. In one, all calves gained about the same amount. In the other, half gained little and half gained a great deal. A bar for each mean hides the difference that matters to the stockperson. Our first design decision is which variation the reader needs to see.
+
 **In this module you will** build plots with Matplotlib, choose the right plot for the question, draw the standard figures of genomics, meet Seaborn and Plotly, and design a small dashboard.
 
 ## The anatomy of a figure
@@ -26,6 +28,131 @@ plt.show()
 `fig` is the paper; `ax` ("axes") is one plot on it. Nearly everything you do is a method of `ax`. Your plots appear under the code.
 
 **Every plot needs:** labels with units, a title that says what is shown, and text large enough to read.
+
+### From a research question to a figure
+
+A barn technician claims that a change in bedding improved resting time. Six animals each have a before reading and an after reading. The same six IDs appear twice. A bar for each day would hide the pairing. Draw a segment for each animal so a reader can follow its change.
+
+| Tag | Before (h/day) | After (h/day) | After − before |
+|---|---:|---:|---:|
+| A | 8 | 9 | +1 |
+| B | 9 | 9 | 0 |
+| C | 10 | 9 | −1 |
+| D | 8 | 10 | +2 |
+| E | 11 | 12 | +1 |
+| F | 10 | 12 | +2 |
+
+Before running the cell, sketch the line for C. It should slope down. Predict where two observations will overlap. Repeated positions are a reason to keep the numerical table alongside the graphic.
+
+
+```{.python .run}
+import matplotlib.pyplot as plt
+from matplotlib.ticker import MultipleLocator
+before_h = [8, 9, 10, 8, 11, 10]
+after_h = [9, 9, 9, 10, 12, 12]
+changes = [b - a for a, b in zip(before_h, after_h)]
+fig, (pairs, delta) = plt.subplots(1, 2, figsize=(8, 3.8), layout="constrained")
+for a, b in zip(before_h, after_h):
+    pairs.plot([0, 1], [a, b], "o-", color="#23677c", alpha=0.65)
+pairs.set_xticks([0, 1], ["Before", "After"])
+pairs.set(xlim=(-0.25, 1.25), ylabel="Rest (hours per day)", title="Repeated measures")
+pairs.yaxis.set_major_locator(MultipleLocator(1))
+delta.axvline(0, color="0.4", linestyle="--", linewidth=1)
+delta.scatter(changes, list("ABCDEF"), color="#8f441d", s=48)
+delta.set(xlabel="Change (hours per day)", ylabel="Animal", title="Within each animal")
+delta.annotate("Only decrease", xy=(-1, "C"), xytext=(0.2, "B"),
+               arrowprops={"arrowstyle": "->"})
+fig.suptitle("Resting time across two observation days")
+plt.show()
+```
+
+
+Read the left panel first for starting levels, then the right for the direction and size of each difference. Four increased, one stayed level and one decreased. The total change is five hours across six animals, about 0.83 hours per animal per day. Weather and the observation order also changed with time. A caption attributing the difference entirely to bedding would overstate this design.
+
+### Read the plotting vocabulary
+
+| Code | What it creates or changes | Why use it here? |
+|---|---|---|
+| `import matplotlib.pyplot as plt` | A short name for the plotting interface | Start and display figures from one module. |
+| `plt.subplots(1, 2)` | One Figure containing two Axes objects | Show two views of the same observations. |
+| `figsize` and `layout` | Width and height in inches, spacing strategy | Leave room for labels at the final print size. |
+| `zip` and `for` | Matched pairs, one at a time | Join the same tag across days. Check equal lengths and order first. |
+| `plot` and `scatter` | Ordered lines or separate marks | A line encodes pairing. Unconnected points compare distinct animals. |
+| `"o-"`, `alpha`, `s` | Circle with a solid line, opacity, point area in points squared | Show overlap and retain readable symbols. |
+| `set` and `set_xticks` | Axis properties and exact label positions | State the unit and replace numeric codes with meaningful labels. |
+| `MultipleLocator(1)` | A tick locator from `matplotlib.ticker` | Put a tick at every whole hour. |
+| `axvline` and `axhline` | Vertical and horizontal references | Make the zero-change boundary explicit. |
+| `annotate` | A data location, text location and optional arrow | Direct attention to an exception without covering it. |
+| `suptitle` and `show` | Shared heading and display request | Keep both panels under one scientific question. |
+
+A Figure owns one or more plotting areas called Axes. Within each Axes, an Axis controls a scale and tick labels. Lines, text and markers are graphical objects called artists. Saving the return value of `ax.scatter` gives you a handle to the marks, for example to attach a colour bar.
+
+### Display uncertainty with an explicit sampling unit
+
+Suppose four **independent pens** per group supply one average each. The four values are the replicates. Expanding one pen’s average into 100 identical rows would falsely suggest greater precision.
+
+1. For group A, sum 8, 9, 10 and 9 and divide by four. The mean is 9 hours.
+2. Subtract the mean from each value. The squared deviations sum to 2. Divide by 3 for the sample variance and take the square root for a standard deviation of about 0.82 hours.
+3. Divide by the square root of four for a standard error of 0.41 hours. It describes uncertainty in the estimated mean under independent sampling.
+4. To illustrate a two-sided 95% interval with normally distributed pen means, multiply by the Student t critical value of about 3.182 for three degrees of freedom. The interval is approximately 7.70 to 10.30 hours.
+
+
+```{.python .run}
+from statistics import mean, stdev
+from math import sqrt
+import matplotlib.pyplot as plt
+pens = {"A": [8, 9, 10, 9], "B": [9, 10, 11, 12]}
+fig, ax = plt.subplots(figsize=(5.4, 3.6), layout="constrained")
+for i, (group, values) in enumerate(pens.items()):
+    m = mean(values)
+    half = 3.182 * stdev(values) / sqrt(len(values))
+    ax.scatter([i-0.09, i-0.03, i+0.03, i+0.09], values,
+               color="#23677c", label="Pen" if i == 0 else None)
+    ax.errorbar(i+0.19, m, yerr=half, fmt="D", color="#993d13", capsize=5,
+                label="Mean and 95% t interval" if i == 0 else None)
+ax.set_xticks([0, 1], list(pens))
+ax.set(xlim=(-0.3, 1.55), xlabel="Group", ylabel="Mean rest (h/day)")
+ax.legend(loc="upper left", frameon=False, fontsize=8)
+plt.show()
+```
+
+
+The small horizontal offsets separate overlapping pens. They carry no scientific meaning. `yerr` takes half-widths here. An asymmetric interval needs separate distances down and up. `fmt="D"` chooses a diamond and `capsize` sets the short end marks. The legend uses one label per meaning. Recalculate the critical value if the sample size changes. Comparing two intervals by eye cannot replace estimating an interval for the group difference.
+
+
+:::: {#fig-error .exercise level="medium" title="Prepare uncertainty for plotting"}
+
+Given a mean, lower endpoint and upper endpoint, return the two nonnegative distances as a tuple. Raise ValueError if the interval excludes the mean.
+
+```{.python .starter}
+def error_lengths(mean, low, high):
+    # Prepare uncertainty for plotting
+    pass
+```
+
+```{.python .tests}
+assert error_lengths(10,8,13)==(2,3)
+assert error_lengths(2,2,2)==(0,0)
+assert raises(ValueError,error_lengths,1,2,3)
+```
+
+::: {.hint}
+Subtract the smaller value in each direction.
+:::
+
+::: {.solution}
+```python
+def error_lengths(mean, low, high):
+    if not low <= mean <= high:
+        raise ValueError("check endpoints")
+    return mean-low, high-mean
+```
+
+Plotting endpoints as lengths would put both caps in the wrong place.
+:::
+
+::::
+
 
 ## Which plot for which question?
 
@@ -172,6 +299,34 @@ The standard **deviation** says how different the animals are. The standard **er
 ::::
 
 
+### Audit a histogram before trusting its shape
+
+
+```{.python .run}
+import matplotlib.pyplot as plt
+times = [2, 2, 3, 3, 4, 6, 6, 7, 7, 8]
+fig, axes = plt.subplots(1, 2, figsize=(7, 3), sharey=True, layout="constrained")
+for ax, edges in zip(axes, [[0, 5, 10], list(range(11))]):
+    counts, boundaries, bars = ax.hist(times, bins=edges, edgecolor="white", color="#286575")
+    ax.set(title=f"{len(bars)} bins", xlabel="Visit length (min)", xlim=(0, 10))
+    print(boundaries, counts, sum(counts))
+axes[0].set_ylabel("Visits")
+plt.show()
+```
+
+
+A bin is an interval. Values on an internal edge go into the bin to the right. The last interval includes its right endpoint. Both plots count ten visits. Only the finer display reveals a gap at five minutes. Check several defensible widths and use the same edges across groups. When observation times differ, raw counts can reward the longest observation period. Divide by exposure if the question concerns rates.
+
+### Design and export a figure another scientist can check
+
+- **Define the denominator.** Write what one mark represents. Give group sizes, the period, exclusions, sampling units and uncertainty definition in the caption.
+- **Encode the comparison.** Use position on a common scale for small differences. Start magnitude bars at zero. Show dates with their true spacing. Reserve log scales for positive data when ratios are meaningful.
+- **Choose colours by meaning.** Use distinct hues plus marker shapes for groups, a light-to-dark scale for magnitude, and a diverging scale centred on a meaningful reference for signed change. Check the figure in greyscale.
+- **Inspect missingness.** Leave a gap where a measurement is missing. Connecting across the gap can imply an observation. Verify that every point or bin can be reconciled with the cleaned table.
+- **Export deliberately.** In a local script use `fig.savefig("rest.svg", bbox_inches="tight")` for scalable lines or `fig.savefig("rest.png", dpi=300, bbox_inches="tight")` for pixels, before `plt.show()`. A six-inch figure at 300 dots per inch is about 1,800 pixels wide before cropping. Save the script, data version and caption together.
+
+**Example alternative text.** Of six paired records, four animals rested longer on day two, one stayed at nine hours and one fell from ten to nine hours. Changes ranged from −1 to +2 hours per day.
+
 ## Figures of genomics
 
 ### The Manhattan plot
@@ -304,6 +459,29 @@ plt.show()
 
 `hue` splits by colour. Also useful: `sns.histplot`, `sns.scatterplot`, `sns.heatmap` and `sns.pairplot`.
 
+### What does the library calculate for you?
+
+`data` supplies the table. `x`, `y` and `hue` name columns. A box spans the middle half, with a line at the median. Under the usual 1.5 interquartile range convention the whiskers reach the furthest observed values inside the fences. Outside points warrant investigation. They can be genuine animals.
+
+
+```{.python .run}
+import pandas as pd
+import seaborn as sns
+import matplotlib.pyplot as plt
+visits = pd.DataFrame({"pen": ["A"]*5 + ["B"]*5,
+                       "minutes": [2, 3, 3, 4, 12, 2, 4, 5, 6, 7]})
+fig, ax = plt.subplots(figsize=(5, 3))
+sns.boxplot(data=visits, x="pen", y="minutes", showfliers=False, color="#c2dedc", ax=ax)
+sns.swarmplot(data=visits, x="pen", y="minutes", color="#163944", ax=ax)
+ax.set(xlabel="Pen", ylabel="Visit duration (min)")
+plt.show()
+```
+
+
+`showfliers=False` avoids drawing an extreme point twice because the swarm layer shows every observation. Swarm placement separates nearby points and can struggle on crowded plots. `sns.lineplot` often aggregates multiple observations at each x. To show individual paths, specify `units="animal_id"` and `estimator=None`. An axes-level function draws into the supplied panel. A figure-level function such as `relplot` manages its own grid of panels.
+
+Explore the [Matplotlib figure guide](https://matplotlib.org/stable/users/explain/quick_start.html) and [Seaborn’s functions overview](https://seaborn.pydata.org/tutorial/function_overview.html).
+
 ## Plotly and dashboards
 
 **Plotly** makes interactive plots: hover over a point to see its values, zoom, and switch groups off. Run this in Colab or on your computer:
@@ -311,7 +489,7 @@ plt.show()
 ```python
 import pandas as pd
 import plotly.express as px
-herd = pd.read_csv("herd.csv")
+herd = pd.read_csv("data/herd.csv")
 fig = px.scatter(herd, x="birth_weight", y="weaning_weight", color="breed",
                  hover_name="animal_id", title="Move the mouse over a point")
 fig.show()
@@ -324,7 +502,7 @@ fig.write_html("herd.html")        # one file that anyone can open in a browser
 from dash import Dash, dcc, html, Input, Output
 import pandas as pd, plotly.express as px
 
-herd = pd.read_csv("herd.csv")
+herd = pd.read_csv("data/herd.csv")
 app = Dash(__name__)
 app.layout = html.Div([
     html.H2("Herd monitor"),
@@ -343,6 +521,8 @@ if __name__ == "__main__":
 
 **Designing a dashboard.** Start from the decision and not from the data: "Which calves need attention today?" Put that answer at the top left, use at most four or five plots, and always show the date of the data.
 
+Read the callback from the screen back to the data. A dropdown has a component ID and a current value. `Input` tells Dash which property to watch. The decorated function receives that value, filters rows and returns a Plotly figure. `Output` specifies the property that receives it. Give the dashboard a defined empty state if no rows survive. Keep identifiers out of hover labels in public exports. A Plotly HTML export can contain the underlying plotted data.
+
 ### Sharing an analysis with your team
 
 **Collaborative analytics** means that others can use your analysis without reading your code. With **Streamlit** a normal script becomes a web page: each widget returns a value, and the script runs again from the top when somebody changes it.
@@ -352,7 +532,7 @@ import pandas as pd
 import streamlit as st                       # start with:  streamlit run app.py
 
 st.title("Weaning weights")
-herd = pd.read_csv("herd.csv")
+herd = pd.read_csv("data/herd.csv")
 breed = st.selectbox("Breed", sorted(herd["breed"].unique()))
 limit = st.slider("Smallest weight (kg)", 80, 300, 150)
 part = herd[(herd["breed"] == breed) & (herd["weaning_weight"] >= limit)]

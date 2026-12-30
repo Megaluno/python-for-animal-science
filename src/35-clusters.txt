@@ -4,6 +4,59 @@
 A flock produces thousands of daily grazing durations without labels. Grouping similar days may reveal routines. It may also reveal which device was used. Keep device IDs for an audit.
 :::
 
+No one has labelled grazing days as short or long. A clustering algorithm can create that division even in a continuous population. By carrying out one full iteration ourselves we can see exactly what the labels mean, how starting guesses matter and why a small fitting error is insufficient evidence for biological types.
+
+## Move two centres by hand
+
+| Duration (minutes) | Distance to 10 | Distance to 30 | Initial assignment |
+|---|---|---|---|
+| 8 | 2 | 22 | left |
+| 12 | 2 | 18 | left |
+| 18 | 8 | 12 | left |
+| 32 | 22 | 2 | right |
+
+1. Choose two starting centres at 10 and 30 minutes. For each observation, compare distances to the two centres. In one dimension the dividing point is their midpoint, 20.
+2. With these assignments, replace the left centre by the mean of 8, 12 and 18, about 12.67. Replace the right centre by 32. Means minimise the sum of squared deviations within each fixed group.
+3. The new midpoint is about 22.33. Assign all four observations again. None crosses the boundary. The algorithm has reached a stable assignment.
+4. Check the objective. Originally the sum of squared distances was 4 + 4 + 64 + 4 = 76. It falls to about 50.67. This is within-group variation measured in minutes squared.
+
+@run
+from statistics import mean
+minutes = [8,12,18,32]
+for start in ([10,30],[8,18]):
+    centres = list(start)
+    for _ in range(3):
+        groups = [[],[]]
+        for x in minutes:
+            j = min(range(2),key=lambda j: abs(x-centres[j]))
+            groups[j].append(x)
+        centres = [mean(g) if g else c for g,c in zip(groups,centres)]
+        print(groups, centres)
+@end
+
+Track the second starting pair over successive updates. It takes a different path. In larger datasets different starts can settle at different solutions. The code keeps an old centre if its group empties. Other implementations may restart it at a poorly represented observation.
+
+**Compare interpretations.** K-means gives a hard assignment. A mixture model weights component densities by their prior proportions, then normalises to obtain membership probabilities. A density-based method groups connected dense neighbourhoods and can leave isolated observations unassigned. Try resampling days, examining units and checking independent behavioural evidence before naming any group.
+
+@ex bridge-35 | medium | Update a centre
+Return the new arithmetic mean of the assigned values. For an empty group retain the old centre.
+@code
+def new_centre(old,values):
+    # Update a centre
+    pass
+@test
+assert new_centre(10,[8,12,18])==38/3
+assert new_centre(20,[])==20
+assert new_centre(9,[0])==0
+@hint
+Check for an empty list before dividing.
+@sol
+def new_centre(old,values):
+    return sum(values)/len(values) if values else old
+@why
+The chosen policy leaves an unassigned centre available for the next iteration.
+@end
+
 ## Hard groups
 
 K-means alternates two jobs. Assign each point to the nearest centre, then move each centre to the mean of its members. Each job can only reduce or preserve the sum of squared distances. Starting points matter because the final answer can be a local minimum. Euclidean distance favours compact groups on comparable scales.

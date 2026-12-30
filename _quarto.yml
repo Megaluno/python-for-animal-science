@@ -33,7 +33,7 @@ book:
     - part: "Building programs"
       chapters: [05-collections.qmd, 05-practice.qmd, 06-functions.qmd, 06-practice.qmd, 07-functional.qmd, 08-errors.qmd, 08-practice.qmd]
     - part: "Text, files and structure"
-      chapters: [09-files.qmd, 09-practice.qmd, 10-regex.qmd, 11-oop.qmd, 12-algorithms.qmd]
+      chapters: [09-files.qmd, 09-practice.qmd, 10-regex.qmd, 10-practice.qmd, 11-oop.qmd, 11-practice.qmd, 12-algorithms.qmd, 12-practice.qmd]
     - part: "Working with data"
       chapters: [13-numpy.qmd, 13-practice.qmd, 14-pandas.qmd, 14-practice.qmd, 15-visualisation.qmd, 15-practice.qmd]
     - part: "Bioinformatics and beyond"

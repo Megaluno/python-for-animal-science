@@ -4,6 +4,71 @@
 A feed forecast passed its test in March. In June, one farm switches from kilograms to grams. A prediction service needs a way to notice, pause and explain what changed.
 :::
 
+The feed office receives a daily forecast before actual consumption is known. A unit mistake can be detected immediately. A loss of accuracy may take days to verify. Monitoring needs two clocks, one for the arriving inputs and another for the later outcomes. The team must also know who can pause the service and what staff should use in its place.
+
+## Rehearse an incident with a delayed outcome
+
+| Day | Declared unit | Prediction (kg) | Later observation (kg) | Immediate action |
+|---|---|---|---|---|
+| 1 | kg | 20 | 21 | record |
+| 2 | kg | 22 | 20 | record |
+| 3 | g | — | — | hold for review |
+| 4 | kg | 24 | 30 | record and follow up |
+
+1. Write the input contract first. The model accepts finite nonnegative quantities in kilograms. A record declaring grams is withheld under this example policy until its source is verified. Record the rejection separately so it cannot disappear from the report.
+2. Store the prediction time, record identifier, input schema and model version. When the measured outcome arrives, match it to the correct prediction. A pending observation cannot yet have a measured error.
+3. For the three available pairs the absolute errors are one, two and six kilograms. The mean is three. Report that only three of four intended predictions were served. Reporting only the mean error would hide the rejected day.
+4. Suppose an agreed review rule flags a completed batch above two kilograms of mean absolute error. This example crosses the threshold. Compare the previous approved model and a simple baseline on the same eligible rows before replacing anything.
+
+
+```{.python .run}
+rows = [("kg",20,21),("kg",22,20),("g",None,None),("kg",24,30)]
+served = [(p,y) for unit,p,y in rows if unit=="kg" and p is not None]
+errors = [abs(p-y) for p,y in served if y is not None]
+print("Coverage",len(served)/len(rows))
+print("Scored",len(errors),"MAE",sum(errors)/len(errors) if errors else None)
+```
+
+
+Replace the final observation with None. Coverage stays at 75 percent, while only two predictions can be scored. The apparent improvement to 1.5 kg reflects delayed evidence. Keep separate counts of rejected inputs, missing outcomes and scored forecasts. Evaluate farms separately so a large site cannot hide problems elsewhere.
+
+**Write a recovery plan.** Assign an owner to inspect source units, verify the conversion on known examples, rerun a frozen test set and compare errors by farm. While the forecast is paused, use the approved manual procedure. Record the decision, version and time. A shift in the input distribution is an investigation signal. A change in the relationship between inputs and outcomes requires outcome data to diagnose.
+
+
+:::: {#bridge-45 .exercise level="medium" title="Separate coverage from error"}
+
+Given a nonempty list of (prediction, actual) pairs with None for missing entries, return (served fraction, number scored, mean absolute error). Use None for unavailable error.
+
+```{.python .starter}
+def monitor(rows):
+    # Separate coverage from error
+    pass
+```
+
+```{.python .tests}
+assert monitor([(0,2),(5,None),(None,2)])==(2/3,1,2)
+assert monitor([(None,None)])==(0,0,None)
+assert monitor([(2,2)])==(1,1,0)
+```
+
+::: {.hint}
+First count predictions. Only then keep matched outcomes for accuracy.
+:::
+
+::: {.solution}
+```python
+def monitor(rows):
+    served = [(p,y) for p,y in rows if p is not None]
+    errors = [abs(p-y) for p,y in served if y is not None]
+    return len(served)/len(rows),len(errors),sum(errors)/len(errors) if errors else None
+```
+
+A delivered prediction can still be waiting for its target. A zero is an observed number.
+:::
+
+::::
+
+
 ## Reproduce the result
 
 Keep the analysis code under Git. Record the data version, unit definitions, split IDs, package versions, seed and metrics for every run. MLflow can track these together. A Docker image captures a software environment. Neither tool can reconstruct an undocumented change in sensor calibration.

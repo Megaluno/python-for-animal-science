@@ -4,6 +4,60 @@
 Four measurements of body size can say almost the same thing. Can we replace them with one number and still see what the measurement team cares about?
 :::
 
+Suppose length and height move together in a small set of growth records. Each animal occupies a point on a sheet of graph paper. We want one number describing its position along the main direction of variation and a way to reconstruct what was discarded. This is the geometry behind principal component analysis.
+
+## Project onto a diagonal and come back
+
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 270" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="A and B lie on the diagonal. C and D project onto the origin along the perpendicular direction." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="268" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><path d="M270 10V258M142 135H398" stroke="#b3c9c4" stroke-width="2" fill="none" stroke-dasharray=""/><path d="M153 252L387 18" stroke="#166960" stroke-width="3" fill="none" stroke-dasharray=""/><path d="M220 85L320 185" stroke="#93431e" stroke-width="2" fill="none" stroke-dasharray="4 4"/><circle cx="170" cy="235" r="5" fill="#c45324"/><text x="188" y="239" font-size="16" fill="#153f40">A</text><circle cx="370" cy="35" r="5" fill="#c45324"/><text x="388" y="39" font-size="16" fill="#153f40">B</text><circle cx="320" cy="185" r="5" fill="#c45324"/><text x="338" y="189" font-size="16" fill="#153f40">C</text><circle cx="220" cy="85" r="5" fill="#c45324"/><text x="238" y="89" font-size="16" fill="#153f40">D</text><circle cx="270" cy="135" r="5" fill="#152f37"/><text x="96" y="68" font-size="16" fill="#93431e">Lost contrast</text><text x="431" y="82" font-size="16" fill="#166960">Retained axis</text><text x="97" y="92" font-size="16" fill="#93431e">D → C</text><text x="433" y="106" font-size="16" fill="#166960">A → B</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">The main diagonal keeps A and B apart. Dropping the perpendicular contrast makes C and D coincide.</figcaption></figure>
+```
+
+| Animal | Two centred measurements | Diagonal reconstruction | Residual |
+|---|---|---|---|
+| A | (−2, −2) | (−2, −2) | (0, 0) |
+| B | (2, 2) | (2, 2) | (0, 0) |
+| C | (1, −1) | (0, 0) | (1, −1) |
+| D | (−1, 1) | (0, 0) | (−1, 1) |
+
+1. Both columns already average zero. On a new dataset subtract the training mean of each column and decide whether the scales are comparable. The origin now describes the typical training animal.
+2. Choose the diagonal arrow (1, 1). Its length is the square root of two. Divide both coordinates by that length so travelling one unit along the arrow means one unit of distance.
+3. Project by multiplying each centred coordinate by its matching arrow coordinate and adding. Animal B scores $4/\sqrt{2}$. Multiply this score by the arrow to reconstruct (2, 2). Animal C scores zero because its positive and negative contributions cancel.
+4. Sum squared distances to the origin. A and B contribute eight each, C and D two each. The diagonal retains sixteen of twenty units of squared variation, or 80 percent.
+
+@run
+from math import sqrt
+u = (1/sqrt(2),1/sqrt(2))
+points = [(-2,-2),(2,2),(1,-1),(-1,1)]
+for x,y in points:
+    score = x*u[0]+y*u[1]
+    a,b = score*u[0],score*u[1]
+    print(round(score,3), round(a,3), round(b,3), round((x-a)**2+(y-b)**2,3))
+@end
+
+Why this diagonal? The perpendicular direction captures the remaining four units. No observation here has a nonzero coordinate along both directions. Rotating away from the first direction trades some of its larger variation for the smaller one. In general the eigenvectors of the covariance matrix supply these directions. Singular value decomposition finds them from the centred table directly.
+
+C and D have identical retained scores despite opposite proportions. A low-variance contrast could be important to a prediction. Evaluate downstream performance as well as variance retained. Reversing the arrow sign reverses scores and leaves reconstructions unchanged.
+
+@ex bridge-36 | medium | Reconstruct one point
+Project an (x,y) point onto the line y equals x and return the reconstructed pair. Inputs are already centred.
+@code
+def diagonal(x,y):
+    # Reconstruct one point
+    pass
+@test
+assert diagonal(1,-1)==(0,0)
+assert diagonal(4,2)==(3,3)
+assert diagonal(-2,-2)==(-2,-2)
+@hint
+Two factors of one over the square root of two combine to one half.
+@sol
+def diagonal(x,y):
+    m = (x+y)/2
+    return (m,m)
+@why
+Projection onto the diagonal preserves the average of the two coordinates and drops their contrast.
+@end
+
 ## Find a direction
 
 Centre each column by subtracting its training mean. A projection is a shadow on an axis. PCA chooses a unit axis whose shadows have greatest variance. A second axis captures as much remaining variance as possible at a right angle to the first. Without the unit-length constraint, stretching an axis would inflate variance indefinitely.

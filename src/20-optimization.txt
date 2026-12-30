@@ -1,10 +1,62 @@
-# Optimization: finding the best answer {#sec-optimization}
+# Optimization {#sec-optimization}
 
 ::: {.lead}
 Learning from data means choosing the numbers that make the errors as small as possible. This module is about the search itself: which error to measure, which way to walk, and how large a step to take.
 :::
 
+A dispenser repeatedly delivers too much feed. You can change one setting, but the mechanism only accepts values from zero to five. A useful answer must reduce the measured discrepancy and obey that physical limit. The setting, the cost of an error and the allowed range play separate roles in optimization.
+
 **In this module you will** compare loss functions, program gradient descent and its faster relatives, see what the step size does, add penalties and limits, and fit a lactation curve.
+
+## Find the best feasible setting
+
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 235" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="The lowest permitted loss is one at setting five. The unconstrained minimum at six is beyond the limit." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="233" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><rect x="322" y="21" width="194" height="164" fill="#fde9d2"/><path d="M54 26V185H515" stroke="#506b70" stroke-width="2" fill="none" stroke-dasharray=""/><path d="M82 32 Q282 202 482 168" stroke="#186d64" stroke-width="3" fill="none" stroke-dasharray=""/><path d="M322 20V185" stroke="#a54720" stroke-width="2" fill="none" stroke-dasharray="5 4"/><circle cx="82" cy="32" r="5" fill="#c45324"/><text x="82" y="210" font-size="16" fill="#153f40">3</text><circle cx="162" cy="117" r="5" fill="#c45324"/><text x="162" y="210" font-size="16" fill="#153f40">4</text><circle cx="242" cy="168" r="5" fill="#c45324"/><text x="242" y="210" font-size="16" fill="#153f40">5</text><circle cx="322" cy="185" r="5" fill="#c45324"/><text x="322" y="210" font-size="16" fill="#153f40">6</text><circle cx="402" cy="168" r="5" fill="#c45324"/><text x="402" y="210" font-size="16" fill="#153f40">7</text><circle cx="482" cy="117" r="5" fill="#c45324"/><text x="482" y="210" font-size="16" fill="#153f40">8</text><text x="31" y="35" font-size="16" fill="#153f40">9</text><text x="31" y="173" font-size="16" fill="#153f40">1</text><text x="31" y="191" font-size="16" fill="#153f40">0</text><text x="191" y="31" font-size="16" fill="#153f40">Allowed settings</text><text x="417" y="50" font-size="16" fill="#93431e">Beyond limit</text><text x="400" y="96" font-size="16" fill="#93431e">Minimum at 6</text><text x="191" y="137" font-size="16" fill="#153f40">Best allowed at 5</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Loss is plotted against setting. Only the pale green side and its boundary are feasible.</figcaption></figure>
+```
+
+| Setting x | Error x − 6 | Squared loss | Permitted? |
+|---|---|---|---|
+| 3 | −3 | 9 | yes |
+| 4 | −2 | 4 | yes |
+| 5 | −1 | 1 | yes |
+| 6 | 0 | 0 | no |
+
+1. Choose a decision variable x. Assume a calibrated mechanism whose output equals x. The requested value is six. Squaring the error penalises a miss of two units four times as much as a miss of one.
+2. Compare neighbouring losses. Moving from three to four saves five loss units. Moving from four to five saves three. A further improvement is physically unavailable.
+3. For a continuous setting the derivative of $(x-6)^2$ is $2(x-6)$. At three the slope is −6. Moving against it with a step size of one quarter gives $3-0.25(-6)=4.5$.
+4. Repeat. The proposed setting becomes 5.25. Project it back to the closest feasible value, five. A slope can still point outwards when the best allowed point has been reached.
+
+@run
+x = 3.0
+for iteration in range(4):
+    slope = 2*(x-6)
+    proposed = x - 0.25*slope
+    x = min(5, max(0, proposed))
+    print(iteration, proposed, x, (x-6)**2)
+@end
+
+Set the step size to 0.01 and observe slow progress. Try 2 with a target of 3 instead of 6, changing both slope and loss and starting at 1. The setting jumps between boundaries. The direction alone does not determine a good move.
+
+**Check the scientific objective.** A penalty symmetric around the target assumes oversupply and undersupply cost the same. If that assumption changes, write a new loss before tuning an algorithm. Always report a binding limit and the remaining error.
+
+@ex bridge-20 | medium | Constrain one update
+Return x minus step times slope clipped to the interval from zero to upper. Assume a nonnegative upper bound.
+@code
+def project_step(x,slope,step,upper):
+    # Constrain one update
+    pass
+@test
+assert project_step(3,-6,0.25,5)==4.5
+assert project_step(4.5,-3,0.25,5)==5
+assert project_step(2,8,1,5)==0
+@hint
+Compute the proposal before enforcing either boundary.
+@sol
+def project_step(x,slope,step,upper):
+    return min(upper,max(0,x-step*slope))
+@why
+Projection keeps the update feasible even when the unconstrained optimum lies outside the interval.
+@end
 
 ## Loss functions: what counts as bad?
 

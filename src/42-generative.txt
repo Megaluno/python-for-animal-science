@@ -4,6 +4,56 @@
 A team wants artificial feeder traces for testing a dashboard. A plausible average can conceal impossible sequences. Build a generator and challenge its output.
 :::
 
+Suppose two feeders dispense the same daily total in completely different patterns. The dashboard needs realistic peaks, gaps and timing. A model that matches only the total might never exercise its alarm panel. We will first compress two traces, then ask what additional information a generator needs to recreate their variety.
+
+## Recover timing from a short code
+
+| Trace | Morning | Evening | Mean m | Half difference d |
+|---|---|---|---|---|
+| Early | 8 | 2 | 5 | 3 |
+| Late | 2 | 8 | 5 | −3 |
+| Flat | 5 | 5 | 5 | 0 |
+
+1. Use the mean as a one-number code. Repeating it in both slots reconstructs every row as (5, 5). Early has errors of −3 and +3. Squaring and averaging gives nine despite a perfectly preserved total.
+2. Introduce a second coordinate, half the morning value minus half the evening value. The reconstruction becomes (m + d, m − d). Now every example is recovered exactly, but we are storing two numbers again.
+3. If every training day always totals ten, fix m at five. The single coordinate d now captures the variation we need. This is a strong assumption about future days. A day totalling twelve will expose it.
+4. To generate a new day we also need a distribution for d. If d is sampled uniformly from −3 to 3, moderate days occur even when the real data contain only early and late peaks.
+
+@run
+from random import Random
+rng = Random(7)
+for mode in ("two peaks","uniform"):
+    ds = [rng.choice([-3,3]) if mode=="two peaks" else rng.uniform(-3,3) for _ in range(1000)]
+    traces = [(5+d,5-d) for d in ds]
+    print(mode, sum(abs(a-b)<2 for a,b in traces), "nearly flat days")
+@end
+
+Both generators preserve every total. Only one creates nearly flat days. Check the distribution of peak times, physical limits, missing intervals and dependence between successive days. A model that generates just one common pattern has lost diversity even if its samples look convincing.
+
+**Connect this to learned models.** A deterministic autoencoder learns a mapping in and out of a code space. Random points between learned codes may decode badly. A variational autoencoder trades reconstruction quality against a regularising term that encourages a usable latent distribution. A generative adversarial network trains a discriminator to distinguish observed and generated samples while the generator learns to fool it. Synthetic output may reproduce training records. Use simulated inputs here and check disclosure risk before releasing anything derived from private logs.
+
+@ex bridge-42 | medium | Decode a constrained trace
+Return (morning, evening) from mean m and half difference d. Reject negative reconstructed amounts with ValueError.
+@code
+def decode_day(m,d):
+    # Decode a constrained trace
+    pass
+@test
+assert decode_day(5,3)==(8,2)
+assert decode_day(5,-3)==(2,8)
+assert raises(ValueError,decode_day,5,6)
+@hint
+Add the difference for one slot and subtract it for the other.
+@sol
+def decode_day(m,d):
+    a,b = m+d,m-d
+    if min(a,b)<0:
+        raise ValueError("impossible amount")
+    return a,b
+@why
+The total is twice the mean. Bounding the contrast keeps both reconstructed amounts physically possible.
+@end
+
 ## Compress and reconstruct
 
 An encoder maps many readings to a short latent code. A decoder expands it into a reconstruction. An autoencoder learns both parts to minimise reconstruction error. Keeping only the daily mean is a crude encoder. It loses timing entirely.

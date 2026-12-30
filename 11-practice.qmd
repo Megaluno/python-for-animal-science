@@ -1,0 +1,205 @@
+# Practice: Objects and classes {#sec-practice-11 .unnumbered}
+
+::: {.lead}
+Design a small weighing system. Each task tests a different choice about what an object should know, expose or do.
+:::
+
+Work out a small example on paper before opening a hint. Each editor starts independently. The [main lesson](11-oop.qmd) includes three longer projects.
+
+## Guided practice
+
+
+:::: {#p11-01 .exercise level="easy" title="Construct a pen"}
+
+Define Pen with attributes name and capacity. Pass the name first and default capacity to 6.
+
+```{.python .starter}
+# Construct a pen
+```
+
+```{.python .tests}
+assert Pen("A").name=="A"
+assert Pen("B").capacity==6
+assert Pen("C",9).capacity==9
+```
+
+::: {.hint}
+Assign both parameters to self.
+:::
+
+::: {.solution}
+```python
+class Pen:
+    def __init__(self,name,capacity=6):
+        self.name = name
+        self.capacity = capacity
+```
+
+Python supplies the instance automatically. Only capacity has a default.
+:::
+
+::::
+
+
+
+:::: {#p11-02 .exercise level="easy" title="Independent logs"}
+
+Define Log with a values list initially empty and add(x) that appends a reading.
+
+```{.python .starter}
+# Independent logs
+```
+
+```{.python .tests}
+a, b = Log(), Log()
+a.add(2)
+a.add(0)
+assert a.values==[2,0]
+assert b.values==[]
+```
+
+::: {.hint}
+Allocate the list in the initialiser.
+:::
+
+::: {.solution}
+```python
+class Log:
+    def __init__(self):
+        self.values = []
+    def add(self,x):
+        self.values.append(x)
+```
+
+A list on the class would leak records between instances.
+:::
+
+::::
+
+
+
+:::: {#p11-03 .exercise level="medium" title="Convert through inheritance"}
+
+A supplied Device has a name and a read(raw) method. Derive Grams from it and override read to return kilograms.
+
+```{.python .setup}
+class Device:
+    def __init__(self,name):
+        self.name = name
+    def read(self,raw):
+        return raw
+```
+
+```{.python .starter}
+# Convert through inheritance
+```
+
+```{.python .tests}
+assert issubclass(Grams,Device)
+assert Grams("gate").name=="gate"
+assert Grams("barn").read(1250)==1.25
+```
+
+::: {.hint}
+Inherit the constructor and replace only read.
+:::
+
+::: {.solution}
+```python
+class Grams(Device):
+    def read(self,raw):
+        return raw / 1000
+```
+
+The inherited initialiser stores the name. The override changes the conversion.
+:::
+
+::::
+
+
+
+## Independent challenges
+
+
+:::: {#p11-04 .exercise level="medium" title="One report for several devices"}
+
+Call read on each supplied device with the same raw input. Return results in order without inspecting device names.
+
+```{.python .setup}
+class Double:
+    def read(self,x): return 2*x
+class Half:
+    def read(self,x): return x/2
+```
+
+```{.python .starter}
+def read_all(devices, raw):
+    # One report for several devices
+    pass
+```
+
+```{.python .tests}
+assert read_all([Double(),Half()],4)==[8,2]
+assert read_all([Half(),Double()],8)==[4,16]
+assert read_all([],4)==[]
+```
+
+::: {.hint}
+Ask each object for the same operation.
+:::
+
+::: {.solution}
+```python
+def read_all(devices, raw):
+    return [device.read(raw) for device in devices]
+```
+
+Each device supplies its own implementation. The loop stays unchanged when a new kind arrives.
+:::
+
+::::
+
+
+
+:::: {#p11-05 .exercise level="hard" title="Protect the visit history"}
+
+Implement Visits() with add(tag), a read-only property tags returning a tuple snapshot and support for repeated iteration in arrival order.
+
+```{.python .starter}
+# Protect the visit history
+```
+
+```{.python .tests}
+v = Visits()
+v.add("A")
+earlier = v.tags
+v.add("B")
+assert earlier==("A",)
+assert v.tags==("A","B")
+assert raises(AttributeError,setattr,v,"tags",())
+assert list(v)==list(v)==["A","B"]
+```
+
+::: {.hint}
+Return a new iterator from __iter__ and a tuple from a property.
+:::
+
+::: {.solution}
+```python
+class Visits:
+    def __init__(self):
+        self._tags = []
+    def add(self,tag):
+        self._tags.append(tag)
+    @property
+    def tags(self):
+        return tuple(self._tags)
+    def __iter__(self):
+        return iter(self.tags)
+```
+
+A tuple separates the reader from the internal list. Independent iterators make a second pass possible.
+:::
+
+::::
+

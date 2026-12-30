@@ -1,0 +1,110 @@
+# Practice: Regular expressions: searching for patterns {#sec-practice-10 .unnumbered}
+
+::: {.lead}
+A cooperative receives hand-entered data from three farms. Test each rule against tempting near-matches as well as clean rows.
+:::
+
+Work out a small example on paper before opening a hint. Each editor starts independently. The [main lesson](10-regex.qmd) includes three longer projects.
+
+## Guided practice
+
+@ex p10-01 | easy | One complete pen code
+Accept an uppercase P and exactly two ASCII digits. Even a final newline invalidates the code.
+@code
+def valid_pen(text):
+    # One complete pen code
+    pass
+@test
+assert valid_pen("P09")==True
+assert valid_pen("P123")==False
+assert valid_pen("P22\n")==False
+assert valid_pen("P٢٣")==False
+@hint
+Use fullmatch and specify the digit range.
+@sol
+def valid_pen(text):
+    import re
+    return re.fullmatch(r"P[0-9]{2}", text) is not None
+@why
+Full matching consumes the complete string. The ASCII range excludes digits in other scripts when a device needs ASCII.
+@end
+
+@ex p10-02 | easy | Read all temperature units
+Count occurrences of the word degC in any letter case. Exclude xdegC and degCX.
+@code
+def units(text):
+    # Read all temperature units
+    pass
+@test
+assert units("DEGC degC, degCX xdegC")==2
+assert units("")==0
+@hint
+Use a word boundary at both ends.
+@sol
+def units(text):
+    import re
+    return len(re.findall(r"\bdegC\b",text,re.I))
+@why
+Boundaries stop a short unit name matching inside a longer token.
+@end
+
+@ex p10-03 | medium | Separate identifiers
+Split on runs of spaces, commas or tabs. Ignore empty pieces.
+@code
+def ids(text):
+    # Separate identifiers
+    pass
+@test
+assert ids(" A,B  C\tD,")==["A","B","C","D"]
+assert ids(",,")==[]
+@hint
+Combine separators in a character class.
+@sol
+def ids(text):
+    import re
+    return [x for x in re.split(r"[ ,\t]+",text) if x]
+@why
+Adjacent separators form one match. A match at an edge still creates an empty field.
+@end
+
+
+## Independent challenges
+
+@ex p10-04 | medium | Switch two fields
+Rewrite every complete code with two ASCII capital letters, a slash and three ASCII digits as digits-hyphen-letters. Keep surrounding text.
+@code
+def swap_codes(text):
+    # Switch two fields
+    pass
+@test
+assert swap_codes("AB/123 XY/004")== "123-AB 004-XY"
+assert swap_codes("XAB/123 AB/1234")=="XAB/123 AB/1234"
+@hint
+Capture the two components separately.
+@sol
+def swap_codes(text):
+    import re
+    return re.sub(r"\b([A-Z]{2})/([0-9]{3})\b",r"\2-\1",text)
+@why
+The replacement references group two before group one. Raw strings protect the backslashes.
+@end
+
+@ex p10-05 | hard | Overlapping sensor alarms
+Return all starting indices of three consecutive H symbols including overlaps. The first index is zero.
+@code
+def high_runs(text):
+    # Overlapping sensor alarms
+    pass
+@test
+assert high_runs("HHHH")==[0,1]
+assert high_runs("LHHHLHHH")==[1,5]
+assert high_runs("HH")==[]
+@hint
+A lookahead checks characters without consuming them.
+@sol
+def high_runs(text):
+    import re
+    return [m.start() for m in re.finditer(r"(?=HHH)",text)]
+@why
+A normal three-character match would skip the second window in a four-character run.
+@end

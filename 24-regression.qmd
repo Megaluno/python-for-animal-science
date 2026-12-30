@@ -4,7 +4,70 @@
 How much more does a calf weigh at weaning for each kg at birth? Regression draws the best line through the cloud and tells you how far to trust it. It is the workhorse of science, and the start of machine learning.
 :::
 
+A technician has a cheap tape measure and occasional access to a scale. Can an extra centimetre of girth help predict mass? A regression turns paired measurements into a prediction rule. The departures from that rule tell us how much individual animals can vary even at a familiar girth.
+
 **In this module you will** fit a line by hand and with statsmodels, read a regression table, use several predictors and categories, check the assumptions, predict yes/no outcomes, and avoid the classic traps.
+
+## Build the fitted line from three pairs
+
+| Girth x (cm) | Mass y (kg) | x minus 80 | y minus 32 |
+|---|---|---|---|
+| 78 | 29 | −2 | −3 |
+| 80 | 34 | 0 | 2 |
+| 82 | 33 | 2 | 1 |
+
+1. Find the centre of each column by dividing its sum by three. We get 80 cm and 32 kg. Imagine the prediction line pivoting through that centre.
+2. Multiply the last two columns within each row. The products are 6, 0 and 2. Positive products indicate measurements moving together. Their sum is 8 centimetre-kilograms.
+3. Square the x deviations and add them to get 8 square centimetres. Dividing the product sum by this spread gives a slope of 1 kg per cm. This choice minimises the sum of squared vertical errors among straight lines with an intercept.
+4. Use the centred rule $32 + 1(x-80)$. The predictions are 30, 32 and 34 kg. Subtract them from the observations to get residuals −1, 2 and −1 kg.
+
+
+```{.python .run}
+from statistics import mean
+x, y = [78,80,82], [29,34,33]
+dx = [a-mean(x) for a in x]
+dy = [b-mean(y) for b in y]
+slope = sum(a*b for a,b in zip(dx,dy))/sum(a*a for a in dx)
+errors = [b-slope*a for a,b in zip(dx,dy)]
+print(slope, errors, sum(e*e for e in errors))
+```
+
+
+The squared errors total six. Try a flat line through the mean by setting slope to zero. The total rises to fourteen. If every girth were the same the denominator would vanish, leaving the slope unidentified.
+
+**Limits of prediction.** At zero centimetres the uncentred line would predict −48 kg. That intercept has an algebraic use but no credible interpretation as an animal. Collect a larger independent sample and look for changing spread or curvature before recommending the tape.
+
+
+:::: {#bridge-24 .exercise level="medium" title="Read residuals"}
+
+Return the signed residuals for (girth, mass) pairs using a fitted mass of 32 plus slope times girth minus 80, with the subtraction inside parentheses.
+
+```{.python .starter}
+def residuals(rows,slope):
+    # Read residuals
+    pass
+```
+
+```{.python .tests}
+assert residuals([(78,29),(80,34),(82,33)],1)==[-1,2,-1]
+assert residuals([(81,32)],0)==[0]
+```
+
+::: {.hint}
+Subtract the fitted mass from the measured mass.
+:::
+
+::: {.solution}
+```python
+def residuals(rows,slope):
+    return [y-(32+slope*(x-80)) for x,y in rows]
+```
+
+A positive residual identifies an animal heavier than predicted.
+:::
+
+::::
+
 
 ## The best line
 

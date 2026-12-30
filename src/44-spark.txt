@@ -4,6 +4,57 @@
 A hundred feeders record one event every few seconds. How can we compute a farm-wide average when no single worker sees every record? Use small Python lists to model the workers before moving to Spark.
 :::
 
+A monthly feeder archive no longer fits comfortably in memory. Transferring every measurement to a central computer could cost more time than the arithmetic itself. To understand distributed computing, imagine two recorders working separately and decide exactly what each must send for the final answer to be correct.
+
+## Design a summary that survives partitioning
+
+| Partition | Observations (kg) | Sum | Count | Local mean |
+|---|---|---|---|---|
+| North | 2, 4, 6 | 12 | 3 | 4 |
+| South | 12 | 12 | 1 | 12 |
+| Combined | 2, 4, 6, 12 | 24 | 4 | 6 |
+
+1. The target is the mean per observation. Averaging the two local means gives eight. That gives the single South record as much influence as the three North records together. It estimates the equal-farm mean instead.
+2. Send a sum and count from each partition. Add the sums to obtain 24 and counts to obtain four. Divide once at the end for six kilograms per observation.
+3. An empty partition sends (0, 0). Combining it changes nothing. Combining any two partial pairs creates another pair of the same kind. This allows a tree of workers to combine results in stages.
+4. For a mean per pen include the pen key. Rows for the same pen may be scattered across files. Moving partial results together by key is called a shuffle and often dominates processing time.
+
+@run
+def summary(part):
+    return sum(part),len(part)
+def merge(left,right):
+    return left[0]+right[0],left[1]+right[1]
+a,b,c = map(summary, [[2,4,6],[12],[]])
+print(merge(merge(a,b),c),merge(a,merge(b,c)))
+total,count = merge(a,b)
+print(total/count if count else None)
+@end
+
+This is a local simulation of the arithmetic. In Spark, transformations such as selecting columns and filtering rows describe a plan. An action such as a count or write requests execution. Filter early, select needed columns and avoid collecting the entire result on the driver. Inspect the physical plan to locate expensive exchanges.
+
+**Test a difficult partition.** Imagine one faulty sensor supplies 90 percent of the rows. Grouping by sensor may leave one worker unusually busy. Count records per key before changing hardware. For floating-point sums, regrouping can alter the last digits. Test numerical agreement within a justified tolerance. If a day is duplicated in two files, no reduction rule can correct that without an event identifier.
+
+@ex bridge-44 | medium | Merge partitions
+Each input pair is (sum, count). Return the per-reading mean or None if there are no observations.
+@code
+def merge_mean(parts):
+    # Merge partitions
+    pass
+@test
+assert merge_mean([(12,3),(12,1)])==6
+assert merge_mean([(0,0)]) is None
+assert merge_mean([(0,2),(4,2)])==1
+@hint
+Assume parts is a list. Divide only after combining the counts.
+@sol
+def merge_mean(parts):
+    total = sum(s for s,n in parts)
+    count = sum(n for s,n in parts)
+    return total/count if count else None
+@why
+Empty partitions carry no weight. Genuine zero observations still contribute to the denominator.
+@end
+
 ## Split the work
 
 A partition is a piece of a table assigned to a worker. For a mean, each worker can send just two numbers, sum and count. Adding these summaries gives the same answer as processing all valid records together, apart from floating-point rounding.

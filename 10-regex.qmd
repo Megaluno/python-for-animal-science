@@ -4,6 +4,8 @@
 `find` looks for one fixed text. A regular expression looks for a *shape*: "two letters, a dash, four digits". Restriction sites, protein motifs and messy field notes are all shapes.
 :::
 
+Three technicians write the same pen tag as `P-04`, `P04` and `pen 4`. A regular expression describes the shapes you are willing to recognise. Start by writing down accepted examples and near misses. Decide whether you need to search a sentence or validate the entire field before you design the pattern.
+
 **In this module you will** read and write patterns, pull data out of free text, clean up IDs, and find motifs in DNA and proteins.
 
 ## The first pattern
@@ -452,6 +454,8 @@ Both parts look around without using any letters, so nothing is lost at the cut.
 
 ::::
 
+
+For more checked exercises and worked solutions, open [Chapter 10 practice](10-practice.qmd).
 
 ## Projects
 

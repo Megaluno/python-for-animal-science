@@ -1,0 +1,127 @@
+# Practice: Data structures and algorithms {#sec-practice-12 .unnumbered}
+
+::: {.lead}
+Build a small set of tools for a technician deciding which equipment records to inspect first. Try an empty input, equal priorities and a repeated tag.
+:::
+
+Work out a small example on paper before opening a hint. Each editor starts independently. The [main lesson](12-algorithms.qmd) includes three longer projects.
+
+## Guided practice
+
+@ex p12-01 | easy | Undo the latest entries
+Return a reversed list of tags using a stack. Keep the input list unchanged.
+@code
+def undo(tags):
+    # Undo the latest entries
+    pass
+@test
+tags=["A","B","C"]
+assert undo(tags)==["C","B","A"]
+assert tags==["A","B","C"]
+assert undo([])==[]
+@hint
+Copy first, then pop from the end.
+@sol
+def undo(tags):
+    stack = list(tags)
+    result = []
+    while stack:
+        result.append(stack.pop())
+    return result
+@why
+Last in, first out is the order needed for undo.
+@end
+
+@ex p12-02 | easy | Earliest acceptable reading
+Given sorted values, return the first index at or above the target. Return the length if none qualifies.
+@code
+def first_at(values, target):
+    # Earliest acceptable reading
+    pass
+@test
+assert first_at([1,3,3,5],3)==1
+assert first_at([],4)==0
+assert first_at([1,2],4)==2
+@hint
+Look up the left insertion position.
+@sol
+def first_at(values, target):
+    from bisect import bisect_left
+    return bisect_left(values,target)
+@why
+Binary search excludes half the remaining sorted positions per step.
+@end
+
+@ex p12-03 | medium | Three largest errors
+Return up to three largest absolute errors in descending order. Accept an iterator.
+@code
+def worst(errors):
+    # Three largest errors
+    pass
+@test
+assert worst(iter([-7,3,6,9,-1]))==[9,7,6]
+assert worst([-1,1])==[1,1]
+assert worst([])==[]
+@hint
+Use nlargest with absolute values.
+@sol
+def worst(errors):
+    import heapq
+    return heapq.nlargest(3,map(abs,errors))
+@why
+A bounded shortlist avoids keeping a complete sorted history.
+@end
+
+
+## Independent challenges
+
+@ex p12-04 | medium | Stable service order
+Each job is a pair of priority number and tag. Serve smaller numbers first. Preserve arrival order on ties. Return tags.
+@code
+def service(jobs):
+    # Stable service order
+    pass
+@test
+assert service([(3,"B"),(1,"Z"),(1,"A")])==["Z","A","B"]
+assert service([])==[]
+@hint
+Put the arrival index before the tag in each heap tuple.
+@sol
+def service(jobs):
+    import heapq
+    heap = [(p,i,t) for i,(p,t) in enumerate(jobs)]
+    heapq.heapify(heap)
+    return [heapq.heappop(heap)[2] for _ in range(len(heap))]
+@why
+Tuple comparisons break equal priorities by the next field, preserving the queue order.
+@end
+
+@ex p12-05 | hard | Shortest gate route
+Return the fewest edges between two gates in a directed adjacency dictionary. Return None if unreachable. A missing key has no outgoing edges.
+@code
+def distance(graph, start, end):
+    # Shortest gate route
+    pass
+@test
+assert distance({"A":["B","C"],"B":["A","D"],"C":["D"]},"A","D")==2
+assert distance({"A":["A"]},"A","B") is None
+assert distance({},"A","A")==0
+@hint
+Queue a gate and its distance. Mark it on arrival.
+@sol
+def distance(graph, start, end):
+    from collections import deque
+    queue = deque([(start,0)])
+    seen = {start}
+    while queue:
+        node,d = queue.popleft()
+        if node == end:
+            return d
+        for nxt in graph.get(node,[]):
+            if nxt not in seen:
+                seen.add(nxt)
+                queue.append((nxt,d+1))
+    return None
+@why
+Breadth-first search examines every shorter path first. A visited set stops cycles from re-entering the queue.
+@end

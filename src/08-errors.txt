@@ -4,6 +4,8 @@
 Real farm data are messy. This module teaches you to use the tools Python already has, to fail politely, and to find a bug by method instead of by luck.
 :::
 
+An empty weight field can stop a whole import. Turning it into zero can quietly ruin the average. A reliable program distinguishes a missing value from an impossible value, records enough detail to locate the source row and lets unexpected failures reach the person who can investigate them.
+
 **In this module you will** use the built-in functions, import modules, catch and raise errors, write assertions, and follow a debugging routine.
 
 ## Built-in functions worth knowing

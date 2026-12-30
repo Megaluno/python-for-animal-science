@@ -1,10 +1,61 @@
-# Linear algebra: the language of data {#sec-linalg}
+# Linear Algebra {#sec-linalg}
 
 ::: {.lead}
 Every table of numbers is a matrix, and every animal in it is a point in space. Linear algebra is the grammar for talking about whole tables at once, and nearly all of statistics and machine learning is written in it.
 :::
 
+A feed mill gives you two price lists in different column orders. The arithmetic on both sheets is correct, yet they disagree on the cost of the same delivery. Linear algebra starts with a practical discipline. Decide what each position represents and keep that order fixed before multiplying anything.
+
 **In this module you will** see vectors as arrows, measure lengths and angles between animals, solve systems of equations, project data onto a line, and take a matrix apart with four famous decompositions.
+
+## Price one order before multiplying a matrix
+
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 120" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Follow the west order from quantities to cost." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="118" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><rect x="10" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="69.5" y="44" font-size="16" fill="white">Quantities</text><text x="69" y="92" font-size="16" fill="#153f40">3 kg, 2 kg</text><path d="M129 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="142" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="201.5" y="44" font-size="16" fill="white">Prices</text><text x="201" y="92" font-size="16" fill="#153f40">2, 3 per kg</text><path d="M261 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="274" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="333.5" y="44" font-size="16" fill="white">Products</text><text x="333" y="92" font-size="16" fill="#153f40">6 and 6</text><path d="M393 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="406" y="18" width="119" height="42" rx="5" fill="#93431e"/><text x="465.5" y="44" font-size="16" fill="white">Total</text><text x="465" y="92" font-size="16" fill="#153f40">12</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Match columns by ingredient, multiply each pair, then add the two costs.</figcaption></figure>
+```
+
+| Order | Hay (kg) | Meal (kg) | Total cost |
+|---|---|---|---|
+| West | 3 | 2 | 12 |
+| East | 1 | 4 | 14 |
+| Price per kg | 2 | 3 | — |
+
+1. Read across West. Each kilogram of hay costs two currency units. Three cost six. Two kilograms of meal cost another six. Adding gives twelve. Each product has the same unit, so addition makes sense.
+2. Write the quantities as the ordered pair (3, 2) and prices as (2, 3). The **dot product** multiplies matching entries and adds the products. The result is one number, a scalar.
+3. Stack the two orders as rows. This rectangle has two rows and two columns. One price per column is required. Multiplying by the price vector gives one answer per row.
+4. Now read downwards. Twice the hay column gives (6, 2). Three times the meal column gives (6, 12). Add them to recover (12, 14). This is a linear combination of columns.
+
+@run
+orders = [[3, 2], [1, 4]]
+prices = [2, 3]
+for row in orders:
+    products = [qty * price for qty, price in zip(row, prices, strict=True)]
+    print(products, sum(products))
+print([2 * hay + 3 * meal for hay, meal in orders])
+@end
+
+Change the price vector to (3, 2) without moving the quantity columns. The length still matches but the answers now describe different prices. A shape check catches missing entries. A labelled table is needed to catch a swapped meaning.
+
+**Reverse the question.** If the two invoices are known but the prices are missing, four times the first equation minus twice the second cancels meal. That leaves ten kilograms of hay costing twenty. Recover hay at two and substitute back for meal at three. Two proportional orders would have supplied only one independent clue. This is why rank matters.
+
+@ex bridge-18 | medium | Check the bill
+Return the total cost for one row and a price list. Reject unequal lengths with ValueError.
+@code
+def bill(row, prices):
+    # Check the bill
+    pass
+@test
+assert bill([3,2],[2,3])==12
+assert bill([1,4],[2,3])==14
+assert raises(ValueError,bill,[1],[2,3])
+@hint
+Use strict pairing so a missing column cannot silently disappear.
+@sol
+def bill(row, prices):
+    return sum(q*p for q,p in zip(row, prices, strict=True))
+@why
+Multiplying within each column converts both products to the same units.
+@end
 
 ## Vectors: one animal, many numbers
 

@@ -4,6 +4,8 @@
 pandas is a spreadsheet you control with code. Every step is written down, so you can repeat it next year on new data and show others exactly what you did.
 :::
 
+A milk table has many rows per cow. A pedigree should have one row per cow. If an ID appears twice in the pedigree, a join may double every milk reading for that cow. Write down what one row represents in each table and count rows again after joining them.
+
 **In this module you will** load a table, select and filter, clean dirty records, group and join, work with dates, and run a full exploratory analysis of a herd.
 
 ## First look: four commands, every time

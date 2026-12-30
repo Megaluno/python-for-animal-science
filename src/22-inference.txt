@@ -1,10 +1,57 @@
-# Statistical inference: from a sample to the truth {#sec-inference}
+# Statistical Inference {#sec-inference}
 
 ::: {.lead}
 You weighed 40 calves, but you want to know about the breed. Inference is the art of saying something about animals you never saw, and of saying honestly how sure you are.
 :::
 
+A farmer wants the mean weight of every lamb on a farm. You only have time to weigh two. Your sample mean is an estimate. How much could that estimate change if another pair had walked onto the scale? A tiny complete flock lets us see the entire sampling process.
+
 **In this module you will** measure the uncertainty of an estimate, build confidence intervals in two ways, understand p-values by simulation, use the classic tests, and plan how many animals you need.
+
+## Watch a statistic vary from sample to sample
+
+| Possible pair (kg) | Pair mean (kg) | Error relative to 24 kg |
+|---|---|---|
+| 20 and 24 | 22 | −2 |
+| 20 and 28 | 24 | 0 |
+| 24 and 28 | 26 | +2 |
+
+1. For this demonstration the entire flock weighs 20, 24 and 28 kg. Its mean is 72 divided by 3, or 24 kg. A fixed feature of the population is a parameter.
+2. Choose two distinct animals at random with each pair equally likely. The mean we calculate from a pair is a statistic. There are exactly three possible pairs.
+3. Average the three means. The answer is 24, the true parameter. The sampling procedure is unbiased here even though two individual estimates miss the answer.
+4. Square the errors and average over all equally likely samples. The mean squared error is 8/3 square kilograms. Its square root is about 1.63 kg. Here it equals the standard deviation of the sample means, the standard error.
+
+@run
+from itertools import combinations
+from statistics import mean, pstdev
+flock = [20, 24, 28]
+averages = [mean(pair) for pair in combinations(flock, 2)]
+print(averages, mean(averages), round(pstdev(averages), 3))
+print("Always first two", mean(flock[:2]))
+@end
+
+`pstdev` uses the complete list of possible means with equal probabilities. We enumerated sampling without replacement in a tiny population. The familiar independent-sample formula needs a finite-population correction in this setting.
+
+Now imagine the lightest two always enter first. Repeating the same convenient selection gives 22 with no variation and a persistent error of −2. An interval describing random sampling cannot fix that selection bias. Before choosing a test, identify who could enter the sample.
+
+@ex bridge-22 | medium | Find expected bias
+Given all equally likely estimates and the true parameter, return the mean signed error. Inputs are nonempty.
+@code
+def bias_of(estimates,truth):
+    # Find expected bias
+    pass
+@test
+assert bias_of([22,24,26],24)==0
+assert bias_of([22,22],24)==-2
+assert bias_of([28],24)==4
+@hint
+Keep negative errors negative.
+@sol
+def bias_of(estimates,truth):
+    return sum(x-truth for x in estimates)/len(estimates)
+@why
+Bias measures systematic direction. Absolute errors answer a separate question about size.
+@end
 
 ## Population and sample
 
@@ -513,4 +560,4 @@ def peek(start, stop, step, runs, seed):
 Nobody cheated in `world`. Still, most small "discoveries" are false when real effects are rare, and the true ones look too large, because in a small study only a lucky overestimate can reach p < 0.05. This is the **winner's curse**, well known from first GWAS reports. The cure: large samples, a plan fixed in advance, no peeking, and replication.
 @end
 
-**Read more:** [SciPy: hypothesis tests](https://docs.scipy.org/doc/scipy/tutorial/stats/hypothesis_tests.html); the "ASA statement on p-values" (2016), [doi.org/10.1080/00031305.2016.1154108](https://doi.org/10.1080/00031305.2016.1154108).
+**Read more:** [SciPy: hypothesis tests](https://docs.scipy.org/doc/scipy/tutorial/stats/hypothesis_tests.html); the "ASA statement on p-values" (2016), [ASA summary (PDF)](https://www.amstat.org/docs/default-source/amstat-documents/p-valuestatement.pdf) · DOI 10.1080/00031305.2016.1154108.

@@ -1,4 +1,4 @@
-# Practice: variables, numbers and text {#sec-practice-02 .unnumbered}
+# Practice: Variables & Data Types {#sec-practice-02 .unnumbered}
 
 ::: {.lead}
 You learn to program by programming. Everything on this page is checked in your browser.

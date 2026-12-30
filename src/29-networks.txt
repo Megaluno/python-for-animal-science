@@ -4,7 +4,57 @@
 Farms sell animals to farms, genes switch genes on, cows groom their friends. In a network the connections matter as much as the things connected.
 :::
 
+A stockperson wants to reach a distant pen using the fewest gate openings. A contractor carrying equipment cares about the shortest walking distance. One map can give two different routes. A graph forces us to define what a connection means and which cost we want to minimise.
+
 **In this module you will** describe networks with matrices and with NetworkX, find the most important nodes, discover communities, simulate an epidemic, and build a gene co-expression network.
+
+## Draw four gates and compare routes
+
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 208" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Two routes from A to B. The direct path costs eight metres and the route through C and D costs six." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="206" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><path d="M62 50H478" stroke="#a34a24" stroke-width="4" fill="none" stroke-dasharray=""/><path d="M62 50L162 154H378L478 50" stroke="#186d64" stroke-width="4" fill="none" stroke-dasharray=""/><circle cx="62" cy="50" r="21" fill="#143e43"/><text x="62" y="56" font-size="16" fill="white">A</text><circle cx="162" cy="154" r="21" fill="#143e43"/><text x="162" y="160" font-size="16" fill="white">C</text><circle cx="378" cy="154" r="21" fill="#143e43"/><text x="378" y="160" font-size="16" fill="white">D</text><circle cx="478" cy="50" r="21" fill="#143e43"/><text x="478" y="56" font-size="16" fill="white">B</text><text x="270" y="38" font-size="16" fill="#153f40">8 m</text><text x="78" y="130" font-size="16" fill="#153f40">2 m</text><text x="270" y="182" font-size="16" fill="#153f40">2 m</text><text x="461" y="130" font-size="16" fill="#153f40">2 m</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Count gate transitions, then add distances. The best route depends on the chosen cost.</figcaption></figure>
+```
+
+| Connection | Walking distance (m) | Gate transitions |
+|---|---|---|
+| A to B | 8 | 1 |
+| A to C | 2 | 1 |
+| C to D | 2 | 1 |
+| D to B | 2 | 1 |
+
+1. Draw A, B, C and D as dots called nodes. Connect two dots only if the route is open. Treat each connection as usable in either direction. A one-way gate would need a directed edge.
+2. From A there are two immediate neighbours, B and C. The degree of A is two. Degree counts local choices and cannot tell us the length of an entire route.
+3. Count the edges along A to B. One beats the three via C and D. Now add the distances instead. The direct walk takes eight metres and the longer sequence takes six.
+4. Add a handling cost of two metre-equivalents per transition. The two totals become ten and twelve. Changing the decision criterion reverses the preferred path.
+
+@run
+routes = {"direct":[8], "via C and D":[2,2,2]}
+for penalty in (0,1,2):
+    costs = {name:sum(edges)+penalty*len(edges) for name,edges in routes.items()}
+    print(penalty, costs, [k for k in costs if costs[k]==min(costs.values())])
+@end
+
+At a penalty of one the routes tie. Report both. A shortest-path algorithm can return one optimum without warning that alternatives exist. Breadth-first search handles equal edge costs. Dijkstra’s algorithm can handle unequal nonnegative costs.
+
+A sensor may fail to record a movement even when a gate is open. Keep physical connectivity separate from a graph of observed journeys. Missing observations can make a well-connected gate appear isolated.
+
+@ex bridge-29 | medium | Price a route
+Return total walk plus a fixed penalty per transition. The route from a gate to itself may be empty.
+@code
+def route_cost(lengths, penalty):
+    # Price a route
+    pass
+@test
+assert route_cost([2,2,2],2)==12
+assert route_cost([8],1)==9
+assert route_cost([],1)==0
+@hint
+One list entry represents one edge.
+@sol
+def route_cost(lengths, penalty):
+    return sum(lengths)+len(lengths)*penalty
+@why
+The penalty is applied per crossing regardless of distance.
+@end
 
 ## Nodes and edges
 

@@ -1,10 +1,65 @@
-# Programs with a face: SVG, games and tkinter {#sec-graphics}
+# Visual Programs {#sec-graphics}
 
 ::: {.lead}
 Your analysis is only useful if people use it. This module turns code into pictures, animations and small programs with buttons, and closes Part II with some fun.
 :::
 
+A live display of a pasture should put the north fence at the top even though many screen systems count rows downwards. Separate the measured location from its position on the display. Once that conversion is explicit, the same observation can drive a diagram, a game or an interactive desktop program.
+
 **In this module you will** draw with SVG, turn data into pictures without a plotting library, separate a program's logic from its looks, and build a desktop tool with tkinter.
+
+## Turn a field coordinate into a screen position
+
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 229" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="The southwest corner of the field maps to the lower left of the screen and the northeast maps to the upper right." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="227" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><rect x="94" y="40" width="320" height="160" fill="#d2e7d8" stroke="#15655b" stroke-width="2"/><path d="M94 120H414M254 40V200" stroke="#648e83" stroke-width="1" fill="none" stroke-dasharray="4 4"/><circle cx="94" cy="200" r="5" fill="#c45324"/><circle cx="254" cy="120" r="5" fill="#c45324"/><circle cx="414" cy="40" r="5" fill="#c45324"/><text x="254" y="25" font-size="16" fill="#153f40">20 m east →</text><text x="325" y="110" font-size="16" fill="#153f40">(120, 70)</text><text x="150" y="221" font-size="16" fill="#153f40">(20, 120)</text><text x="466" y="46" font-size="16" fill="#153f40">(220, 20)</text><text x="46" y="114" font-size="16" fill="#153f40">North ↑</text><text x="477" y="122" font-size="16" fill="#153f40">Row ↓</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">The three labels are screen coordinates. Increasing northing moves a point towards a smaller row number.</figcaption></figure>
+```
+
+| Location | Field (east, north) in m | Screen (right, down) in pixels |
+|---|---|---|
+| Southwest | (0, 0) | (20, 120) |
+| Centre | (10, 5) | (120, 70) |
+| Northeast | (20, 10) | (220, 20) |
+
+1. Draw a field 20 metres wide and 10 metres tall. Reserve a display area 200 pixels wide and 100 pixels tall with a 20 pixel margin on every side.
+2. Divide each drawing dimension by the corresponding real dimension. Both give ten pixels per metre. Equal scaling keeps a square pen square.
+3. Multiply the east coordinate by ten and add the left margin. For north, subtract its scaled distance from the bottom edge at pixel 120. Moving north must reduce the screen row.
+4. Test corners and the centre before displaying moving points. To interpret a mouse click reverse the operations. Subtract the margin before dividing by the scale.
+
+@run
+def pixel(east,north):
+    return 20+10*east,120-10*north
+def field(x,y):
+    return (x-20)/10,(120-y)/10
+for place in [(0,0),(10,5),(20,10)]:
+    screen = pixel(*place)
+    print(place,screen,field(*screen))
+@end
+
+A round trip should return the original location. Rounding pixel positions too early loses precision, so keep simulation state in field units and round only when drawing.
+
+**What changes during animation?** At two metres per second, a quarter-second update adds half a metre, or five pixels. Add speed times elapsed time to the position. Moving a fixed amount per frame instead makes the simulated speed depend on the computer.
+
+@ex bridge-30 | medium | Reverse a click
+Return the field coordinates for a screen click in the example. Return None outside the field including clicks in the margin. Edges belong to the field.
+@code
+def locate(x,y):
+    # Reverse a click
+    pass
+@test
+assert locate(20,120)==(0,0)
+assert locate(120,70)==(10,5)
+assert locate(220,20)==(20,10)
+assert locate(10,30) is None
+@hint
+Test the drawing rectangle first.
+@sol
+def locate(x,y):
+    if 20<=x<=220 and 20<=y<=120:
+        return (x-20)/10,(120-y)/10
+    return None
+@why
+The vertical subtraction reverses the downward screen axis.
+@end
 
 ## SVG: drawing with text
 

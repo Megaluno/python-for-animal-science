@@ -4,6 +4,8 @@
 A genotype table is a grid of numbers. NumPy treats the whole grid as one object, so that a calculation on a million genotypes is one short line and takes milliseconds.
 :::
 
+Think of a table with animals down the rows and days across the columns. Averaging a row describes one animal over time. Averaging a column describes many animals on one day. A fast calculation along the wrong direction can still produce a credible number. Label the axes before choosing a NumPy operation.
+
 **In this module you will** create and slice arrays, calculate without loops, understand `axis` and broadcasting, handle missing values, and build the genomic relationship matrix used in real breeding programmes.
 
 ## Why not a list?

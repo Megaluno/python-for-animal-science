@@ -1,8 +1,10 @@
-# Operators and decisions {#sec-decisions}
+# Logical Operators {#sec-decisions}
 
 ::: {.lead}
 Breeding is a chain of decisions: keep or cull, mate or wait, trust this record or not. This module teaches a program to decide.
 :::
+
+A welfare observer has 600 collar records to review before the afternoon round. The team wants a shortlist of unusual activity, but a device that lost power can also report zero. A single cut-off would mix equipment faults with behaviour changes. A sequence of logical tests can send the two cases to different queues and record why each row was selected. A person still interprets the observation.
 
 **In this module you will** compare values, combine conditions with `and`, `or` and `not`, and write `if` / `elif` / `else` rules that cover every case.
 
@@ -225,6 +227,34 @@ def classify_birth(kg):
 
 ::::
 
+
+### Return to the collar records
+
+```{=html}
+<svg viewBox="0 0 640 164" role="img" aria-label="First check power. With no power, check the device. Otherwise flag low activity or file the reading." style="width:100%;max-width:680px">
+<path d="M136 82H222M180 82V25H440M360 82H440M400 82V140H440" fill="none" stroke="#799998" stroke-width="3"/>
+<g fill="#164b51"><rect x="4" y="60" width="132" height="44" rx="8"/><rect x="222" y="60" width="138" height="44" rx="8"/></g>
+<g fill="#e1f4ef"><rect x="440" y="4" width="194" height="42" rx="8"/><rect x="440" y="61" width="194" height="42" rx="8"/><rect x="440" y="119" width="194" height="42" rx="8"/></g>
+<g font-family="sans-serif" font-size="17" text-anchor="middle" fill="#164b51"><g fill="white"><text x="70" y="88">Power OK?</text><text x="291" y="88">Activity low?</text></g><text x="537" y="31">Check device</text><text x="537" y="88">Review activity</text><text x="537" y="146">File reading</text></g>
+<g fill="currentColor" font-size="14"><text x="190" y="18">no</text><text x="190" y="74">yes</text><text x="372" y="74">yes</text><text x="407" y="131">no</text></g></svg>
+```
+
+Read one path at a time. In this example the observer defines low activity as fewer than ten counts in a fixed interval. A reading of ten belongs in the last branch. This threshold illustrates a recording rule and has no clinical meaning.
+
+
+```{.python .run}
+for power, count in [(False, 0), (True, 0), (True, 10)]:
+    if not power or count is None:
+        action = "Check device"
+    elif count < 10:
+        action = "Review activity"
+    else:
+        action = "File reading"
+    print(power, count, action)
+```
+
+
+Add `(True, None)` to the list. Python stops evaluating `or` as soon as the answer is known. When either problem triggers the first branch, Python skips the numerical comparison. A test like `if not count` would group a genuine zero with a missing reading.
 
 ## Decisions inside decisions
 

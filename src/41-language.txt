@@ -4,6 +4,55 @@
 The phrases “limp observed” and “no limp observed” share a keyword but describe different observations. Design a search tool for human reviewers and document its blind spots.
 :::
 
+In a welfare notebook the word “limp” can appear inside a negative observation. Counting keywords alone can send the wrong notes to a reviewer. We will compare summaries of text, identify which facts disappear in each representation and keep the original note available for human interpretation.
+
+## Find the meaning a word count loses
+
+| Note | no | limp | observed | Adjacent pair starting with no |
+|---|---|---|---|---|
+| limp observed | 0 | 1 | 1 | absent |
+| no limp observed | 1 | 1 | 1 | no limp |
+| limp observed no swelling | 1 | 1 | 1 | no swelling |
+
+1. Convert text into a sequence of tokens. For these lowercase examples splitting on spaces is enough. A production tokenizer needs a policy for punctuation, abbreviations, spelling and units.
+2. Choose a vocabulary in the training notes. Here we retain three words just to demonstrate the loss. Count each word in the chosen order. The second and third rows now look identical even though no modifies different observations.
+3. Preserve adjacent pairs called bigrams. They distinguish no limp from no swelling. Even a complete bag of individual words loses order. Compare “calf followed ewe” with “ewe followed calf”.
+4. A word in every note provides little information for separating them. A simple inverse document frequency is the natural logarithm of number of notes divided by number containing the word. Here observed gets zero and swelling gets log(3).
+
+@run
+from collections import Counter
+from math import log
+notes = ["limp observed","no limp observed","limp observed no swelling"]
+documents = [s.split() for s in notes]
+df = Counter(word for doc in documents for word in set(doc))
+for doc in documents:
+    print([doc.count(w) for w in ["no","limp","observed"]],list(zip(doc,doc[1:])))
+print({w:round(log(len(notes)/n),3) for w,n in df.items()})
+@end
+
+The set inside the count ensures repeated words in one note count only once towards document frequency. Multiplying a within-note frequency by this inverse frequency gives one form of TF–IDF. Implementations often add smoothing and normalisation. A rare typing mistake can receive an impressive weight, so inspect the top terms.
+
+**From tokens to context.** Embeddings represent tokens with learned vectors. Attention compares a query vector to key vectors, normalises scores into weights and combines the corresponding value vectors. Positional information gives a model access to order. This capacity alone does not ensure correct interpretation of negation. Include deliberately contrasting notes in evaluation and keep authors or farms separate when assessing transfer.
+
+@ex bridge-41 | medium | Count notes containing each word
+Given a list of lists of words, return a dictionary counting documents containing each word. Repetition within one document counts once.
+@code
+def doc_counts(docs):
+    # Count notes containing each word
+    pass
+@test
+assert doc_counts([["a","a","b"],["a"]])=={"a":2,"b":1}
+assert doc_counts([[],[]])=={}
+@hint
+Convert each document to a set separately.
+@sol
+def doc_counts(docs):
+    from collections import Counter
+    return dict(Counter(w for doc in docs for w in set(doc)))
+@why
+The relevant sampling unit is the note. Combining all notes into one set would lose prevalence.
+@end
+
 ## Turn notes into numbers
 
 Tokens are pieces of a note. Lowercase words and count them to create a bag of words. Its order is lost. Adjacent pairs, called bigrams, preserve some local context. In animal genetics a window of k letters is called a k-mer. Both methods slide one place at a time.

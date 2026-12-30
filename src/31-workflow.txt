@@ -4,6 +4,60 @@
 A dairy cooperative wants to predict tomorrow’s milk from records available tonight. Would you trust a test on the very cows that trained the model? The answer depends on who will use it tomorrow.
 :::
 
+Imagine replaying last Tuesday at 6 pm. A spreadsheet exported on Friday contains both Tuesday’s measurements and Wednesday’s final milk total. A model can exploit any column you give it. The difficult part is reconstructing what a real user could have known at 6 pm, including records that arrived late.
+
+## Build one honest training row
+
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 120" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Timeline showing which information exists by the decision deadline." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="118" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><rect x="10" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="69.5" y="44" font-size="16" fill="white">Tue 12 pm</text><text x="69" y="92" font-size="16" fill="#153f40">Feed known</text><path d="M129 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="142" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="201.5" y="44" font-size="16" fill="white">Tue 6 pm</text><text x="201" y="92" font-size="16" fill="#153f40">Forecast</text><path d="M261 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="274" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="333.5" y="44" font-size="16" fill="white">Wed noon</text><text x="333" y="92" font-size="16" fill="#153f40">Lab arrives</text><path d="M393 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="406" y="18" width="119" height="42" rx="5" fill="#93431e"/><text x="465.5" y="44" font-size="16" fill="white">Wed 6 pm</text><text x="465" y="92" font-size="16" fill="#153f40">Milk known</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Freeze inputs at the forecast time. The laboratory result arrives too late for this prediction.</figcaption></figure>
+```
+
+| Item for Tuesday’s forecast | Available at | Role |
+|---|---|---|
+| Monday milk 18 L | Tuesday morning | Input |
+| Tuesday feed 7 kg | Tuesday noon | Input |
+| Tuesday laboratory result | Wednesday noon | Exclude for this forecast |
+| Wednesday milk 20 L | Wednesday evening | Target |
+
+1. Label the prediction time, the unit of observation and the horizon. Here one row is one cow at one evening cutoff and the horizon is one day. The target is the next day’s total in litres.
+2. For each candidate field write down when a user could retrieve it. The date on a sample bottle does not tell us when the result appeared. Keep an availability timestamp.
+3. Separate training dates from later evaluation dates before fitting any transformations. Suppose the training volumes are 16, 18 and 20 litres. Their mean is 18. Subtract that from every reading, including later ones.
+4. An evaluation reading of 30 is twelve litres above that reference. Recomputing the mean with 30 included gives 21 and would make the surprise appear smaller. This use of held-out information is called leakage.
+
+@run
+from statistics import mean
+training = [16,18,20]
+later = [30]
+reference = mean(training)
+print("Learned centre", reference)
+print("Transformed later", [x-reference for x in later])
+print("Contaminated centre", mean(training+later))
+@end
+
+**A pipeline has two jobs.** During fitting it learns quantities such as imputation values, scales, categories and model parameters. During prediction it reuses those quantities unchanged. In cross-validation each fold needs its own fresh fit. Even unlabelled future covariates can influence a learned transformation.
+
+Keep a validation period for choosing the model and a final test period for reporting performance once. Separate whole farms if the deployment population is new farms. When horizons overlap, check that every training target had actually arrived at the simulated training date. A date sort alone cannot ensure that.
+
+**Try a failure.** Move a late result back by one hour. Should that make it usable? Compare its full date and time with the cutoff before inspecting its value.
+
+@ex bridge-31 | medium | Respect the cutoff
+Inputs are triples of field name, availability hour and value on one time line. Return a dictionary of fields available by the cutoff, including that hour. Names are unique.
+@code
+def known(rows,cutoff):
+    # Respect the cutoff
+    pass
+@test
+assert known([("feed",12,7),("lab",36,5),("milk",18,0)],18)=={"feed":7,"milk":0}
+assert known([("a",9,2)],8)=={}
+@hint
+Filter on availability time before taking the value.
+@sol
+def known(rows,cutoff):
+    return {key:value for key,hour,value in rows if hour<=cutoff}
+@why
+A valid zero survives. A useful-looking laboratory result arriving tomorrow does not.
+@end
+
 ## Start with the decision
 
 For an existing herd, hold out the last dates. To serve a new farm, hold out whole farms. To predict an unrelated family, separate relatives. A **sample** is one case, such as a cow on Monday. A **feature** is a fact available at decision time. A **target** is the answer we learn later. Decide on all three before opening a file.

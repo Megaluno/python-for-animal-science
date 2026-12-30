@@ -1,4 +1,4 @@
-# Practice: operators and decisions {#sec-practice-03 .unnumbered}
+# Practice: Logical Operators {#sec-practice-03 .unnumbered}
 
 ::: {.lead}
 You learn to program by programming. Everything on this page is checked in your browser.

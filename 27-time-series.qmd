@@ -4,7 +4,72 @@
 Milk today resembles milk yesterday. In a time series the order of the data carries information, and that lets us do something no other method can: look into the future, with honest error bars.
 :::
 
+A dairy manager needs tomorrow’s collection estimate before the tanker leaves. A retrospective chart can use every date. A forecast must be reconstructed using only information already available at the time of each decision. We can rehearse that constraint with five days of simulated volumes.
+
 **In this module you will** handle dates in pandas, split a series into trend, season and rest, measure memory with autocorrelation, forecast with smoothing and ARIMA, and test a forecast fairly.
+
+## Replay the decision clock
+
+| Target day | Last two available volumes (L) | Forecast (L) | Observed (L) |
+|---|---|---|---|
+| 3 | 10 and 12 | 11 | 14 |
+| 4 | 12 and 14 | 13 | 12 |
+| 5 | 14 and 12 | 13 | 16 |
+
+1. Sort the records and check the dates. A window of two rows represents two days only when there is one equally spaced row per day.
+2. Stand at the end of day two. Average 10 and 12 to forecast 11 for day three. Reveal 14 only after writing down the forecast. The absolute miss is three litres.
+3. Move one day forward. Remove the oldest observation and add the newly available day. Repeat to get absolute misses of one and three litres.
+4. Average the three absolute misses to get 7/3 litres. Compare a simpler rule on exactly the same dates. Predicting yesterday’s value gives misses of two, two and four litres.
+
+
+```{.python .run}
+litres = [10, 12, 14, 12, 16]
+rolling, last = [], []
+for t in range(2,len(litres)):
+    history = litres[t-2:t]
+    guess = sum(history)/2
+    rolling.append(abs(litres[t]-guess))
+    last.append(abs(litres[t]-history[-1]))
+print(rolling, last, sum(rolling)/3, sum(last)/3)
+```
+
+
+The two-day average wins narrowly in this replay. A single additional day could reverse the ranking. Preserve a later untouched period for the final estimate. A centred moving average that uses tomorrow’s observation is suitable for a retrospective description but leaks information in a forecast.
+
+Planning three days ahead changes the task. Rehearse three-step forecasts from each origin without inserting the two future observations in between. Overlapping forecast windows can produce correlated errors.
+
+
+:::: {#bridge-27 .exercise level="medium" title="Roll a window"}
+
+Return all one-step forecasts using the previous two readings. Only forecast dates present in the input.
+
+```{.python .starter}
+def past_two(values):
+    # Roll a window
+    pass
+```
+
+```{.python .tests}
+assert past_two([10,12,14,12,16])==[11,13,13]
+assert past_two([1,2])==[]
+assert past_two([1,3,100])==[2]
+```
+
+::: {.hint}
+The target at position i is excluded from its own inputs.
+:::
+
+::: {.solution}
+```python
+def past_two(values):
+    return [(values[i-2]+values[i-1])/2 for i in range(2,len(values))]
+```
+
+Changing the last observation cannot change the prediction already made for it.
+:::
+
+::::
+
 
 ## Dates as an index
 

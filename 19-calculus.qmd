@@ -1,10 +1,80 @@
-# Calculus: how things change {#sec-calculus}
+# Calculus {#sec-calculus}
 
 ::: {.lead}
 How fast is a calf growing *today*? If I raise the feed a little, how much more milk do I get? Calculus answers the question "what happens if I change this a tiny bit?", and that is all a computer needs to learn from data.
 :::
 
+A growing lamb gains mass at different speeds across a month. Two weighings tell us an average rate over the gap. A curve lets us ask another question. How fast does the fitted trajectory change near one particular day? Keep measured weights and model predictions separate throughout this calculation.
+
 **In this module you will** compute slopes with code, learn the few rules you need, meet gradients of several variables, and build a small program that differentiates other programs.
+
+## Zoom in on a growth curve
+
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 256" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="The growth curve and a tangent at day ten. A secant from day ten to day twelve rises slightly faster." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="254" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><path d="M65 20V210H503" stroke="#506b70" stroke-width="2" fill="none" stroke-dasharray=""/><path d="M80 205.5 Q280 133.5 480 25.5" stroke="#186d64" stroke-width="4" fill="none" stroke-dasharray=""/><path d="M90 210L470 39" stroke="#97421c" stroke-width="2" fill="none" stroke-dasharray="6 4"/><path d="M280 124.5L480 25.5" stroke="#24598f" stroke-width="2" fill="none" stroke-dasharray=""/><circle cx="280" cy="124.5" r="5" fill="#c45324"/><circle cx="480" cy="25.5" r="5" fill="#c45324"/><text x="92" y="33" font-size="16" fill="#153f40">kg</text><text x="280" y="235" font-size="16" fill="#153f40">Day 10</text><text x="478" y="235" font-size="16" fill="#153f40">Day 12</text><text x="94" y="235" font-size="16" fill="#153f40">Day 8</text><text x="207" y="53" font-size="16" fill="#186d64">Growth curve</text><text x="214" y="80" font-size="16" fill="#24598f">Two-day slope</text><text x="383" y="172" font-size="16" fill="#97421c">Tangent at day 10</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">The dashed tangent shows the instantaneous rate. The line connecting two observations measures an average rate.</figcaption></figure>
+```
+
+| Day t | Predicted kg | Change from day 10 | Average kg per day |
+|---|---|---|---|
+| 10 | 8 | — | — |
+| 12 | 9.32 | 1.32 | 0.66 |
+| 11 | 8.63 | 0.63 | 0.63 |
+| 10.1 | 8.0603 | 0.0603 | 0.603 |
+
+1. Use a short illustrative curve, $m(t)=5+0.03t^2$. The 5 means starting kilograms. The coefficient has units kg per day squared. This toy curve should only be used near the observed interval.
+2. Subtract the day-ten value from the value h days later. The constant disappears. Expanding $(10+h)^2$ gives $100+20h+h^2$. The change becomes $0.6h+0.03h^2$.
+3. Divide by the elapsed time h. For any nonzero h the average rate is $0.6+0.03h$. Make h smaller. The second term approaches zero and the rate approaches 0.6 kg per day. That limiting rate is the derivative at day ten.
+4. Compare an equally spaced day before and after the target. For this quadratic curve the errors on opposite sides cancel exactly in arithmetic.
+
+
+```{.python .run}
+def mass(t):
+    return 5 + 0.03*t*t
+for h in (2, 1, 0.1, 0.01):
+    forward = (mass(10+h)-mass(10))/h
+    middle = (mass(10+h)-mass(10-h))/(2*h)
+    print(h, round(forward, 5), round(middle, 5))
+```
+
+
+**Why not weigh every minute?** An error of 0.1 kg in the change divided by a tenth of a day becomes a rate error of 1 kg per day. Shorter gaps amplify measurement noise. A differentiable model and a set of noisy scale readings are different objects.
+
+To recover total gain, add small pieces of rate multiplied by duration. Between days ten and twelve this linear rate averages (0.60 + 0.72) / 2. Multiply by two days to get 1.32 kg. This is the intuition for integration.
+
+
+:::: {#bridge-19 .exercise level="medium" title="Estimate the local rate"}
+
+Calculate a centred difference for a supplied curve f at time t. Reject nonpositive h.
+
+```{.python .starter}
+def rate_at(f,t,h):
+    # Estimate the local rate
+    pass
+```
+
+```{.python .tests}
+assert rate_at(lambda t:t*t,3,1)==6
+assert rate_at(lambda t:7,5,0.5)==0
+assert raises(ValueError,rate_at,abs,1,0)
+```
+
+::: {.hint}
+The interval from t minus h to t plus h spans two steps.
+:::
+
+::: {.solution}
+```python
+def rate_at(f,t,h):
+    if h <= 0:
+        raise ValueError("positive step required")
+    return (f(t+h)-f(t-h))/(2*h)
+```
+
+The two evaluations bracket the day of interest. Dividing by h alone doubles the answer.
+:::
+
+::::
+
 
 ## The derivative is a slope
 

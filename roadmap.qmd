@@ -5,17 +5,17 @@ Start with one question from your field. Follow the numbered lessons for a first
 ## Core Python
 
 - [1 · Getting started: how to think like a programmer](01-start.qmd)
-- [2 · Variables, numbers and text](02-variables.qmd) · [Practice](02-practice.qmd)
-- [3 · Operators and decisions](03-decisions.qmd) · [Practice](03-practice.qmd)
+- [2 · Variables & Data Types](02-variables.qmd) · [Practice](02-practice.qmd)
+- [3 · Logical Operators](03-decisions.qmd) · [Practice](03-practice.qmd)
 - [4 · Loops](04-loops.qmd) · [Practice](04-practice.qmd)
-- [5 · Collections: lists, tuples, sets and dictionaries](05-collections.qmd) · [Practice](05-practice.qmd)
+- [5 · Collections](05-collections.qmd) · [Practice](05-practice.qmd)
 - [6 · Functions](06-functions.qmd) · [Practice](06-practice.qmd)
 - [7 · Functional Python: comprehensions, generators and decorators](07-functional.qmd)
 - [8 · Built-ins, modules, errors and debugging](08-errors.qmd) · [Practice](08-practice.qmd)
 - [9 · Files, tables and dates](09-files.qmd) · [Practice](09-practice.qmd)
-- [10 · Regular expressions: searching for patterns](10-regex.qmd)
-- [11 · Objects and classes](11-oop.qmd)
-- [12 · Data structures and algorithms](12-algorithms.qmd)
+- [10 · Regular expressions: searching for patterns](10-regex.qmd) · [Practice](10-practice.qmd)
+- [11 · Objects and classes](11-oop.qmd) · [Practice](11-practice.qmd)
+- [12 · Data structures and algorithms](12-algorithms.qmd) · [Practice](12-practice.qmd)
 - [13 · NumPy: fast arrays of numbers](13-numpy.qmd) · [Practice](13-practice.qmd)
 - [14 · pandas: tables, cleaning and exploring data](14-pandas.qmd) · [Practice](14-practice.qmd)
 - [15 · Data visualisation and dashboards](15-visualisation.qmd) · [Practice](15-practice.qmd)
@@ -24,11 +24,11 @@ Start with one question from your field. Follow the numbered lessons for a first
 
 ## Mathematics and statistics
 
-- [18 · Linear algebra: the language of data](18-linear-algebra.qmd)
-- [19 · Calculus: how things change](19-calculus.qmd)
-- [20 · Optimization: finding the best answer](20-optimization.qmd)
+- [18 · Linear Algebra](18-linear-algebra.qmd)
+- [19 · Calculus](19-calculus.qmd)
+- [20 · Optimization](20-optimization.qmd)
 - [21 · Probability](21-probability.qmd)
-- [22 · Statistical inference: from a sample to the truth](22-inference.qmd)
+- [22 · Statistical Inference](22-inference.qmd)
 - [23 · Designing experiments](23-experiments.qmd)
 - [24 · Regression](24-regression.qmd)
 - [25 · Bayesian learning](25-bayes.qmd)
@@ -36,7 +36,7 @@ Start with one question from your field. Follow the numbered lessons for a first
 - [27 · Time series and forecasting](27-time-series.qmd)
 - [28 · Spatial data and maps](28-spatial.qmd)
 - [29 · Networks](29-networks.qmd)
-- [30 · Programs with a face: SVG, games and tkinter](30-graphics.qmd)
+- [30 · Visual Programs](30-graphics.qmd)
 
 ## Models and validation
 

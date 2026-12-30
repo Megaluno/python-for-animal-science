@@ -4,6 +4,8 @@
 Genetics lives in files: FASTA, FASTQ, CSV, VCF, PLINK. Almost all of them are plain text with simple rules, and you can read every one with a few lines of Python.
 :::
 
+A weighing file from December and a second file from January may refer to the same calf. Before combining them, check the tag column, date convention, unit and text encoding. A file is useful evidence only if another analyst can recover exactly which observations went into the result.
+
 **In this module you will** open, read and write files, parse the main genomics formats yourself, handle CSV and JSON, and calculate with dates.
 
 This page has a small folder `data/` with practice files. Everything you write stays inside your browser tab.

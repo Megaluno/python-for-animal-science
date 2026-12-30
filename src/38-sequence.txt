@@ -4,6 +4,52 @@
 A collar reports movement. What is the animal doing? First infer a hidden behaviour. Then study a different decision, when to recharge the device.
 :::
 
+A movement sensor is imperfect. A quiet reading may come from a resting animal or an active animal standing still for a moment. We need to combine two clues, the chance of a behaviour continuing and the chance that each behaviour produces the observed signal. Keep the hidden state and the recorded event on separate lines.
+
+## Predict first, then listen to the sensor
+
+| Previous behaviour | Previous probability | Chance active next | Contribution to next active |
+|---|---|---|---|
+| Resting | 0.60 | 0.20 | 0.12 |
+| Active | 0.40 | 0.80 | 0.32 |
+
+1. Take a hundred hypothetical copies of the previous interval. Sixty start at rest. About twelve of these become active. Of forty active copies, about thirty-two remain active. Add the two routes to get a predicted active probability of 0.44.
+2. The other 0.56 is the predicted probability of rest. We have only used transitions, the chances of moving from one state to another over a specified interval.
+3. Now observe movement. Suppose a resting animal gives this signal with probability 0.10 and an active animal with probability 0.75. Multiply each predicted probability by its corresponding observation probability, giving 0.056 and 0.33.
+4. Only 0.386 of the total predicted probability supports the signal. Divide 0.33 by 0.386. Our updated active probability is about 0.855. This update is called filtering.
+
+@run
+active = 0.4
+for signal in ["motion","quiet","quiet"]:
+    prior = (1-active)*0.2 + active*0.8
+    a,r = (0.75,0.10) if signal=="motion" else (0.25,0.90)
+    active = prior*a/(prior*a+(1-prior)*r)
+    print(signal,round(prior,3),round(active,3))
+@end
+
+Follow the posterior from one line into the next prediction. The Markov assumption says the current state contains the past information needed for the next transition. The observation model also assumes the signal depends only on the present state here. A slowly failing battery could violate that assumption. If the signal is missing, keep the prediction when missingness is uninformative. A missing signal differs from an observed quiet signal.
+
+**From prediction to action.** Scheduling a recharge introduces choices and costs. If a recharge costs two units now and avoids an expected five-unit loss next period, a discount factor of 0.8 values that saving at four today. The net benefit is two. A policy specifies what to choose in each state and must account for later consequences.
+
+@ex bridge-38 | medium | Propagate activity
+Return the next active probability before observing a signal. Inputs are current activity probability, chance of starting activity from rest and chance of remaining active.
+@code
+def predict_active(p,start,stay):
+    # Propagate activity
+    pass
+@test
+assert abs(predict_active(0.4,0.2,0.8)-0.44)<1e-8
+assert predict_active(0,0.2,0.8)==0.2
+assert predict_active(1,0.2,0.8)==0.8
+@hint
+Weight each route by its starting probability.
+@sol
+def predict_active(p,start,stay):
+    return (1-p)*start+p*stay
+@why
+The two routes exhaust all ways to enter the active state.
+@end
+
 ## Transitions
 
 A Markov model assumes the next state depends on history only through the present state. Each row of its transition matrix contains probabilities of destinations from one state and sums to one. Starting half at rest and half grazing, a 0.2 chance of leaving rest and a 0.6 chance of continuing grazing give grazing probability 0.5×0.2 + 0.5×0.6 = 0.4.

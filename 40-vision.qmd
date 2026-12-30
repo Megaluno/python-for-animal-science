@@ -4,6 +4,73 @@
 A camera above a feeder records a bright strip against a dark background. Before training a model, find its edge by hand and ask whether a network could learn the fence instead of the animal.
 :::
 
+A camera frame becomes a grid of numbers before any learning happens. A small patch of bright pixels might show a feeder rim, an animal or sunlight. We first need to see what a filter actually measures. Then we can ask which other images might give the same response.
+
+## Slide one detector across a toy image
+
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 198" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Columns two and three are highlighted. Their sums are three and eleven. The response is eight." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="196" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><rect x="20" y="32" width="50" height="50" rx="5" fill="#63747e"/><text x="45" y="62" font-size="16" fill="white">1</text><rect x="76" y="32" width="50" height="50" rx="5" fill="#93431e"/><text x="101" y="62" font-size="16" fill="white">1</text><rect x="132" y="32" width="50" height="50" rx="5" fill="#186d64"/><text x="157" y="62" font-size="16" fill="white">5</text><rect x="188" y="32" width="50" height="50" rx="5" fill="#63747e"/><text x="213" y="62" font-size="16" fill="white">5</text><rect x="20" y="88" width="50" height="50" rx="5" fill="#63747e"/><text x="45" y="118" font-size="16" fill="white">1</text><rect x="76" y="88" width="50" height="50" rx="5" fill="#93431e"/><text x="101" y="118" font-size="16" fill="white">2</text><rect x="132" y="88" width="50" height="50" rx="5" fill="#186d64"/><text x="157" y="118" font-size="16" fill="white">6</text><rect x="188" y="88" width="50" height="50" rx="5" fill="#63747e"/><text x="213" y="118" font-size="16" fill="white">5</text><text x="101" y="167" font-size="16" fill="#93431e">−3</text><text x="157" y="167" font-size="16" fill="#186d64">+11</text><text x="379" y="67" font-size="16" fill="#153f40">Second window</text><text x="379" y="103" font-size="23" fill="#166960">11 − 3 = 8</text><text x="379" y="142" font-size="16" fill="#153f40">Strongest rising edge</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Subtract the left column sum from the right one. Repeat after sliding the window one column.</figcaption></figure>
+```
+
+| Pixel row | Column 1 | Column 2 | Column 3 | Column 4 |
+|---|---|---|---|---|
+| Top | 1 | 1 | 5 | 5 |
+| Bottom | 1 | 2 | 6 | 5 |
+
+1. In this tiny grayscale image larger values mean brighter pixels. Take the two leftmost columns. Multiply the left column by −1 and the right column by +1, then add all four products. The result is one.
+2. Slide one column to the right. The left column now sums to three and the right to eleven. The response is eight. A strong rise in brightness has appeared.
+3. Slide once more. The response is −1. The output row is [1, 8, −1]. The filter coefficients are reused at every position. This sharing lets one detector respond to an edge wherever it occurs.
+4. There are three valid starting columns. With a stride of two, only starts zero and two survive and the strongest response is missed. Padding adds artificial border values, which can create new apparent edges.
+
+
+```{.python .run}
+pixels = [[1,1,5,5],[1,2,6,5]]
+def edge(row_pair,step):
+    return [sum(r[j+1]-r[j] for r in row_pair)
+            for j in range(0,len(row_pair[0])-1,step)]
+print(edge(pixels,1),edge(pixels,2))
+print(edge([[v+10 for v in r] for r in pixels],1))
+```
+
+
+Adding ten to every pixel leaves all three differences unchanged because the positive and negative weights balance. Clipping a saturated camera image would break this simple calculation. The operation shown slides the weights without flipping them, technically cross-correlation, commonly called convolution in neural network software.
+
+After a rectified activation the negative response becomes zero. Max pooling over all three responses keeps eight and loses the location. That may help with detecting presence but harms exact localisation. Evaluate on new cameras, unseen pens and different lighting before concluding the system learned an animal feature.
+
+
+:::: {#bridge-40 .exercise level="medium" title="Test the detector"}
+
+Given a rectangular image with at least two columns, return the adjacent column sum differences, right minus left, using every row.
+
+```{.python .starter}
+def column_edges(image):
+    # Test the detector
+    pass
+```
+
+```{.python .tests}
+assert column_edges([[1,1,5,5],[1,2,6,5]])==[1,8,-1]
+assert column_edges([[3,3],[2,2]])==[0]
+assert column_edges([[4,1]])==[-3]
+```
+
+::: {.hint}
+Transpose the rows into columns, then subtract adjacent sums.
+:::
+
+::: {.solution}
+```python
+def column_edges(image):
+    sums = [sum(col) for col in zip(*image)]
+    return [b-a for a,b in zip(sums,sums[1:])]
+```
+
+Each response corresponds to one horizontal filter position.
+:::
+
+::::
+
+
 ## Read the grid
 
 Each pixel stores one grey intensity or several colour channels. A batch in Keras often has shape (images, height, width, channels). A tiny filter slides across the grid. Multiply the overlapping entries and sum them. Deep learning libraries typically call this convolution, although without flipping the filter the precise operation is cross-correlation.

@@ -1,0 +1,180 @@
+# Practice: Regular expressions: searching for patterns {#sec-practice-10 .unnumbered}
+
+::: {.lead}
+A cooperative receives hand-entered data from three farms. Test each rule against tempting near-matches as well as clean rows.
+:::
+
+Work out a small example on paper before opening a hint. Each editor starts independently. The [main lesson](10-regex.qmd) includes three longer projects.
+
+## Guided practice
+
+
+:::: {#p10-01 .exercise level="easy" title="One complete pen code"}
+
+Accept an uppercase P and exactly two ASCII digits. Even a final newline invalidates the code.
+
+```{.python .starter}
+def valid_pen(text):
+    # One complete pen code
+    pass
+```
+
+```{.python .tests}
+assert valid_pen("P09")==True
+assert valid_pen("P123")==False
+assert valid_pen("P22\n")==False
+assert valid_pen("P٢٣")==False
+```
+
+::: {.hint}
+Use fullmatch and specify the digit range.
+:::
+
+::: {.solution}
+```python
+def valid_pen(text):
+    import re
+    return re.fullmatch(r"P[0-9]{2}", text) is not None
+```
+
+Full matching consumes the complete string. The ASCII range excludes digits in other scripts when a device needs ASCII.
+:::
+
+::::
+
+
+
+:::: {#p10-02 .exercise level="easy" title="Read all temperature units"}
+
+Count occurrences of the word degC in any letter case. Exclude xdegC and degCX.
+
+```{.python .starter}
+def units(text):
+    # Read all temperature units
+    pass
+```
+
+```{.python .tests}
+assert units("DEGC degC, degCX xdegC")==2
+assert units("")==0
+```
+
+::: {.hint}
+Use a word boundary at both ends.
+:::
+
+::: {.solution}
+```python
+def units(text):
+    import re
+    return len(re.findall(r"\bdegC\b",text,re.I))
+```
+
+Boundaries stop a short unit name matching inside a longer token.
+:::
+
+::::
+
+
+
+:::: {#p10-03 .exercise level="medium" title="Separate identifiers"}
+
+Split on runs of spaces, commas or tabs. Ignore empty pieces.
+
+```{.python .starter}
+def ids(text):
+    # Separate identifiers
+    pass
+```
+
+```{.python .tests}
+assert ids(" A,B  C\tD,")==["A","B","C","D"]
+assert ids(",,")==[]
+```
+
+::: {.hint}
+Combine separators in a character class.
+:::
+
+::: {.solution}
+```python
+def ids(text):
+    import re
+    return [x for x in re.split(r"[ ,\t]+",text) if x]
+```
+
+Adjacent separators form one match. A match at an edge still creates an empty field.
+:::
+
+::::
+
+
+
+## Independent challenges
+
+
+:::: {#p10-04 .exercise level="medium" title="Switch two fields"}
+
+Rewrite every complete code with two ASCII capital letters, a slash and three ASCII digits as digits-hyphen-letters. Keep surrounding text.
+
+```{.python .starter}
+def swap_codes(text):
+    # Switch two fields
+    pass
+```
+
+```{.python .tests}
+assert swap_codes("AB/123 XY/004")== "123-AB 004-XY"
+assert swap_codes("XAB/123 AB/1234")=="XAB/123 AB/1234"
+```
+
+::: {.hint}
+Capture the two components separately.
+:::
+
+::: {.solution}
+```python
+def swap_codes(text):
+    import re
+    return re.sub(r"\b([A-Z]{2})/([0-9]{3})\b",r"\2-\1",text)
+```
+
+The replacement references group two before group one. Raw strings protect the backslashes.
+:::
+
+::::
+
+
+
+:::: {#p10-05 .exercise level="hard" title="Overlapping sensor alarms"}
+
+Return all starting indices of three consecutive H symbols including overlaps. The first index is zero.
+
+```{.python .starter}
+def high_runs(text):
+    # Overlapping sensor alarms
+    pass
+```
+
+```{.python .tests}
+assert high_runs("HHHH")==[0,1]
+assert high_runs("LHHHLHHH")==[1,5]
+assert high_runs("HH")==[]
+```
+
+::: {.hint}
+A lookahead checks characters without consuming them.
+:::
+
+::: {.solution}
+```python
+def high_runs(text):
+    import re
+    return [m.start() for m in re.finditer(r"(?=HHH)",text)]
+```
+
+A normal three-character match would skip the second window in a four-character run.
+:::
+
+::::
+

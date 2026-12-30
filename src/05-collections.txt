@@ -1,8 +1,10 @@
-# Collections: lists, tuples, sets and dictionaries {#sec-collections}
+# Collections {#sec-collections}
 
 ::: {.lead}
 One variable for one cow does not scale. Collections hold a whole herd, and choosing the right one often makes a hard problem easy.
 :::
+
+At a gate, A entered twice and B entered once. The manager asks who arrived first, how many different animals visited and which animal visited most. You need order for the first question, unique identities for the second and a count per identity for the third. The same three scans are enough for every answer if you preserve the raw sequence.
 
 **In this module you will** use the four main collections, know which to pick, count with dictionaries, and avoid the copying trap that surprises everyone once.
 
@@ -80,6 +82,33 @@ print(a, c)
 
 A variable is a name tag, not a box. `b = a` hangs a second tag on the same list. For lists inside lists use `copy.deepcopy(a)`, because `.copy()` copies only the outer level.
 
+### Change a list without losing the raw records
+
+| Operation | Return value | What happens to the list? |
+|---|---|---|
+| `append(x)` or `extend(xs)` | `None` | Add one item or take every item from an iterable. |
+| `insert(i,x)` | `None` | Shift the items at i and beyond to the right. |
+| `remove(x)` | `None` | Drop the first match. An absent value raises ValueError. |
+| `pop(i)` | The removed item | Delete a position. With no argument, take the last. |
+| `count(x)` or `index(x)` | Frequency or first position | Preserve contents. An absent index search raises ValueError. |
+| `reverse()` or `sort(key=...)` | `None` | Reverse order or rearrange in place by a chosen key. |
+| `copy()` or `clear()` | A shallow copy or `None` | The first leaves the list alone. The second empties it. |
+
+@run
+observed = ["B", "A", "B"]
+audit = observed.copy()
+observed.extend(["C", "A"])
+print(observed.pop(1), observed.count("A"))
+observed.sort()
+print(audit, observed)
+rows = [["A", 4], ["B", 3]]
+partial = rows.copy()
+partial[0][1] = 9
+print(rows)  # both outer lists still point to the same inner lists
+@end
+
+Draw two arrows to the first row. Copying the outside list created new arrows to the old rows. For this two-level table of strings and numbers, `[row.copy() for row in rows]` gives each copy its own rows. `sorted(rows, key=lambda row: row[1])` creates a new ordering using the second column. Equal keys retain their original order.
+
 ## Tuples: records that must not change
 
 @run
@@ -92,6 +121,16 @@ print(low, high)
 @end
 
 Because a tuple cannot change, it can be a dictionary key: `positions[(1, 15200000)]`. A list cannot.
+
+A pair such as `("A", 4)` can label a specific animal visit. It works as a dictionary key because both components are hashable, meaning Python can assign them a stable hash for lookup. A tuple containing a list cannot serve as that key. The tuple fixes its references but the list inside can still change.
+
+@run
+visit = ("A", 4, 17.2, "kg")
+tag, day, *reading = visit
+print(tag, day, reading)
+print(visit.index("kg"), visit.count(4))
+print(type(("A",)), type(("A")))  # the comma makes the one-item tuple
+@end
 
 ## Sets: the shared and the unique
 
@@ -132,6 +171,23 @@ def repeated(samples):
 @why
 Asking "have I met this before?" of a set takes the same short time for ten items or ten million. Asking a list means walking through it every time. Note `set()` for an empty set; `{}` makes an empty **dictionary**.
 @end
+
+### Reconcile two field registers
+
+@run
+gate = {"A", "B", "D"}
+scale = {"B", "C", "D"}
+print(sorted(gate & scale), sorted(gate | scale))
+print(sorted(gate - scale), sorted(gate ^ scale))
+print(gate.issubset(scale), gate.isdisjoint(scale))
+unverified = gate.difference(scale)
+unverified.discard("Z")
+print(unverified)
+@end
+
+Intersection answers ‘which tags appear in both?’. Union asks ‘did either station see it?’. Difference depends on direction. Symmetric difference reports all disagreements. Sorting makes a report reproducible. A set has no positional order and has already discarded repeated scans.
+
+`add` takes one item. `update` adds many. `remove` complains about a missing member while `discard` tolerates it. `pop` takes an arbitrary member. The in-place variants `intersection_update`, `difference_update` and `symmetric_difference_update` change the original. Use `frozenset` to keep a fixed group as a key.
 
 ## Dictionaries: look it up by name
 
@@ -228,6 +284,85 @@ print({a: r["weights"][-1] - r["weights"][0] for a, r in herd.items()})
 @end
 
 Read `herd["BT041"]["weights"][-1]` from left to right: the herd → this animal → her weights → the last one.
+
+### Missing keys and live views
+
+@run
+pens = {"A": 0, "B": 4}
+view = pens.items()
+print(pens.get("A", -1), pens.get("C", -1))
+pens.setdefault("C", 2)
+pens.update({"B": 5})
+print(list(view))
+print(pens.pop("C"), pens.popitem())
+@end
+
+A recorded zero is different from an absent key. `get` provides a fallback without inserting it. `setdefault` inserts the fallback only on a miss. `keys`, `values` and `items` are views that reflect edits. Use `list(view)` when you need a snapshot. `popitem` takes the last inserted pair. `dict.fromkeys(tags, [])` shares one list across all tags. Use `{tag: [] for tag in tags}` to allocate a fresh list each time.
+
+### Count visits, group readings and track recency
+
+@run
+from collections import Counter, defaultdict, OrderedDict
+seen = Counter("AABBC")
+print(seen["Z"], seen.most_common(2), seen.total())
+seen.update("AC")        # add frequencies
+seen.subtract("BBBZ")    # negative balances are allowed
+print(seen, +seen, sorted(seen.elements()))
+print(seen & Counter("AACC"), seen | Counter("AACC"))
+@end
+
+Start with two B readings. Subtracting three leaves −1, evidence that the second file contains an extra report. `subtract` preserves the discrepancy. Unary `+` keeps positive counts. `elements` repeats keys with positive integer counts. `&` and `|` take positive minima and maxima, respectively. Binary `+` and `-` also discard non-positive results. `most_common` resolves ties in order of first encounter.
+
+@run
+by_pen = defaultdict(list)
+recent = OrderedDict()
+for pen, kg in [("A", 20), ("B", 18), ("A", 22)]:
+    by_pen[pen].append(kg)
+    recent[pen] = kg
+    recent.move_to_end(pen)
+print(dict(by_pen), by_pen.get("Z"), "Z" in by_pen)
+print(recent.popitem(last=False))  # least recently updated
+@end
+
+Pass the factory `list` without parentheses. When `by_pen[pen]` misses, the dictionary calls the factory and saves its result. `get` skips that step. Ordinary dictionaries preserve insertion order. Assigning to A twice leaves A in its original position unless you explicitly move it. An OrderedDict is useful when reordering is the task.
+
+### Arrays for repeated numeric readings
+
+A list can mix tags and masses. An array from Python’s `array` module uses a single machine representation for all its elements. This makes storage predictable for a long series. A type code chooses the representation. Use `"d"` for double precision floating point, `"i"` for signed integers and `"B"` for bytes from 0 to 255.
+
+@run
+from array import array
+mass = array("d", [20.0, 21.5])
+mass.append(22)
+mass.extend([23, 24])
+print(mass.typecode, mass.itemsize, len(mass) * mass.itemsize)
+print(mass[1:3].tolist(), mass[:2] * 2)
+print(array("d", [x * 2 for x in mass]))
+@end
+
+The product of length and item size measures the data buffer in bytes, excluding object overhead. `mass[:2] * 2` repeats a sequence. To double each measurement, calculate each new value. Chapter 13 introduces NumPy arrays where multiplication by a number works element by element. `tobytes` and `frombytes` can transfer binary values if both programs agree on type, size and byte order.
+
+@ex group-visits | medium | Preserve every visit
+Return a normal dictionary mapping each pen to a list of readings in order. Use a defaultdict to build it.
+@code
+def group_visits(rows):
+    # Preserve every visit
+    pass
+@test
+assert group_visits([("A",0),("B",1),("A",2)])=={"A":[0,2],"B":[1]}
+assert group_visits([])=={}
+@hint
+Pass list itself to the constructor. Append one observation at a time.
+@sol
+def group_visits(rows):
+    from collections import defaultdict
+    groups = defaultdict(list)
+    for pen, x in rows:
+        groups[pen].append(x)
+    return dict(groups)
+@why
+Each new pen gets its own fresh list. Repeated readings go into the existing group.
+@end
 
 ## Bytes: text as the computer stores it
 

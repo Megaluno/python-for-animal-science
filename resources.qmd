@@ -8,13 +8,13 @@ The lessons follow the official documentation of each tool. Learn to look things
 
 ## Books
 
-- Martin Jones, *Python for Biologists*. Gentle and biological; a good second voice for modules 1 to 9.
-- Mitchell L. Model, *Bioinformatics Programming Using Python* (O'Reilly, 2009). Deeper; it uses an older version of Python.
-- Marc Peter Deisenroth, A. Aldo Faisal and Cheng Soon Ong, *Mathematics for Machine Learning* (Cambridge, 2020). The base of Part II.
-- Dirk P. Kroese, Zdravko Botev, Thomas Taimre and Radislav Vaisman, *Data Science and Machine Learning* (CRC Press, 2019). Its Monte Carlo and regression chapters support Part II.
-- R. A. Mrode, *Linear Models for the Prediction of the Genetic Merit of Animals* (CABI). The small BLUP example of module 26 uses its data, so that you can compare.
-- Shai Shalev-Shwartz and Shai Ben-David, *Understanding Machine Learning* (Cambridge, 2014), and Mehryar Mohri, Afshin Rostamizadeh and Ameet Talwalkar, *Foundations of Machine Learning* (MIT Press, 2018). The base of the theory in Part III.
-- Aurélien Géron, *Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow* (O'Reilly, 2019).
+- Martin Jones, *Python for Biologists*. A gentle introduction through biology for modules 1 to 9.
+- Mitchell L. Model, *Bioinformatics Programming Using Python* (O’Reilly, 2009).
+- Marc Peter Deisenroth, A. Aldo Faisal and Cheng Soon Ong, *Mathematics for Machine Learning* (Cambridge, 2020).
+- Dirk P. Kroese, Zdravko Botev, Thomas Taimre and Radislav Vaisman, *Data Science and Machine Learning* (CRC Press, 2019).
+- R. A. Mrode, *Linear Models for the Prediction of the Genetic Merit of Animals* (CABI).
+- Shai Shalev-Shwartz and Shai Ben-David, *Understanding Machine Learning* (Cambridge, 2014), and Mehryar Mohri, Afshin Rostamizadeh and Ameet Talwalkar, *Foundations of Machine Learning* (MIT Press, 2018).
+- Aurélien Géron, *Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow* (O’Reilly, 2019).
 
 ## Practice elsewhere
 

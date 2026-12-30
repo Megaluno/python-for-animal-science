@@ -1,4 +1,4 @@
-# Practice: collections {#sec-practice-05 .unnumbered}
+# Practice: Collections {#sec-practice-05 .unnumbered}
 
 ::: {.lead}
 You learn to program by programming. Everything on this page is checked in your browser.

@@ -4,6 +4,80 @@
 A sensor may respond to activity only above a threshold. A neural network can learn several such bends and add them together. We will follow one prediction all the way back to its weights.
 :::
 
+Learning a network can sound mysterious until we keep a ledger of intermediate results. One input, one hidden unit and one output are enough to see how an error at the end tells us which earlier weights to adjust. Use the same values for the entire forward and backward calculation.
+
+## Follow one error through a network
+
+```{=html}
+<figure style="margin:1.6em 0"><svg viewBox="0 0 540 120" style="max-width:640px;width:100%;display:block;margin:auto" role="img" aria-label="Forward pass from input to loss." xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="538" height="118" fill="#f3f8f6" rx="12"/><g font-family="system-ui, sans-serif" font-size="16" fill="#153f40" text-anchor="middle"><rect x="10" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="69.5" y="44" font-size="16" fill="white">Input</text><text x="69" y="92" font-size="16" fill="#153f40">2</text><path d="M129 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="142" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="201.5" y="44" font-size="16" fill="white">Hidden</text><text x="201" y="92" font-size="16" fill="#153f40">0.5</text><path d="M261 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="274" y="18" width="119" height="42" rx="5" fill="#185e5d"/><text x="333.5" y="44" font-size="16" fill="white">Prediction</text><text x="333" y="92" font-size="16" fill="#153f40">1.5</text><path d="M393 39h12" stroke="#166960" stroke-width="2" fill="none" stroke-dasharray=""/><rect x="406" y="18" width="119" height="42" rx="5" fill="#93431e"/><text x="465.5" y="44" font-size="16" fill="white">Loss</text><text x="465" y="92" font-size="16" fill="#153f40">0.125</text></g></svg><figcaption style="font-size:.92em;margin-top:.5em">Follow the values from left to right. To compute gradients, work backwards and multiply local slopes.</figcaption></figure>
+```
+
+| Stage | Operation | Value |
+|---|---|---|
+| Input x | Scaled movement | 2 |
+| Hidden input z | 0.5 × 2 − 0.5 | 0.5 |
+| Activation h | Larger of zero and z | 0.5 |
+| Prediction | 3 × h | 1.5 |
+| Loss | Half the squared difference from target 2 | 0.125 |
+
+1. Start with input weight w equal to 0.5, fixed bias −0.5 and output weight v equal to 3. The activation passes a positive input unchanged and sets negative values to zero. This single bend lets the model change its slope.
+2. Subtract the desired value from the prediction. The result −0.5 is the derivative of half squared loss with respect to the prediction. A small increase in prediction would reduce the loss.
+3. A small change in v changes the prediction by h times that change. Multiply −0.5 by 0.5 to get the output weight gradient −0.25. For the hidden activation, multiply −0.5 by v instead, giving −1.5.
+4. The active bend has local derivative one. The hidden input changes by x times a change in w. Multiply −1.5 by one and by two to get −3. This multiplication of local sensitivities is the chain rule.
+
+
+```{.python .run}
+def loss(w,v):
+    h = max(0,w*2-0.5)
+    return 0.5*(v*h-2)**2
+w,v = 0.5,3
+eps = 0.00001
+print("Numerical check", (loss(w+eps,v)-loss(w-eps,v))/(2*eps))
+for step in (0.01,0.1):
+    print(step, loss(w-step*(-3),v-step*(-0.25)))
+```
+
+
+The numerical slope should be close to −3. With step 0.01 the new weights are 0.53 and 3.0025. The loss drops. The larger step overshoots, even though the direction was correct. Compute both gradients before changing either weight. Substituting a newly updated weight into the backward pass would mix two different networks.
+
+**Try an inactive unit.** Set w to 0.1 and recompute the numerical slope. Small changes leave the activation at zero and the gradient through this branch vanishes. At the bend itself the mathematical derivative is undefined. Libraries choose a convention. In a larger network backpropagation reuses stored intermediate values and adds contributions from all downstream branches.
+
+
+:::: {#bridge-39 .exercise level="medium" title="Backpropagate one weight"}
+
+For y predicted as v times max(0, w times x plus b), return the derivative of half squared loss with respect to w. Choose derivative zero at the bend.
+
+```{.python .starter}
+def grad_w(x,w,b,v,target):
+    # Backpropagate one weight
+    pass
+```
+
+```{.python .tests}
+assert grad_w(2,0.5,-0.5,3,2)==-3
+assert grad_w(2,0.1,-0.5,3,2)==0
+assert grad_w(1,1,-1,3,2)==0
+```
+
+::: {.hint}
+Multiply prediction error, downstream weight, activation slope and input.
+:::
+
+::: {.solution}
+```python
+def grad_w(x,w,b,v,target):
+    z = w*x+b
+    if z<=0:
+        return 0
+    return (v*z-target)*v*x
+```
+
+The incoming input determines how much the hidden value changes when w moves.
+:::
+
+::::
+
+
 ## From a straight line to a bend
 
 A neuron combines features as z=w·x+b and applies an activation. ReLU returns the positive part of z. A multilayer perceptron (MLP) feeds several neurons into another layer. Without nonlinear activations, multiplying the weight matrices would collapse the network into a single affine transformation.

@@ -4,6 +4,68 @@
 A collar produces two readings, movement and time at the feeder. An observer labels each interval active (+1) or quiet (−1). Build a score that an observer can audit.
 :::
 
+Two animals can have the same activity label for different reasons. One moved often and another spent longer at the feeder. A linear classifier gives each measurement a weight and adds a starting value. We can inspect precisely which change would reverse its decision and whether that decision deserves confidence.
+
+## Find the boundary before fitting a classifier
+
+| Interval | Movement x | Feeder time z | Score 2x + z − 5 | Predicted class |
+|---|---|---|---|---|
+| A | 1 | 1 | −2 | quiet |
+| B | 2 | 1 | 0 | active |
+| C | 2 | 2 | 1 | active |
+
+1. Treat x and z as previously scaled measurements. Multiply each by its weight, two and one. Add the bias of −5. The weights convert different inputs into contributions to one score.
+2. Specify a tie rule. Here a score of zero or more means active. At a feeder time of one, solve $2x+1-5=0$. The boundary is x equal to two. At a feeder time of three it shifts to one.
+3. Suppose an observer labelled C quiet. Encode quiet as −1 and active as +1. Multiply the observed sign by the score. This signed margin is −1 for C, showing a wrong-side prediction. A zero margin lies exactly on the boundary.
+4. A hinge penalty is the larger of zero and one minus the signed margin. It charges two for C. A correctly classified interval with margin one or greater incurs zero hinge loss.
+
+
+```{.python .run}
+from math import exp
+for x,z,label in [(1,1,-1),(2,1,1),(2,2,-1)]:
+    score = 2*x+z-5
+    margin = label*score
+    print(score, margin, max(0,1-margin), round(1/(1+exp(-score)),3))
+```
+
+
+The last column uses a sigmoid, a smooth curve mapping scores into the interval from zero to one. A zero score maps to 0.5. Applying this transformation to arbitrary weights cannot establish calibration. Logistic regression fits weights with a probability-based loss. Check the observed fraction active among held-out predictions near each claimed probability.
+
+**Scale experiment.** Multiply every coefficient including the bias by ten. The decision boundary stays fixed but the signed margins inflate and the sigmoid becomes more extreme. To obtain signed geometric distance divide the score by the length of the weight vector. For these weights that length is the square root of five.
+
+
+:::: {#bridge-32 .exercise level="medium" title="Locate a boundary"}
+
+For the rule 2x plus z minus 5, return the value of x that yields a zero score for each given z.
+
+```{.python .starter}
+def boundary(z):
+    # Locate a boundary
+    pass
+```
+
+```{.python .tests}
+assert boundary(1)==2
+assert boundary(3)==1
+assert boundary(0)==2.5
+```
+
+::: {.hint}
+Move z and the bias to the other side of the equation.
+:::
+
+::: {.solution}
+```python
+def boundary(z):
+    return (5-z)/2
+```
+
+An increase of one in feeder time reduces the required movement by half a unit.
+:::
+
+::::
+
+
 ## A weighted vote
 
 A **weight** says how far a score moves when one feature increases by one and the others stay fixed. Multiply matching entries, add them and include an intercept b. The boundary w·x+b=0 is a straight line in two dimensions. The vector w points across that line towards increasing scores. Switching minutes to seconds without rescaling weights changes the decision.
